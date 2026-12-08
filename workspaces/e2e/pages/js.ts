@@ -1,4 +1,10 @@
-import type { CustomFetch, Action as IAction, LanguageOption, OnNavigate } from "@flows/js";
+import type {
+  CustomFetch,
+  HtmlAllowlist,
+  Action as IAction,
+  LanguageOption,
+  OnNavigate,
+} from "@flows/js";
 import {
   init,
   resetAllWorkflowsProgress,
@@ -42,6 +48,10 @@ const slotLimit = new URLSearchParams(window.location.search).get("slotLimit");
 const enableOnNavigate =
   new URLSearchParams(window.location.search).get("customNavigation") === "true";
 const signature = new URLSearchParams(window.location.search).get("signature") ?? undefined;
+const htmlAllowlistParam = new URLSearchParams(window.location.search).get("htmlAllowlist");
+const htmlAllowlist: HtmlAllowlist | undefined = htmlAllowlistParam?.startsWith("{")
+  ? (JSON.parse(htmlAllowlistParam) as HtmlAllowlist)
+  : ((htmlAllowlistParam ?? undefined) as HtmlAllowlist | undefined);
 
 class Card extends LitElement {
   @property({ type: String })
@@ -149,6 +159,7 @@ init({
     age: 10,
   },
   onNavigate: enableOnNavigate ? onNavigate : undefined,
+  htmlAllowlist,
 });
 
 const components = {

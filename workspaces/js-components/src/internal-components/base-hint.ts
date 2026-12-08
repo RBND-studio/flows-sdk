@@ -4,7 +4,7 @@ import { html, LitElement, type PropertyValues, type TemplateResult } from "lit"
 import { property, query, queryAll, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 // eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../lib/sanitize-html";
 import { Close16 } from "../icons/close-16";
 import { observeQuerySelector } from "../lib/query-selector";
 import { ActionButton } from "./action-button";
@@ -183,10 +183,7 @@ class BaseHint extends LitElement {
                 className: "flows_basicsV2_tooltip_body",
                 variant: "body",
                 children: unsafeHTML(
-                  DOMPurify.sanitize(this.body, {
-                    FORCE_BODY: true,
-                    ADD_ATTR: ["target"],
-                  }),
+                  sanitizeHtml(this.body),
                 ),
               })}
               ${this.dots || Boolean(buttons.length)

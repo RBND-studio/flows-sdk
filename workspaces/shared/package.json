@@ -14,6 +14,7 @@
     "@types/react": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.1.1",
+    "dompurify": "^3.5.0",
     "jsdom": "^31.0.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.1"

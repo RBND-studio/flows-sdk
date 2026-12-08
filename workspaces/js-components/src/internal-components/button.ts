@@ -1,6 +1,7 @@
-import { isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
+import { getSafeUrl, isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
 import { clsx } from "clsx";
 import { type TemplateResult } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { html, literal } from "lit/static-html.js";
 
 interface Props {
@@ -23,10 +24,12 @@ export const Button = ({
   size = "default",
   children,
   onClick,
-  href,
+  href: hrefProp,
   target,
   disabled,
 }: Props): TemplateResult => {
+  // Unsafe URLs (e.g. `javascript:`) render a plain button without a link
+  const href = getSafeUrl(hrefProp);
   const tag = href ? aLiteral : buttonLiteral;
 
   const className = clsx(
@@ -57,8 +60,8 @@ export const Button = ({
       type=${tag === buttonLiteral ? "button" : undefined}
       class=${className}
       @click=${handleClick}
-      target=${target}
-      href=${href}
+      target=${ifDefined(target)}
+      href=${ifDefined(href)}
       ?disabled=${disabled}
     >
       ${children}

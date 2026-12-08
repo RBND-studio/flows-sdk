@@ -14,7 +14,7 @@ import {
   SURVEY_POPOVER_TRANSITION_DURATION,
 } from "@flows/shared";
 import clsx from "clsx";
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../../lib/sanitize-html";
 import { html, LitElement } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -240,10 +240,7 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
                   currentQuestion.type === "end-screen",
               }),
               children: unsafeHTML(
-                DOMPurify.sanitize(currentQuestion.title, {
-                  FORCE_BODY: true,
-                  ADD_ATTR: ["target"],
-                }),
+                sanitizeHtml(currentQuestion.title),
               ),
               variant: "title",
             })}
@@ -254,10 +251,7 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
                   currentQuestion.type === "end-screen",
               }),
               children: unsafeHTML(
-                DOMPurify.sanitize(currentQuestion.description, {
-                  FORCE_BODY: true,
-                  ADD_ATTR: ["target"],
-                }),
+                sanitizeHtml(currentQuestion.description),
               ),
               variant: "body",
             })}

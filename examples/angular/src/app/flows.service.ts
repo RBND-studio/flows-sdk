@@ -26,6 +26,7 @@ export class FlowsService {
       organizationId: "YOUR_ORGANIZATION_ID",
       userId: "YOUR_USER_ID",
       environment: "production",
+      htmlAllowlist: "default",
       onNavigate: (href, event) => {
         event.preventDefault();
 

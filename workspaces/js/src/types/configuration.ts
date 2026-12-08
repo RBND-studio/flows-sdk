@@ -1,4 +1,10 @@
-import type { CustomFetch, LanguageOption, OnNavigate, UserProperties } from "@flows/shared";
+import type {
+  CustomFetch,
+  HtmlAllowlist,
+  LanguageOption,
+  OnNavigate,
+  UserProperties,
+} from "@flows/shared";
 
 export interface FlowsOptions {
   /**
@@ -106,4 +112,39 @@ export interface FlowsOptions {
    * ```
    */
   onNavigate?: OnNavigate;
+
+  /**
+   * HTML allowed in content from Flows: the body, title and description fields rendered by the
+   * built-in components from `@flows/js-components`. Everything else is removed before rendering.
+   *
+   * Presets:
+   * - `"strict"`: text formatting and links: `p`, `br`, `strong`, `b`, `em`, `i`, `u`, `s`, `code`,
+   *   `ul`, `ol`, `li` and `a` with `href`, `target` and `rel`.
+   * - `"default"`: `"strict"` plus `div` and `img` with `src`, `alt`, `width` and `height`.
+   * - `"relaxed"`: `"default"` plus `span`, `h1` to `h6` and the `class` attribute on every tag.
+   *   Content can then use any CSS class from your app. For example, Tailwind's `fixed inset-0` can
+   *   cover your whole page, so only use it if you trust everyone who can edit content in Flows.
+   *
+   * You can also pass your own rules: the allowed tags, each with its allowed attributes. Attributes
+   * listed under `"*"` are allowed on every tag.
+   *
+   * Some HTML is never allowed, whatever you set: `script`, `iframe`, `object`, `embed`, `svg`,
+   * `math`, form controls, `style` tags and the `style` attribute, `on*` event handlers, and URLs other
+   * than `http:`, `https:`, `mailto:` (links only) and relative URLs in `href` and `src`.
+   *
+   * @default "default"
+   *
+   * @example
+   * ```ts
+   * init({
+   *   htmlAllowlist: "strict",
+   * });
+   *
+   * // Your own rules
+   * init({
+   *   htmlAllowlist: { p: [], strong: [], a: ["href", "target"], "*": ["class"] },
+   * });
+   * ```
+   */
+  htmlAllowlist?: HtmlAllowlist;
 }

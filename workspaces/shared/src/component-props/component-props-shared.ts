@@ -1,5 +1,6 @@
 import { template } from "../template";
 import type { Action, PropertyMeta, UserProperties } from "../types";
+import { getSafeUrl } from "../url";
 
 export const createActionBase = ({
   propMeta,
@@ -15,7 +16,9 @@ export const createActionBase = ({
     openInNew: actionValue.openInNew,
   };
   if (actionValue.url !== undefined) {
-    propValue.url = template(actionValue.url, userProperties);
+    // Sanitize after templating, user properties can be part of the URL
+    const url = getSafeUrl(template(actionValue.url, userProperties));
+    if (url !== undefined) propValue.url = url;
   }
 
   return propValue;

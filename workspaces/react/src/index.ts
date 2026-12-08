@@ -32,6 +32,10 @@ export type {
   EndScreenQuestion,
   SingleChoiceQuestion,
   MultipleChoiceQuestion,
+  // HTML
+  HtmlAllowlist,
+  HtmlAllowlistPreset,
+  HtmlAllowlistRules,
 } from "@flows/shared";
 export * from "./components/flows-slot";
 export { FlowsProvider } from "./flows-provider";

@@ -1,6 +1,6 @@
 import { type StateMemory, type ChecklistItem as ChecklistItemType } from "@flows/shared";
 // eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../../lib/sanitize-html";
 import { html, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Check16 } from "../../icons/check-16";
@@ -54,10 +54,7 @@ export const ChecklistItem = (props: Props): TemplateResult => {
         ${Indicator({ completed: props.completed.value })}
         <span class="flows_basicsV2_floating_checklist_item_title">
           ${unsafeHTML(
-            DOMPurify.sanitize(props.title, {
-              FORCE_BODY: true,
-              ADD_ATTR: ["target"],
-            }),
+            sanitizeHtml(props.title),
           )}
         </span>
         ${Chevron16({
@@ -75,10 +72,7 @@ export const ChecklistItem = (props: Props): TemplateResult => {
             ? Text({
                 variant: "body",
                 children: unsafeHTML(
-                  DOMPurify.sanitize(props.description, {
-                    FORCE_BODY: true,
-                    ADD_ATTR: ["target"],
-                  }),
+                  sanitizeHtml(props.description),
                 ),
               })
             : null}

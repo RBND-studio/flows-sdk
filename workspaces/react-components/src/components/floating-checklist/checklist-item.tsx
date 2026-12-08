@@ -1,7 +1,7 @@
 import { type StateMemory, type ChecklistItem as ChecklistItemType } from "@flows/shared";
 import { type FC, type ReactNode, useCallback, useEffect, useRef } from "react";
 // eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../../lib/sanitize-html";
 import { Text } from "../../internal-components/text";
 import { ActionButton } from "../../internal-components/action-button";
 import { Check16 } from "../../icons/check16";
@@ -66,10 +66,7 @@ export const ChecklistItem: FC<Props> = (props) => {
         <span
           className="flows_basicsV2_floating_checklist_item_title"
           dangerouslySetInnerHTML={{
-            __html: DOMPurify.sanitize(props.title, {
-              FORCE_BODY: true,
-              ADD_ATTR: ["target"],
-            }),
+            __html: sanitizeHtml(props.title),
           }}
         />
         <Chevron16
@@ -88,10 +85,7 @@ export const ChecklistItem: FC<Props> = (props) => {
             <Text
               variant="body"
               dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(props.description, {
-                  FORCE_BODY: true,
-                  ADD_ATTR: ["target"],
-                }),
+                __html: sanitizeHtml(props.description),
               }}
             />
           ) : null}

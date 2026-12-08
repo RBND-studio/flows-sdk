@@ -18,6 +18,7 @@ export const init = ({ debug, onDebugShortcut, ...options }: FlowsOptions): void
   config.value = { ...options, apiUrl };
 
   window.__flows_onNavigate = options.onNavigate;
+  window.__flows_htmlAllowlist = options.htmlAllowlist;
 
   connectToWebsocketAndFetchBlocks({
     onAfterLoad: () => {

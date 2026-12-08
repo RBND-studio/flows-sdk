@@ -8,7 +8,7 @@ import {
 import { type Action, log, type TooltipPlacement } from "@flows/shared";
 import { type FC, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 // eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../lib/sanitize-html";
 import { useFirstRender } from "../hooks/use-first-render";
 import { useQuerySelector } from "../hooks/use-query-selector";
 import { Close16 } from "../icons/close16";
@@ -165,10 +165,7 @@ export const BaseHint: FC<Props> = (props) => {
             variant="body"
             className="flows_basicsV2_tooltip_body"
             dangerouslySetInnerHTML={{
-              __html: DOMPurify.sanitize(props.body, {
-                FORCE_BODY: true,
-                ADD_ATTR: ["target"],
-              }),
+              __html: sanitizeHtml(props.body),
             }}
           />
           {(props.dots ?? buttons.length) ? (

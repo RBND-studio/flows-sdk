@@ -1,7 +1,7 @@
 import { type Action, type ModalPosition, type ModalSize } from "@flows/shared";
 import { clsx } from "clsx";
 // eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../lib/sanitize-html";
 import { html, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../icons/close-16";
@@ -64,10 +64,7 @@ export const BaseModal = (props: Props): TemplateResult => {
           variant: "body",
           className: "flows_basicsV2_modal_body",
           children: unsafeHTML(
-            DOMPurify.sanitize(props.body, {
-              FORCE_BODY: true,
-              ADD_ATTR: ["target"],
-            }),
+            sanitizeHtml(props.body),
           ),
         })}
         ${props.dots ? html`<div class="flows_basicsV2_modal_dots">${props.dots}</div>` : null}

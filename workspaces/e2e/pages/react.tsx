@@ -4,6 +4,7 @@ import type {
   Action as IAction,
   LinkComponentType,
   CustomFetch,
+  HtmlAllowlist,
   LanguageOption,
 } from "@flows/react";
 import {
@@ -50,6 +51,10 @@ const enableLinkComponent =
   new URLSearchParams(window.location.search).get("customNavigation") === "true";
 const slotLimit = new URLSearchParams(window.location.search).get("slotLimit");
 const signatureValue = new URLSearchParams(window.location.search).get("signature") ?? undefined;
+const htmlAllowlistParam = new URLSearchParams(window.location.search).get("htmlAllowlist");
+const htmlAllowlist: HtmlAllowlist | undefined = htmlAllowlistParam?.startsWith("{")
+  ? (JSON.parse(htmlAllowlistParam) as HtmlAllowlist)
+  : ((htmlAllowlistParam ?? undefined) as HtmlAllowlist | undefined);
 const signature = signatureValue === "null" ? null : signatureValue;
 
 const Card: FC<ComponentProps<{ text: string }>> = (props) => (
@@ -183,6 +188,7 @@ const App: FC = () => {
         tourComponents={{ ...tourComponents, Card, Action }}
         surveyComponents={{ ...surveyComponents }}
         LinkComponent={enableLinkComponent ? LinkComponent : undefined}
+        htmlAllowlist={htmlAllowlist}
       >
         <Routes>
           <Route index element={<Home />} />

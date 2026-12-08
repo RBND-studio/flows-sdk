@@ -7,7 +7,7 @@ import {
   type FloatingChecklistProps as LibraryFloatingChecklistProps,
 } from "@flows/shared";
 // eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../../lib/sanitize-html";
 import { html, LitElement } from "lit";
 import { property, query, queryAll, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -212,10 +212,7 @@ class FloatingChecklist extends LitElement implements FloatingChecklistProps {
                         variant: "title",
                         className: "flows_basicsV2_floating_checklist_title",
                         children: unsafeHTML(
-                          DOMPurify.sanitize(this.popupTitle, {
-                            FORCE_BODY: true,
-                            ADD_ATTR: ["target"],
-                          }),
+                          sanitizeHtml(this.popupTitle),
                         ),
                       })
                     : null}
@@ -223,10 +220,7 @@ class FloatingChecklist extends LitElement implements FloatingChecklistProps {
                     ? Text({
                         variant: "body",
                         children: unsafeHTML(
-                          DOMPurify.sanitize(this.popupDescription, {
-                            FORCE_BODY: true,
-                            ADD_ATTR: ["target"],
-                          }),
+                          sanitizeHtml(this.popupDescription),
                         ),
                       })
                     : null}

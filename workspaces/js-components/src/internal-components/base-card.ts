@@ -1,6 +1,6 @@
 import { type Action } from "@flows/shared";
 // eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../lib/sanitize-html";
 import { html, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../icons/close-16";
@@ -45,10 +45,7 @@ export const BaseCard = (props: Props): TemplateResult => {
       ${Text({
         variant: "body",
         children: unsafeHTML(
-          DOMPurify.sanitize(props.body, {
-            FORCE_BODY: true,
-            ADD_ATTR: ["target"],
-          }),
+          sanitizeHtml(props.body),
         ),
       })}
       ${!props.tour && buttons.length
