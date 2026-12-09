@@ -80,8 +80,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Publishes the tarball and pushes the version commit and tag. Runs no third party package
-  # code. The npm-release environment holds the bot key, only allows main and needs a reviewer.
+  # Publishes the tarball, pushes the version commit and tag, and creates the GitHub release.
+  # Runs no third party package code. The npm-release environment holds the bot key, only allows
+  # main and needs a reviewer.
   release:
     needs: build
     runs-on: ubuntu-latest
@@ -169,3 +170,11 @@ jobs:
             git rebase FETCH_HEAD
             git push "$remote" HEAD:refs/heads/main
           fi
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          tag="@flows/$PACKAGE@$VERSION"
+          prerelease=()
+          if [ "$RELEASE_TYPE" = "canary" ]; then prerelease=(--prerelease); fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" --notes "" "${prerelease[@]}"
