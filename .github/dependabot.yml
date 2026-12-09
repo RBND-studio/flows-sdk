@@ -9,11 +9,17 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Wait 48 hours after a release before proposing it, so compromised versions get caught first.
+    cooldown:
+      default-days: 2
 
   - package-ecosystem: "npm"
     directory: "/examples"
     schedule:
       interval: "weekly"
+    # Wait 48 hours after a release before proposing it, so compromised versions get caught first.
+    cooldown:
+      default-days: 2
     labels: []
     ignore:
       - dependency-name: "*"
@@ -22,3 +28,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Wait 48 hours after a release before proposing it, so compromised versions get caught first.
+    cooldown:
+      default-days: 2
