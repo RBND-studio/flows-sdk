@@ -27,9 +27,10 @@ on:
 # Every job declares its own permissions. Nothing is granted by default.
 permissions: {}
 
-# One release at a time, and never cancel a release that is already running.
+# One release per package at a time, and never cancel a release that is already running. Per
+# package, because GitHub keeps only one pending run per group and cancels the older one.
 concurrency:
-  group: release
+  group: release-${{ inputs.package }}
   cancel-in-progress: false
 
 env:
@@ -85,7 +86,8 @@ jobs:
           name: package
           path: ${{ runner.temp }}/package/*.tgz
           if-no-files-found: error
-          retention-days: 7
+          # As long as an approval can wait, so publish can still run or be re-run after the tag.
+          retention-days: 30
 
   # Commits the version bump and pushes it to main together with the tag. The release environment
   # only allows main and holds the bot key. A required reviewer on it adds a second sign off.
@@ -181,7 +183,7 @@ jobs:
           npm stage publish "$TARBALL" --access public --provenance --ignore-scripts --tag "$dist_tag"
           {
             echo "### Staged @flows/$PACKAGE@$VERSION on npm with tag \`$dist_tag\`"
-            echo "Approve it on npmjs.com under **Staged Packages**, or with \`npm stage approve <stage-id>\`."
+            echo "Approve it on npmjs.com under **Staged Packages**."
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Creates the GitHub release for the tag pushed by the tag job. This runs right after staging,
