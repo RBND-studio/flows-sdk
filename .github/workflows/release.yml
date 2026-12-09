@@ -32,9 +32,16 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+env:
+  PACKAGE: ${{ inputs.package }}
+  RELEASE_TYPE: ${{ inputs.type }}
+
+# build -> tag -> publish -> github-release. Each job only runs if the one before it succeeded,
+# so nothing reaches npm unless the version commit and tag are on GitHub. A failed job can be
+# re-run on its own with the same tarball.
 jobs:
-  # Installs dependencies and builds the package. This is the only job that runs third party
-  # code, so it gets no secrets, no OIDC token and no write access to the repo.
+  # Installs dependencies, bumps the version, builds and packs the tarball. This is the only job
+  # that runs third party package code, so it gets no secrets, no OIDC token and no write access.
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -56,15 +63,15 @@ jobs:
       - name: Bump version
         id: version
         working-directory: workspaces/${{ inputs.package }}
-        env:
-          RELEASE_TYPE: ${{ inputs.type }}
         run: |
           if [ "$RELEASE_TYPE" = "canary" ]; then
             npm version prerelease --preid=canary --no-git-tag-version --ignore-scripts
           else
             npm version "$RELEASE_TYPE" --no-git-tag-version --ignore-scripts
           fi
-          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          version=$(node -p 'require("./package.json").version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### Releasing @flows/$PACKAGE@$version" >> "$GITHUB_STEP_SUMMARY"
       - name: Build
         working-directory: workspaces/${{ inputs.package }}
         run: |
@@ -80,20 +87,63 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Publishes the tarball, pushes the version commit and tag, and creates the GitHub release.
-  # Runs no third party package code. The npm-release environment holds the bot key, only allows
-  # main and needs a reviewer.
-  release:
+  # Commits the version bump and pushes it to main together with the tag. The release environment
+  # needs a reviewer, only allows main and holds the bot key, so this is where a release is approved.
+  tag:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: npm-release
+    timeout-minutes: 10
+    environment: release
     permissions:
       contents: read
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Commit and tag version
+        working-directory: workspaces/${{ inputs.package }}
+        run: |
+          npm version "$VERSION" --no-git-tag-version --ignore-scripts
+          tag="@flows/$PACKAGE@$VERSION"
+          git config user.name "flows-bot[bot]"
+          git config user.email "170794745+flows-bot[bot]@users.noreply.github.com"
+          git commit -am "$tag"
+          git tag -a "$tag" -m "$tag"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: 906021
+          private-key: ${{ secrets.FLOWS_BOT_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Push version commit and tag
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          tag="@flows/$PACKAGE@$VERSION"
+          # Atomic: main and the tag both update or neither does.
+          if ! git push --atomic "$remote" HEAD:refs/heads/main "refs/tags/$tag"; then
+            # main moved while the release waited for approval: replay the version commit on top.
+            # The tag stays on the commit that was built.
+            git fetch "$remote" main
+            git rebase FETCH_HEAD
+            git push --atomic "$remote" HEAD:refs/heads/main "refs/tags/$tag"
+          fi
+
+  # Publishes the tarball from the build job. Runs nothing but npm. The npm trusted publisher is
+  # tied to the npm-publish environment, which only allows main.
+  publish:
+    needs: [build, tag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-publish
+    permissions:
       id-token: write # npm trusted publishing
     env:
-      PACKAGE: ${{ inputs.package }}
-      RELEASE_TYPE: ${{ inputs.type }}
       VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -121,28 +171,6 @@ jobs:
             exit 1
           fi
           echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Commit and tag version
-        working-directory: workspaces/${{ inputs.package }}
-        run: |
-          if [ "$RELEASE_TYPE" = "canary" ]; then
-            npm version prerelease --preid=canary --no-git-tag-version --ignore-scripts
-          else
-            npm version "$RELEASE_TYPE" --no-git-tag-version --ignore-scripts
-          fi
-          if [ "$(node -p 'require("./package.json").version')" != "$VERSION" ]; then
-            echo "::error::Version bump does not match the built version $VERSION"
-            exit 1
-          fi
-          tag="@flows/$PACKAGE@$VERSION"
-          git config user.name "flows-bot[bot]"
-          git config user.email "170794745+flows-bot[bot]@users.noreply.github.com"
-          git commit -am "$tag"
-          git tag -a "$tag" -m "$tag"
       - name: Publish to npm
         env:
           TARBALL: ${{ steps.tarball.outputs.path }}
@@ -150,29 +178,20 @@ jobs:
           dist_tag=latest
           if [ "$RELEASE_TYPE" = "canary" ]; then dist_tag=canary; fi
           npm publish "$TARBALL" --access public --provenance --ignore-scripts --tag "$dist_tag"
-      # The bot token is created only now, after npm is done, and can only write repo contents.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: app-token
-        with:
-          client-id: 906021
-          private-key: ${{ secrets.FLOWS_BOT_PRIVATE_KEY }}
-          permission-contents: write
-      - name: Push version commit and tag
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          tag="@flows/$PACKAGE@$VERSION"
-          git push "$remote" "refs/tags/$tag"
-          if ! git push "$remote" HEAD:refs/heads/main; then
-            # main moved while the release waited for approval: replay the version commit on top.
-            git fetch "$remote" main
-            git rebase FETCH_HEAD
-            git push "$remote" HEAD:refs/heads/main
-          fi
+
+  # Creates the GitHub release for the tag pushed by the tag job.
+  github-release:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # Create the release
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
       - name: Create GitHub release
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag="@flows/$PACKAGE@$VERSION"
           prerelease=()
