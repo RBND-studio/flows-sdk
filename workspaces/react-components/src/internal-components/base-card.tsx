@@ -1,6 +1,5 @@
 import { type Action } from "@flows/shared";
 import { type FC, type ReactNode } from "react";
-// eslint-disable-next-line import/no-named-as-default -- correct import
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { Close16 } from "../icons/close16";
 import { ActionButton } from "./action-button";

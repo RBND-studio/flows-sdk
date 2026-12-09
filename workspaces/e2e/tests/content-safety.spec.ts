@@ -36,6 +36,22 @@ const collectDialogs = (page: Page): string[] => {
   return dialogs;
 };
 
+// URLs from the warnings about links blocked by allowedLinkDomains, the URL is the last argument
+const collectBlockedLinkUrls = (page: Page): string[] => {
+  const urls: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() !== "warning" || !msg.text().includes("allowedLinkDomains")) return;
+    void msg
+      .args()
+      .at(-1)
+      ?.jsonValue()
+      .then((value: unknown) => {
+        if (typeof value === "string") urls.push(value);
+      });
+  });
+  return urls;
+};
+
 const UNSAFE_URLS = ["javascript:alert(document.domain)", " JaVa\tScRiPt:alert(document.domain)"];
 
 const run = (packageName: string) => {
@@ -281,10 +297,7 @@ const runAllowedLinkDomains = (packageName: string) => {
   const pageUrl = `/${packageName}.html?allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`;
 
   test(`${packageName} - allowedLinkDomains blocks links to other domains`, async ({ page }) => {
-    const warnings: string[] = [];
-    page.on("console", (msg) => {
-      if (msg.type() === "warning") warnings.push(msg.text());
-    });
+    const blockedUrls = collectBlockedLinkUrls(page);
     await page.route("https://docs.customer.example/**", (route) =>
       route.fulfill({ contentType: "text/html", body: "<h1>Help center</h1>" }),
     );
@@ -315,13 +328,14 @@ const runAllowedLinkDomains = (packageName: string) => {
       "/another-page",
     );
 
-    const blockedWarnings = warnings.filter((w) => w.includes("allowedLinkDomains"));
-    expect(
-      blockedWarnings.some((w) => w.includes("https://customer.example@evil.example/login")),
-    ).toBe(true);
-    expect(
-      blockedWarnings.some((w) => w.includes("https://customer.example.evil.example/login")),
-    ).toBe(true);
+    await expect
+      .poll(() => blockedUrls)
+      .toEqual(
+        expect.arrayContaining([
+          "https://customer.example@evil.example/login",
+          "https://customer.example.evil.example/login",
+        ]),
+      );
 
     // Allowed link still works
     const helpLink = modalBody.getByRole("link", { name: "Help center" });
@@ -361,6 +375,7 @@ const runAllowedLinkDomains = (packageName: string) => {
   test(`${packageName} - custom components apply allowedLinkDomains with the exported helpers`, async ({
     page,
   }) => {
+    const blockedUrls = collectBlockedLinkUrls(page);
     const warnings: string[] = [];
     page.on("console", (msg) => {
       if (msg.type() === "warning") warnings.push(msg.text());
@@ -391,9 +406,9 @@ const runAllowedLinkDomains = (packageName: string) => {
       "https://app.customer.example/custom",
     );
     await expect(page.locator("[href*='evil'], [action*='evil']")).toHaveCount(0);
-    expect(warnings.some((w) => w.includes("https://evil.example/custom"))).toBe(true);
+    await expect.poll(() => blockedUrls).toContain("https://evil.example/custom");
     // This components package applies the options, so core doesn't warn about an old version
-    expect(warnings.some((w) => w.includes("ignores the htmlAllowlist"))).toBe(false);
+    expect(warnings.some((w) => w.includes("doesn't apply the htmlAllowlist"))).toBe(false);
     await page.waitForTimeout(250);
     await expect(page).toHaveURL(pageUrl);
   });

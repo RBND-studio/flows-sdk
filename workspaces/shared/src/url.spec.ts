@@ -45,7 +45,6 @@ describe("isSafeUrl", () => {
     "VBScript:alert(1)",
     "file:///etc/passwd",
     "blob:https://example.com/uuid",
-    "tel:+123456789",
     "ftp://example.com",
     "//example.com",
     "//example.com/path",

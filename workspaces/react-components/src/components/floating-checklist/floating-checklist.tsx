@@ -3,7 +3,6 @@ import {
   type FloatingChecklistProps as LibraryFloatingChecklistProps,
 } from "@flows/shared";
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
-// eslint-disable-next-line import/no-named-as-default -- correct import
 import { sanitizeHtml } from "../../lib/sanitize-html";
 import { Text } from "../../internal-components/text";
 import { ActionButton } from "../../internal-components/action-button";

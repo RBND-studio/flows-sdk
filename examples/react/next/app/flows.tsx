@@ -21,7 +21,6 @@ export const Flows: FC<Props> = ({ children }) => {
       organizationId="YOUR_ORGANIZATION_ID"
       userId="YOUR_USER_ID"
       environment="production"
-      htmlAllowlist="default"
       components={{
         ...components,
         Banner: Banner,

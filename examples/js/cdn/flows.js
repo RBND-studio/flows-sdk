@@ -21,7 +21,6 @@ init({
   organizationId: "YOUR_ORGANIZATION_ID",
   userId: "YOUR_USER_ID",
   environment: "production",
-  htmlAllowlist: "default",
 });
 setupJsComponents({
   components: {

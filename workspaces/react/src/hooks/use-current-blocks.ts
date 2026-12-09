@@ -55,7 +55,8 @@ const useVisibleTours = (): RunningTour[] => {
 export const useCurrentFloatingBlocks = (): ActiveBlock[] => {
   const visibleBlocks = useVisibleBlocks();
   const visibleTours = useVisibleTours();
-  const { removeBlock, updateBlock, userProperties, freeOrg } = useFlowsContext();
+  const { removeBlock, updateBlock, userProperties, freeOrg, allowedLinkDomainsKey } =
+    useFlowsContext();
 
   return useMemo(() => {
     const items = [
@@ -69,7 +70,17 @@ export const useCurrentFloatingBlocks = (): ActiveBlock[] => {
     return items.flatMap((item) =>
       itemToActiveBlock(item, { removeBlock, updateBlock, userProperties, freeOrg }),
     );
-  }, [removeBlock, updateBlock, userProperties, visibleBlocks, visibleTours, freeOrg]);
+    // Action URLs are checked against `allowedLinkDomains` (a window global) when the props are built
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- rebuild when allowedLinkDomains changes
+  }, [
+    removeBlock,
+    updateBlock,
+    userProperties,
+    visibleBlocks,
+    visibleTours,
+    freeOrg,
+    allowedLinkDomainsKey,
+  ]);
 };
 
 const getSlotIndex = (item: Block | RunningTour): number => {
@@ -85,7 +96,8 @@ const getSlotIndex = (item: Block | RunningTour): number => {
 export const useCurrentSlotBlocks = (slotId: string): ActiveBlock[] => {
   const visibleBlocks = useVisibleBlocks();
   const visibleTours = useVisibleTours();
-  const { removeBlock, updateBlock, userProperties, freeOrg } = useFlowsContext();
+  const { removeBlock, updateBlock, userProperties, freeOrg, allowedLinkDomainsKey } =
+    useFlowsContext();
 
   const sortedActiveBlocks = useMemo(() => {
     const slotBlocks = visibleBlocks.filter((b) => b.slottable && getSlot(b) === slotId);
@@ -97,7 +109,18 @@ export const useCurrentSlotBlocks = (slotId: string): ActiveBlock[] => {
       .flatMap((item) =>
         itemToActiveBlock(item, { removeBlock, updateBlock, userProperties, freeOrg }),
       );
-  }, [removeBlock, slotId, userProperties, updateBlock, visibleBlocks, visibleTours, freeOrg]);
+    // Action URLs are checked against `allowedLinkDomains` (a window global) when the props are built
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- rebuild when allowedLinkDomains changes
+  }, [
+    removeBlock,
+    slotId,
+    userProperties,
+    updateBlock,
+    visibleBlocks,
+    visibleTours,
+    freeOrg,
+    allowedLinkDomainsKey,
+  ]);
 
   return sortedActiveBlocks;
 };

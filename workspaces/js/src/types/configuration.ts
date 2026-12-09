@@ -138,8 +138,8 @@ export interface FlowsOptions {
    *
    * Some HTML is never allowed, whatever you set: `script`, `iframe`, `object`, `embed`, `math`, form
    * controls, `style` tags, SVG that loads or shows other content (`use`, `image`, `foreignObject` and
-   * animations), `on*` event handlers, and URLs other than `http:`, `https:`, `mailto:` (links only)
-   * and relative URLs. Needs `@flows/js-components` from the same release, older versions ignore
+   * animations), `on*` event handlers, and URLs other than `http:`, `https:`, `mailto:`, `tel:`,
+   * `sms:` (links only) and relative URLs. Needs `@flows/js-components` from the same release, older versions ignore
    * this option.
    *
    * @default "default"
@@ -175,7 +175,7 @@ export interface FlowsOptions {
    * - Relative URLs (`/settings`, `?tab=billing`, `#section`) and absolute URLs to the host of the
    *   current page are always allowed.
    * - `mailto:` links are allowed when every recipient's domain (including `cc` and `bcc`) is in the
-   *   list.
+   *   list. `tel:` and `sms:` links have no domain and are always allowed.
    *
    * Covers button and action URLs and survey link and end screen URLs in component props, and links
    * in HTML rendered by the built-in components from `@flows/js-components` of the same release.

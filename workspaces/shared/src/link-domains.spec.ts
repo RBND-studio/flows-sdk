@@ -228,13 +228,33 @@ describe("isAllowedLinkDomain", () => {
       "mailto:support",
       "mailto:hello@",
       "mailto:%E0%A4%A",
+      // One recipient that hides another address: whitespace or several `@`
+      "mailto:b@evil.com%20a@customer.com",
+      "mailto:b@evil.com%09a@customer.com",
+      "mailto:b@evil.com@customer.com",
+      "mailto:phish@evil.com%20%3Chello@customer.com%3E",
+      "mailto:Name%20%3Chello@customer.com%20b@evil.com%3E",
+      "mailto:hello@customer.com?cc=b@evil.com%20a@customer.com",
     ])("should block %j", (value) => {
       expect(isAllowed(value, domains)).toBe(false);
     });
 
     it("should allow mailto links to allowed domains with a display name", () => {
       expect(isAllowed("mailto:Support%20%3Chello@customer.com%3E", domains)).toBe(true);
+      expect(isAllowed("mailto:%20hello@customer.com%20,%20team@customer.com", domains)).toBe(true);
     });
+  });
+
+  describe("tel and sms", () => {
+    const domains = ["customer.com"];
+
+    it.each(["tel:+1234567890", "sms:+1234567890", "sms:+1234567890?body=Hi"])(
+      "should allow %j, it has no domain",
+      (value) => {
+        expect(isAllowed(value, domains)).toBe(true);
+        expect(isAllowed(value, [])).toBe(true);
+      },
+    );
   });
 });
 

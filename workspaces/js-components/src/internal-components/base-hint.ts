@@ -3,7 +3,6 @@ import { type Action, log, type TooltipPlacement } from "@flows/shared";
 import { html, LitElement, type PropertyValues, type TemplateResult } from "lit";
 import { property, query, queryAll, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-// eslint-disable-next-line import/no-named-as-default -- correct import
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { Close16 } from "../icons/close-16";
 import { observeQuerySelector } from "../lib/query-selector";
@@ -168,51 +167,59 @@ class BaseHint extends LitElement {
         @click=${this.handleClick.bind(this)}
       ></button>
 
-      ${this._open
-        ? html`
-            <div
-              data-open=${!this._tooltipClosing ? "true" : "false"}
-              class="flows_basicsV2_tooltip_tooltip flows_basicsV2_hint_tooltip"
-            >
-              ${Text({
-                className: "flows_basicsV2_tooltip_title",
-                variant: "title",
-                children: this.title,
-              })}
-              ${Text({
-                className: "flows_basicsV2_tooltip_body",
-                variant: "body",
-                children: unsafeHTML(
-                  sanitizeHtml(this.body),
-                ),
-              })}
-              ${this.dots || Boolean(buttons.length)
-                ? html`<div class="flows_basicsV2_tooltip_footer">
-                    ${this.dots}
-                    ${buttons.length
-                      ? html`<div className="flows_basicsV2_tooltip_buttons_wrapper">
-                          <div className="flows_basicsV2_tooltip_buttons">${buttons}</div>
-                        </div>`
-                      : null}
-                  </div>`
-                : null}
-              ${this.onClose
-                ? IconButton({
-                    children: Close16(),
-                    className: "flows_basicsV2_tooltip_close",
-                    "aria-label": "Close",
-                    onClick: this.onClose,
-                  })
-                : null}
-              ${this.showBranding
-                ? Branding({
-                    className: "flows_basicsV2_tooltip_branding",
-                    component: "basicsV2-hint",
-                  })
-                : null}
-            </div>
-          `
-        : null}
+      ${
+        this._open
+          ? html`
+              <div
+                data-open=${!this._tooltipClosing ? "true" : "false"}
+                class="flows_basicsV2_tooltip_tooltip flows_basicsV2_hint_tooltip"
+              >
+                ${Text({
+                  className: "flows_basicsV2_tooltip_title",
+                  variant: "title",
+                  children: this.title,
+                })}
+                ${Text({
+                  className: "flows_basicsV2_tooltip_body",
+                  variant: "body",
+                  children: unsafeHTML(sanitizeHtml(this.body)),
+                })}
+                ${
+                  this.dots || Boolean(buttons.length)
+                    ? html`<div class="flows_basicsV2_tooltip_footer">
+                        ${this.dots}
+                        ${
+                          buttons.length
+                            ? html`<div className="flows_basicsV2_tooltip_buttons_wrapper">
+                                <div className="flows_basicsV2_tooltip_buttons">${buttons}</div>
+                              </div>`
+                            : null
+                        }
+                      </div>`
+                    : null
+                }
+                ${
+                  this.onClose
+                    ? IconButton({
+                        children: Close16(),
+                        className: "flows_basicsV2_tooltip_close",
+                        "aria-label": "Close",
+                        onClick: this.onClose,
+                      })
+                    : null
+                }
+                ${
+                  this.showBranding
+                    ? Branding({
+                        className: "flows_basicsV2_tooltip_branding",
+                        component: "basicsV2-hint",
+                      })
+                    : null
+                }
+              </div>
+            `
+          : null
+      }
     `;
   }
 }

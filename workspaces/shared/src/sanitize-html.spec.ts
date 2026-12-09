@@ -38,12 +38,29 @@ describe("sanitizeHtml", () => {
     );
   });
 
+  it("should keep phone links", () => {
+    expect(
+      sanitizeHtml('<a href="tel:+1234567890">Call</a><a href="sms:+1234567890">Text</a>'),
+    ).toBe('<a href="tel:+1234567890">Call</a><a href="sms:+1234567890">Text</a>');
+    expect(
+      sanitizeHtml('<a href="tel:+1234567890">Call</a>', { allowedLinkDomains: ["customer.com"] }),
+    ).toBe('<a href="tel:+1234567890">Call</a>');
+  });
+
   it("should force rel on links with target", () => {
     expect(sanitizeHtml('<a href="https://flows.sh" target="_blank">Flows</a>')).toBe(
       '<a href="https://flows.sh" target="_blank" rel="noopener noreferrer">Flows</a>',
     );
     expect(sanitizeHtml('<a href="https://flows.sh" target="_blank" rel="opener">Flows</a>')).toBe(
       '<a href="https://flows.sh" target="_blank" rel="noopener noreferrer">Flows</a>',
+    );
+    // Other rel values stay, `opener` can't undo `noopener`
+    expect(
+      sanitizeHtml(
+        '<a href="https://flows.sh" target="_blank" rel="sponsored NOFOLLOW opener noopener">Flows</a>',
+      ),
+    ).toBe(
+      '<a href="https://flows.sh" target="_blank" rel="sponsored nofollow noopener noreferrer">Flows</a>',
     );
   });
 
@@ -295,7 +312,7 @@ describe("sanitizeHtml none preset", () => {
           "<table><tr><td>A</td><td>B</td></tr><tr><td>C</td></tr></table>",
         "none",
       ),
-    ).toBe("Title<br>First<br>Second<br>Nested<br>One<br>Two<br>AB<br>C");
+    ).toBe("Title<br>First<br>Second<br>Nested<br>One<br>Two<br>A B<br>C");
   });
 
   it("should collapse whitespace from the source but keep preformatted text", () => {
@@ -624,6 +641,8 @@ describe("HTML_ALLOWED_URI_REGEXP", () => {
     "./about",
     "../about",
     "123",
+    "tel:+1",
+    "sms:+1",
   ])("should match the URL helper for safe %j", (value) => {
     expect(isSafeUrl(value)).toBe(true);
     expect(test(value)).toBe(true);
@@ -636,7 +655,6 @@ describe("HTML_ALLOWED_URI_REGEXP", () => {
     " \u0001javascript:alert(1)",
     "data:text/html,x",
     "vbscript:x",
-    "tel:+1",
     "a1:x",
     "//example.com",
     "\\\\example.com",

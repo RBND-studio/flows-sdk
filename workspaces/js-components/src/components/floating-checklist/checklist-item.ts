@@ -1,5 +1,4 @@
 import { type StateMemory, type ChecklistItem as ChecklistItemType } from "@flows/shared";
-// eslint-disable-next-line import/no-named-as-default -- correct import
 import { sanitizeHtml } from "../../lib/sanitize-html";
 import { html, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
@@ -53,9 +52,7 @@ export const ChecklistItem = (props: Props): TemplateResult => {
       >
         ${Indicator({ completed: props.completed.value })}
         <span class="flows_basicsV2_floating_checklist_item_title">
-          ${unsafeHTML(
-            sanitizeHtml(props.title),
-          )}
+          ${unsafeHTML(sanitizeHtml(props.title))}
         </span>
         ${Chevron16({
           className: "flows_basicsV2_floating_checklist_item_chevron",
@@ -68,34 +65,40 @@ export const ChecklistItem = (props: Props): TemplateResult => {
         data-expanded=${props.expanded ? "true" : "false"}
       >
         <div class="flows_basicsV2_floating_checklist_item_content_inner">
-          ${props.description
-            ? Text({
-                variant: "body",
-                children: unsafeHTML(
-                  sanitizeHtml(props.description),
-                ),
-              })
-            : null}
-          ${(props.primaryButton ?? props.secondaryButton)
-            ? html`<div class="flows_basicsV2_floating_checklist_item_buttons">
-                ${props.primaryButton
-                  ? ActionButton({
-                      action: props.primaryButton,
-                      variant: "primary",
-                      size: "small",
-                      onClick: handlePrimaryButtonClick,
-                    })
-                  : null}
-                ${props.secondaryButton
-                  ? ActionButton({
-                      action: props.secondaryButton,
-                      variant: "secondary",
-                      size: "small",
-                      onClick: handleButtonClick,
-                    })
-                  : null}
-              </div>`
-            : null}
+          ${
+            props.description
+              ? Text({
+                  variant: "body",
+                  children: unsafeHTML(sanitizeHtml(props.description)),
+                })
+              : null
+          }
+          ${
+            (props.primaryButton ?? props.secondaryButton)
+              ? html`<div class="flows_basicsV2_floating_checklist_item_buttons">
+                  ${
+                    props.primaryButton
+                      ? ActionButton({
+                          action: props.primaryButton,
+                          variant: "primary",
+                          size: "small",
+                          onClick: handlePrimaryButtonClick,
+                        })
+                      : null
+                  }
+                  ${
+                    props.secondaryButton
+                      ? ActionButton({
+                          action: props.secondaryButton,
+                          variant: "secondary",
+                          size: "small",
+                          onClick: handleButtonClick,
+                        })
+                      : null
+                  }
+                </div>`
+              : null
+          }
         </div>
       </div>
     </div>

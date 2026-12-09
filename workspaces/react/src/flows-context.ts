@@ -25,6 +25,10 @@ export interface IFlowsContext {
   runningSurveyBlockStateIds: string[];
   removeBlock: RemoveBlock;
   updateBlock: UpdateBlock;
+  /**
+   * `allowedLinkDomains` as a string, so the props with checked URLs are rebuilt when it changes
+   */
+  allowedLinkDomainsKey: string;
 }
 
 // eslint-disable-next-line -- necessary for noop
@@ -41,6 +45,7 @@ export const FlowsContext = createContext<IFlowsContext>({
   userProperties: {},
   removeBlock: noop,
   updateBlock: noop,
+  allowedLinkDomainsKey: "",
 });
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- ignore

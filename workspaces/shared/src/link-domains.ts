@@ -132,12 +132,16 @@ const getMailtoDomains = (url: URL): string[] | null => {
 
   const domains: string[] = [];
   for (const recipient of recipients) {
-    const address = recipient.trim();
-    if (!address) continue;
-    const at = address.lastIndexOf("@");
-    if (at === -1) return null;
-    // `Name <hello@customer.com>`
-    const domain = normalizeHost(address.slice(at + 1).replace(/>$/, ""));
+    const value = recipient.trim();
+    if (!value) continue;
+    // `Name <hello@customer.com>`: the address is in angle brackets, the name can't hold another one
+    const bracketed = /^([^<>]*)<([^<>]*)>$/.exec(value);
+    if (bracketed?.[1]?.includes("@")) return null;
+    const address = (bracketed?.[2] ?? value).trim();
+    // Exactly one address: no whitespace and one `@`, so mail clients can't read another recipient
+    const at = address.indexOf("@");
+    if (at === -1 || at !== address.lastIndexOf("@") || /\s/.test(address)) return null;
+    const domain = normalizeHost(address.slice(at + 1));
     if (!domain) return null;
     domains.push(domain);
   }
@@ -153,6 +157,7 @@ const getMailtoDomains = (url: URL): string[] | null => {
  *   leave the site.
  * - `http:` and `https:` URLs need their host to match the option, ports are ignored.
  * - `mailto:` URLs need the domain of every recipient (including `cc` and `bcc`) to match the option.
+ * - `tel:` and `sms:` URLs have no domain and are always allowed.
  *
  * Hosts are compared after parsing with the WHATWG URL parser, so `https://customer.com@evil.com`
  * (credentials) or `https://customer.com.evil.com` are matched against `evil.com` and
@@ -183,6 +188,9 @@ export const isAllowedLinkDomain = (
     const domains = getMailtoDomains(url);
     return domains !== null && domains.every((domain) => matchesRules(domain, rules));
   }
+
+  // Phone numbers have no domain
+  if (url.protocol === "tel:" || url.protocol === "sms:") return true;
 
   return false;
 };

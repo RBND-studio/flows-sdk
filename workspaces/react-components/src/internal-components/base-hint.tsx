@@ -7,7 +7,6 @@ import {
 } from "@floating-ui/react-dom";
 import { type Action, log, type TooltipPlacement } from "@flows/shared";
 import { type FC, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-// eslint-disable-next-line import/no-named-as-default -- correct import
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { useFirstRender } from "../hooks/use-first-render";
 import { useQuerySelector } from "../hooks/use-query-selector";

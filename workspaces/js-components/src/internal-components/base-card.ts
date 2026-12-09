@@ -1,5 +1,4 @@
 import { type Action } from "@flows/shared";
-// eslint-disable-next-line import/no-named-as-default -- correct import
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { html, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
@@ -44,48 +43,63 @@ export const BaseCard = (props: Props): TemplateResult => {
       ${Text({ variant: "title", className: "flows_basicsV2_card_title", children: props.title })}
       ${Text({
         variant: "body",
-        children: unsafeHTML(
-          sanitizeHtml(props.body),
-        ),
+        children: unsafeHTML(sanitizeHtml(props.body)),
       })}
-      ${!props.tour && buttons.length
-        ? html`<div class="flows_basicsV2_card_footer">
-            <div class="flows_basicsV2_card_buttons">${buttons}</div>
-            ${props.showBranding
-              ? Branding({ className: "flows_basicsV2_card_branding", component: "basicsV2-card" })
-              : null}
-          </div>`
-        : null}
-      ${props.tour && (props.dots ?? buttons.length)
-        ? html`<div className="flows_basicsV2_card_footer">
-              ${props.dots}
-              ${buttons.length
-                ? html`<div className="flows_basicsV2_card_buttons_wrapper">
-                    <div className="flows_basicsV2_card_buttons">${buttons}</div>
-                  </div>`
-                : null}
-            </div>
-            ${props.showBranding
-              ? Branding({
-                  className: "flows_basicsV2_card_branding_tour",
-                  component: "basicsV2-card",
-                })
-              : null}`
-        : null}
-      ${!buttons.length && !props.dots && props.showBranding
-        ? Branding({
-            className: "flows_basicsV2_card_branding_no_buttons",
-            component: "basicsV2-card",
-          })
-        : null}
-      ${props.onClose
-        ? IconButton({
-            children: Close16(),
-            "aria-label": "Close",
-            className: "flows_basicsV2_card_close",
-            onClick: props.onClose,
-          })
-        : null}
+      ${
+        !props.tour && buttons.length
+          ? html`<div class="flows_basicsV2_card_footer">
+              <div class="flows_basicsV2_card_buttons">${buttons}</div>
+              ${
+                props.showBranding
+                  ? Branding({
+                      className: "flows_basicsV2_card_branding",
+                      component: "basicsV2-card",
+                    })
+                  : null
+              }
+            </div>`
+          : null
+      }
+      ${
+        props.tour && (props.dots ?? buttons.length)
+          ? html`<div className="flows_basicsV2_card_footer">
+                ${props.dots}
+                ${
+                  buttons.length
+                    ? html`<div className="flows_basicsV2_card_buttons_wrapper">
+                        <div className="flows_basicsV2_card_buttons">${buttons}</div>
+                      </div>`
+                    : null
+                }
+              </div>
+              ${
+                props.showBranding
+                  ? Branding({
+                      className: "flows_basicsV2_card_branding_tour",
+                      component: "basicsV2-card",
+                    })
+                  : null
+              }`
+          : null
+      }
+      ${
+        !buttons.length && !props.dots && props.showBranding
+          ? Branding({
+              className: "flows_basicsV2_card_branding_no_buttons",
+              component: "basicsV2-card",
+            })
+          : null
+      }
+      ${
+        props.onClose
+          ? IconButton({
+              children: Close16(),
+              "aria-label": "Close",
+              className: "flows_basicsV2_card_close",
+              onClick: props.onClose,
+            })
+          : null
+      }
     </div>
   `;
 };

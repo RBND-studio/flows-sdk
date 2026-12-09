@@ -9,7 +9,7 @@ import { log } from "./log";
  * URL schemes that links rendered from Flows content may use. Relative URLs (path, query, hash) are
  * also allowed. Keep in sync with the URL validation in the Flows backend.
  */
-export const SAFE_URL_PROTOCOLS: readonly string[] = ["http:", "https:", "mailto:"];
+export const SAFE_URL_PROTOCOLS: readonly string[] = ["http:", "https:", "mailto:", "tel:", "sms:"];
 
 /**
  * URL schemes that images in content from Flows may use, together with relative URLs.
@@ -28,8 +28,8 @@ const parseUrl = (value: string, base?: string): URL | null => {
 };
 
 /**
- * Returns `true` for absolute URLs with one of the `protocols` (`http:`, `https:` and `mailto:` by
- * default) and for relative URLs (path, query, hash). Everything else, for example `javascript:`,
+ * Returns `true` for absolute URLs with one of the `protocols` (`http:`, `https:`, `mailto:`, `tel:`
+ * and `sms:` by default) and for relative URLs (path, query, hash). Everything else, for example `javascript:`,
  * `data:` or protocol relative `//example.com`, is unsafe.
  *
  * The value is parsed with the WHATWG URL parser, the same one the browser uses when it follows a link,
@@ -75,7 +75,7 @@ export interface SafeUrlOptions {
 
 /**
  * Returns the URL if it is safe to use as a link, otherwise `undefined`:
- * - the scheme must be `http:`, `https:` or `mailto:`, or the URL must be relative
+ * - the scheme must be `http:`, `https:`, `mailto:`, `tel:` or `sms:`, or the URL must be relative
  * - with the `allowedLinkDomains` option, the domain must be allowed
  *
  * Blocked URLs log one console warning each. Empty values return `undefined` without a warning.

@@ -1,6 +1,5 @@
 import { type StateMemory, type ChecklistItem as ChecklistItemType } from "@flows/shared";
 import { type FC, type ReactNode, useCallback, useEffect, useRef } from "react";
-// eslint-disable-next-line import/no-named-as-default -- correct import
 import { sanitizeHtml } from "../../lib/sanitize-html";
 import { Text } from "../../internal-components/text";
 import { ActionButton } from "../../internal-components/action-button";

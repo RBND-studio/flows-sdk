@@ -185,16 +185,19 @@ export const HTML_FORBIDDEN_ATTRIBUTES: readonly string[] = [
   "is",
 ];
 
+const REL_SECURITY_TOKENS = ["noopener", "noreferrer"];
+
 const isForbiddenAttribute = (name: string): boolean =>
   name.startsWith("on") || HTML_FORBIDDEN_ATTRIBUTES.includes(name);
 
 /**
- * Allows `http:`, `https:`, `mailto:` and relative URLs (path, query, hash), the same as `isSafeUrl`.
+ * Allows `http:`, `https:`, `mailto:`, `tel:`, `sms:` and relative URLs (path, query, hash), the same
+ * as `isSafeUrl`.
  * Blocks protocol relative URLs like `//example.com`. DOMPurify removes whitespace and control
  * characters from the value before testing it, and tests every attribute that can hold a URL.
  */
 export const HTML_ALLOWED_URI_REGEXP =
-  /^(?:(?:https?|mailto):|[^a-z\\/]|\/(?![/\\])|[a-z][a-z\d+.-]*(?:[^a-z\d+.:-]|$))/i;
+  /^(?:(?:https?|mailto|tel|sms):|[^a-z\\/]|\/(?![/\\])|[a-z][a-z\d+.-]*(?:[^a-z\d+.:-]|$))/i;
 
 /**
  * Attribute patterns allowed in rules, every other entry with `*` is ignored
@@ -389,6 +392,8 @@ const htmlToText = (html: string): string => {
       if (isBlock && text && !text.endsWith("\n")) lineBreak();
       walk(node, preformatted || tag === "pre");
       if (isBlock && !text.endsWith("\n")) lineBreak();
+      // Keep table cells apart: `<td>Plan</td><td>$10</td>` reads "Plan $10"
+      if ((tag === "td" || tag === "th") && !/\s$/.test(text)) text += " ";
     }
   };
   walk(body, false);
@@ -576,8 +581,14 @@ export const createHtmlSanitizer = (createDOMPurify: DOMPurify): HtmlSanitizer =
     const src = node.getAttribute("src");
     if (src !== null && !isSafeUrl(src, SAFE_IMAGE_URL_PROTOCOLS)) node.removeAttribute("src");
 
-    // Prevent the opened page from accessing `window.opener`
-    if (node.hasAttribute("target")) node.setAttribute("rel", "noopener noreferrer");
+    // Prevent the opened page from accessing `window.opener`, keep the other `rel` values
+    if (node.hasAttribute("target")) {
+      const tokens = (node.getAttribute("rel") ?? "")
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((token) => token && token !== "opener" && !REL_SECURITY_TOKENS.includes(token));
+      node.setAttribute("rel", [...tokens, ...REL_SECURITY_TOKENS].join(" "));
+    }
   };
 
   const afterSanitizeAttributes = (node: Element): void => {

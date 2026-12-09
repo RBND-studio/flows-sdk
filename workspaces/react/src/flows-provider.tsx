@@ -186,8 +186,8 @@ export interface FlowsProviderProps {
    *
    * Some HTML is never allowed, whatever you set: `script`, `iframe`, `object`, `embed`, `math`, form
    * controls, `style` tags, SVG that loads or shows other content (`use`, `image`, `foreignObject` and
-   * animations), `on*` event handlers, and URLs other than `http:`, `https:`, `mailto:` (links only)
-   * and relative URLs. Needs `@flows/react-components` from the same release, older versions
+   * animations), `on*` event handlers, and URLs other than `http:`, `https:`, `mailto:`, `tel:`,
+   * `sms:` (links only) and relative URLs. Needs `@flows/react-components` from the same release, older versions
    * ignore this option.
    *
    * @default "default"
@@ -221,7 +221,7 @@ export interface FlowsProviderProps {
    * - Relative URLs (`/settings`, `?tab=billing`, `#section`) and absolute URLs to the host of the
    *   current page are always allowed.
    * - `mailto:` links are allowed when every recipient's domain (including `cc` and `bcc`) is in the
-   *   list.
+   *   list. `tel:` and `sms:` links have no domain and are always allowed.
    *
    * Covers button and action URLs and survey link and end screen URLs in component props, and links
    * in HTML rendered by the built-in components from `@flows/react-components` of the same release.
@@ -286,6 +286,8 @@ const FlowsProviderInner: FC<FlowsProviderProps> = ({
     // oxlint-disable-next-line react/immutability
     window.__flows_allowedLinkDomains = allowedLinkDomains;
   }
+  // Stable across renders when the list is passed inline, changes when its content changes
+  const allowedLinkDomainsKey = JSON.stringify(allowedLinkDomains ?? null);
 
   const userProperties = useUserProperties(_userProperties);
 
@@ -329,6 +331,7 @@ const FlowsProviderInner: FC<FlowsProviderProps> = ({
         surveyComponents,
         removeBlock,
         updateBlock,
+        allowedLinkDomainsKey,
       }}
     >
       {children}
