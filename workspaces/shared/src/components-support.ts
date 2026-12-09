@@ -33,7 +33,9 @@ export const warnIfComponentsIgnoreContentOptions = (
     flowsWindow.__flows_htmlAllowlist !== undefined ||
     (flowsWindow.__flows_allowedLinkDomains !== undefined &&
       flowsWindow.__flows_allowedLinkDomains !== null);
-  if (!optionsSet || flowsWindow.__flows_componentsSanitizeHtml) return;
+  // `=== true`: HTML from an older components package can keep `id`, and an element with this id
+  // would make the property truthy (DOM clobbering)
+  if (!optionsSet || flowsWindow.__flows_componentsSanitizeHtml === true) return;
   warned = true;
   log.warn(
     `"${component}" doesn't apply the htmlAllowlist and allowedLinkDomains options. If it comes from ${componentsPackage}, update ${componentsPackage} to the version released together with this version of Flows. If it's your own component, render HTML with sanitizeHtml from ${componentsPackage}${componentsPackage === "@flows/react-components" ? "/utils" : ""}.`,

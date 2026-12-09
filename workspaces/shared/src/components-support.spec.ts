@@ -50,6 +50,17 @@ describe("warnIfComponentsIgnoreContentOptions", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it("should warn when HTML clobbers the flag with an element id", async () => {
+    const { warnIfComponentsIgnoreContentOptions, warn } = await load();
+    flowsWindow.__flows_allowedLinkDomains = ["customer.com"];
+    // What browsers return for `window[id]` when an element has that id (jsdom doesn't do this)
+    const element = document.createElement("p");
+    element.id = "__flows_componentsSanitizeHtml";
+    (flowsWindow as Record<string, unknown>).__flows_componentsSanitizeHtml = element;
+    warnIfComponentsIgnoreContentOptions("BasicsV2Modal", "@flows/react-components");
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it("should not warn without the options or for custom components", async () => {
     const { warnIfComponentsIgnoreContentOptions, warn } = await load();
     warnIfComponentsIgnoreContentOptions("BasicsV2Modal", "@flows/react-components");
