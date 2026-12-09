@@ -37,7 +37,7 @@ env:
   RELEASE_TYPE: ${{ inputs.type }}
 
 # build -> tag -> publish -> github-release. Each job only runs if the one before it succeeded,
-# so nothing reaches npm unless the version commit and tag are on GitHub. A failed job can be
+# so nothing is staged on npm unless the version commit and tag are on GitHub. A failed job can be
 # re-run on its own with the same tarball.
 jobs:
   # Installs dependencies, bumps the version, builds and packs the tarball. This is the only job
@@ -88,7 +88,7 @@ jobs:
           retention-days: 7
 
   # Commits the version bump and pushes it to main together with the tag. The release environment
-  # needs a reviewer, only allows main and holds the bot key, so this is where a release is approved.
+  # only allows main and holds the bot key. A required reviewer on it adds a second sign off.
   tag:
     needs: build
     runs-on: ubuntu-latest
@@ -134,8 +134,9 @@ jobs:
             git push --atomic "$remote" HEAD:refs/heads/main "refs/tags/$tag"
           fi
 
-  # Publishes the tarball from the build job. Runs nothing but npm. The npm trusted publisher is
-  # tied to the npm-publish environment, which only allows main.
+  # Stages the tarball from the build job on npm. Runs nothing but npm. The npm trusted publisher
+  # is tied to the npm-publish environment, which only allows main, and may only stage. The version
+  # goes live once a maintainer approves it on npmjs.com with 2FA.
   publish:
     needs: [build, tag]
     runs-on: ubuntu-latest
@@ -171,15 +172,20 @@ jobs:
             exit 1
           fi
           echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
-      - name: Publish to npm
+      - name: Stage on npm
         env:
           TARBALL: ${{ steps.tarball.outputs.path }}
         run: |
           dist_tag=latest
           if [ "$RELEASE_TYPE" = "canary" ]; then dist_tag=canary; fi
-          npm publish "$TARBALL" --access public --provenance --ignore-scripts --tag "$dist_tag"
+          npm stage publish "$TARBALL" --access public --provenance --ignore-scripts --tag "$dist_tag"
+          {
+            echo "### Staged @flows/$PACKAGE@$VERSION on npm with tag \`$dist_tag\`"
+            echo "Approve it on npmjs.com under **Staged Packages**, or with \`npm stage approve <stage-id>\`."
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  # Creates the GitHub release for the tag pushed by the tag job.
+  # Creates the GitHub release for the tag pushed by the tag job. This runs right after staging,
+  # so the release exists before the npm version is approved.
   github-release:
     needs: [build, publish]
     runs-on: ubuntu-latest
