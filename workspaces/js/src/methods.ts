@@ -1,5 +1,5 @@
 import { computed, effect, type ReadonlySignal } from "@preact/signals-core";
-import { type ActiveBlock, type Block } from "@flows/shared";
+import { type ActiveBlock, type Block, warnIfComponentsIgnoreContentOptions } from "@flows/shared";
 import { config, freeOrg, type RunningTour } from "./store";
 import { isBlock, itemToActiveBlock } from "./lib/active-block";
 import { api } from "./lib/api";
@@ -9,6 +9,14 @@ const getSlotIndex = (item: Block | (RunningTour & { block: Block })): number =>
   if (isBlock(item)) return item.slotIndex ?? 0;
   const activeStep = item.block.tourBlocks?.at(item.currentBlockIndex);
   return activeStep?.slotIndex ?? 0;
+};
+
+// `@flows/js-components` reads blocks with these methods, by then its components are loaded
+const checkComponents = (blocks: ActiveBlock[]): ActiveBlock[] => {
+  for (const block of blocks) {
+    warnIfComponentsIgnoreContentOptions(block.component, "@flows/js-components");
+  }
+  return blocks;
 };
 
 const computedActiveBlocksBySlotId = new Map<string, ReadonlySignal<ActiveBlock[]>>();
@@ -40,7 +48,7 @@ const addActiveSlotBlocksComputed = (slotId: string): ReadonlySignal<ActiveBlock
  *
  * @returns array of `ActiveBlock` objects
  */
-export const getCurrentFloatingBlocks = (): ActiveBlock[] => floatingItems.value;
+export const getCurrentFloatingBlocks = (): ActiveBlock[] => checkComponents(floatingItems.value);
 /**
  * Get all the currently displayed workflow and tour blocks for a specific slot.
  *
@@ -48,7 +56,9 @@ export const getCurrentFloatingBlocks = (): ActiveBlock[] => floatingItems.value
  * @returns array of `ActiveBlock` objects
  */
 export const getCurrentSlotBlocks = (slotId: string): ActiveBlock[] =>
-  computedActiveBlocksBySlotId.get(slotId)?.value ?? addActiveSlotBlocksComputed(slotId).value;
+  checkComponents(
+    computedActiveBlocksBySlotId.get(slotId)?.value ?? addActiveSlotBlocksComputed(slotId).value,
+  );
 
 /**
  * Add a listener that will be called every time the floating workflow and tour blocks (blocks that are not slottable) change.
@@ -72,7 +82,7 @@ export const addFloatingBlocksChangeListener = (
   listener: (items: ActiveBlock[]) => void,
 ): (() => void) => {
   return effect(() => {
-    listener(floatingItems.value);
+    listener(checkComponents(floatingItems.value));
   });
 };
 

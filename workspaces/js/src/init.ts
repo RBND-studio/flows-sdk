@@ -19,6 +19,7 @@ export const init = ({ debug, onDebugShortcut, ...options }: FlowsOptions): void
 
   window.__flows_onNavigate = options.onNavigate;
   window.__flows_htmlAllowlist = options.htmlAllowlist;
+  window.__flows_allowedLinkDomains = options.allowedLinkDomains;
 
   connectToWebsocketAndFetchBlocks({
     onAfterLoad: () => {

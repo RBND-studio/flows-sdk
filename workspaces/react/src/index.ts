@@ -36,7 +36,11 @@ export type {
   HtmlAllowlist,
   HtmlAllowlistPreset,
   HtmlAllowlistRules,
+  // Links
+  AllowedLinkDomains,
+  SafeUrlOptions,
 } from "@flows/shared";
+export { getSafeUrl } from "@flows/shared";
 export * from "./components/flows-slot";
 export { FlowsProvider } from "./flows-provider";
 export * from "./methods";

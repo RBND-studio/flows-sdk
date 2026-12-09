@@ -1,3 +1,8 @@
+import {
+  type AllowedLinkDomains,
+  getConfiguredAllowedLinkDomains,
+  isAllowedLinkDomain,
+} from "./link-domains";
 import { log } from "./log";
 
 /**
@@ -47,20 +52,55 @@ export const isSafeUrl = (
 const warnedUrls = new Set<string>();
 
 /**
- * Returns the URL if it is safe to render as a link (see `isSafeUrl`), otherwise `undefined`.
- * Empty values return `undefined` without a warning.
+ * Logs a warning about a blocked URL, once per URL and message. Components can render many times.
  */
-export const getSafeUrl = (value?: string | null): string | undefined => {
-  if (!value) return undefined;
-  if (isSafeUrl(value)) return value;
+export const warnBlockedUrl = (message: string, value: string): void => {
+  const key = `${message}\n${value}`;
+  if (warnedUrls.has(key)) return;
+  warnedUrls.add(key);
+  log.warn(message, value);
+};
 
-  // Components can render many times, warn only once per URL.
-  if (!warnedUrls.has(value)) {
-    warnedUrls.add(value);
-    log.warn(
-      `Blocked unsafe URL. Only ${SAFE_URL_PROTOCOLS.join(", ")} and relative URLs are allowed:`,
-      value,
-    );
+export const UNSAFE_URL_MESSAGE = `Blocked unsafe URL. Only ${SAFE_URL_PROTOCOLS.join(", ")} and relative URLs are allowed:`;
+export const BLOCKED_LINK_DOMAIN_MESSAGE =
+  "Blocked link to a domain that is not in the allowedLinkDomains option:";
+
+export interface SafeUrlOptions {
+  /**
+   * Domains links may point to. Defaults to the `allowedLinkDomains` option set in `@flows/js` `init()`
+   * or `@flows/react` `FlowsProvider`. `null` turns the domain check off.
+   */
+  allowedLinkDomains?: AllowedLinkDomains | null;
+}
+
+/**
+ * Returns the URL if it is safe to use as a link, otherwise `undefined`:
+ * - the scheme must be `http:`, `https:` or `mailto:`, or the URL must be relative
+ * - with the `allowedLinkDomains` option, the domain must be allowed
+ *
+ * Blocked URLs log one console warning each. Empty values return `undefined` without a warning.
+ *
+ * Use it for every URL from Flows that your own components put in `href`, `src` or navigate to. Button
+ * and action URLs in component props are already checked.
+ *
+ * @example
+ * ```tsx
+ * <a href={getSafeUrl(props.link)}>Learn more</a>
+ * ```
+ */
+export const getSafeUrl = (value?: string | null, options?: SafeUrlOptions): string | undefined => {
+  if (!value) return undefined;
+  if (!isSafeUrl(value)) {
+    warnBlockedUrl(UNSAFE_URL_MESSAGE, value);
+    return undefined;
   }
-  return undefined;
+  const allowedLinkDomains =
+    options?.allowedLinkDomains === undefined
+      ? getConfiguredAllowedLinkDomains()
+      : options.allowedLinkDomains;
+  if (!isAllowedLinkDomain(value, allowedLinkDomains)) {
+    warnBlockedUrl(BLOCKED_LINK_DOMAIN_MESSAGE, value);
+    return undefined;
+  }
+  return value;
 };

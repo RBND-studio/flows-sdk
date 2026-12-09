@@ -1,0 +1,41 @@
+import { log } from "./log";
+
+interface FlowsWindow {
+  __flows_htmlAllowlist?: unknown;
+  __flows_allowedLinkDomains?: unknown;
+  __flows_componentsSanitizeHtml?: boolean;
+}
+
+/**
+ * Called by the components packages that apply the `htmlAllowlist` and `allowedLinkDomains` options.
+ */
+export const markComponentsSanitizeHtml = (): void => {
+  if (typeof window === "undefined") return;
+  (window as unknown as FlowsWindow).__flows_componentsSanitizeHtml = true;
+};
+
+let warned = false;
+
+/**
+ * Warns once when a built-in component renders with the `htmlAllowlist` or `allowedLinkDomains`
+ * option set, but the components package is older than these options and ignores them.
+ *
+ * @param component - name of the component that renders the block
+ * @param componentsPackage - `@flows/react-components` or `@flows/js-components`
+ */
+export const warnIfComponentsIgnoreContentOptions = (
+  component: string,
+  componentsPackage: string,
+): void => {
+  if (warned || typeof window === "undefined" || !component.startsWith("BasicsV2")) return;
+  const flowsWindow = window as unknown as FlowsWindow;
+  const optionsSet =
+    flowsWindow.__flows_htmlAllowlist !== undefined ||
+    (flowsWindow.__flows_allowedLinkDomains !== undefined &&
+      flowsWindow.__flows_allowedLinkDomains !== null);
+  if (!optionsSet || flowsWindow.__flows_componentsSanitizeHtml) return;
+  warned = true;
+  log.warn(
+    `The installed version of ${componentsPackage} ignores the htmlAllowlist and allowedLinkDomains options. Update it to the version released together with this version of Flows.`,
+  );
+};

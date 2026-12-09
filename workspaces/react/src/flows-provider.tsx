@@ -1,5 +1,6 @@
 import {
   logBranding,
+  type AllowedLinkDomains,
   sendEvents,
   type CustomFetch,
   type HtmlAllowlist,
@@ -162,23 +163,32 @@ export interface FlowsProviderProps {
   LinkComponent?: LinkComponentType;
 
   /**
-   * HTML allowed in content from Flows: the body, title and description fields rendered by the
+   * HTML allowed in content from Flows: the title, body and description fields rendered by the
    * built-in components from `@flows/react-components`. Everything else is removed before rendering.
+   * Your own components can apply the same rules with `sanitizeHtml` from `@flows/react-components/utils`.
    *
    * Presets:
-   * - `"strict"`: text formatting and links: `p`, `br`, `strong`, `b`, `em`, `i`, `u`, `s`, `code`,
-   *   `ul`, `ol`, `li` and `a` with `href`, `target` and `rel`.
-   * - `"default"`: `"strict"` plus `div` and `img` with `src`, `alt`, `width` and `height`.
-   * - `"relaxed"`: `"default"` plus `span`, `h1` to `h6` and the `class` attribute on every tag.
+   * - `"none"`: no HTML. Tags are removed, line breaks are kept and the text is shown as it is.
+   * - `"strict"`: text formatting and links: `p`, `br`, `strong`, `b`, `em`, `i`, `u`, `s`, `span`,
+   *   `h1` to `h6`, `ul`, `ol`, `li`, `blockquote`, `pre`, `code`, `hr`, `small`, `sub`, `sup`, `mark`,
+   *   `del`, `ins`, `kbd`, and `a` with `href`, `target` and `rel`.
+   * - `"default"`: `"strict"` plus `div`, `img` with `src`, `alt`, `width` and `height`, tables, and on
+   *   every tag `title`, `role`, `aria-*` and inline `style`. Inline styles keep only text, color,
+   *   spacing, border, size and flex or grid layout properties. Properties that move content out of
+   *   the component (`position`, `transform`, `z-index`) or load resources (`url()`) are removed.
+   * - `"relaxed"`: `"default"` plus simple SVG icons and the `class` attribute on every tag.
    *   Content can then use any CSS class from your app. For example, Tailwind's `fixed inset-0` can
    *   cover your whole page, so only use it if you trust everyone who can edit content in Flows.
    *
    * You can also pass your own rules: the allowed tags, each with its allowed attributes. Attributes
-   * listed under `"*"` are allowed on every tag.
+   * listed under `"*"` are allowed on every tag. `"aria-*"` and `"data-*"` allow every attribute with
+   * that prefix.
    *
-   * Some HTML is never allowed, whatever you set: `script`, `iframe`, `object`, `embed`, `svg`,
-   * `math`, form controls, `style` tags and the `style` attribute, `on*` event handlers, and URLs other
-   * than `http:`, `https:`, `mailto:` (links only) and relative URLs in `href` and `src`.
+   * Some HTML is never allowed, whatever you set: `script`, `iframe`, `object`, `embed`, `math`, form
+   * controls, `style` tags, SVG that loads or shows other content (`use`, `image`, `foreignObject` and
+   * animations), `on*` event handlers, and URLs other than `http:`, `https:`, `mailto:` (links only)
+   * and relative URLs. Needs `@flows/react-components` from the same release, older versions
+   * ignore this option.
    *
    * @default "default"
    *
@@ -193,6 +203,39 @@ export interface FlowsProviderProps {
    * ```
    */
   htmlAllowlist?: HtmlAllowlist;
+
+  /**
+   * Domains that links in content from Flows may point to. Links to any other domain are blocked: buttons
+   * render without a link, and links in HTML lose their `href` but keep their text. Each blocked URL is
+   * logged as a console warning.
+   *
+   * Because the list lives in your code, nobody who can change content in Flows can send your users to
+   * another site, for example a fake login page.
+   *
+   * - `"customer.com"` matches only `customer.com`.
+   * - `"*.customer.com"` matches every subdomain, like `app.customer.com`, but not `customer.com`.
+   *   List both to allow both.
+   * - Entries are host names only, without a scheme, port or path. Ports are ignored, `customer.com`
+   *   also allows `https://customer.com:8443`. Case, a trailing dot and international domain names
+   *   are normalized.
+   * - Relative URLs (`/settings`, `?tab=billing`, `#section`) and absolute URLs to the host of the
+   *   current page are always allowed.
+   * - `mailto:` links are allowed when every recipient's domain (including `cc` and `bcc`) is in the
+   *   list.
+   *
+   * Covers button and action URLs and survey link and end screen URLs in component props, and links
+   * in HTML rendered by the built-in components from `@flows/react-components` of the same release.
+   * Your own components must check URLs and HTML they render with `getSafeUrl` and `sanitizeHtml`
+   * from `@flows/react-components/utils`. Images are not affected.
+   *
+   * When not set, links can point to any domain. An empty array allows only relative links.
+   *
+   * @example
+   * ```tsx
+   * <FlowsProvider allowedLinkDomains={["customer.com", "*.customer.com"]} />
+   * ```
+   */
+  allowedLinkDomains?: AllowedLinkDomains;
 
   children: ReactNode;
 }
@@ -222,6 +265,7 @@ const FlowsProviderInner: FC<FlowsProviderProps> = ({
   onDebugShortcut,
   LinkComponent,
   htmlAllowlist,
+  allowedLinkDomains,
 }) => {
   // oxlint-disable-next-line react/immutability
   globalConfig.apiUrl = apiUrl;
@@ -235,6 +279,13 @@ const FlowsProviderInner: FC<FlowsProviderProps> = ({
   globalConfig.signature = signature;
   // oxlint-disable-next-line react/immutability
   globalConfig.customFetch = customFetch;
+  // Set during render, not in an effect, so no content from Flows renders before the options apply
+  if (typeof window !== "undefined") {
+    // oxlint-disable-next-line react/immutability
+    window.__flows_htmlAllowlist = htmlAllowlist;
+    // oxlint-disable-next-line react/immutability
+    window.__flows_allowedLinkDomains = allowedLinkDomains;
+  }
 
   const userProperties = useUserProperties(_userProperties);
 
@@ -258,9 +309,6 @@ const FlowsProviderInner: FC<FlowsProviderProps> = ({
   useEffect(() => {
     window.__flows_LinkComponent = LinkComponent;
   }, [LinkComponent]);
-  useEffect(() => {
-    window.__flows_htmlAllowlist = htmlAllowlist;
-  }, [htmlAllowlist]);
 
   // Log a "Powered by Flows" message in the console for free orgs
   useEffect(() => {

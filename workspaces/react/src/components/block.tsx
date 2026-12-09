@@ -1,5 +1,9 @@
 import { useEffect, type FC } from "react";
-import { type ActiveBlock, logMissingComponentError } from "@flows/shared";
+import {
+  type ActiveBlock,
+  logMissingComponentError,
+  warnIfComponentsIgnoreContentOptions,
+} from "@flows/shared";
 import { useFlowsContext } from "../flows-context";
 
 interface Props {
@@ -26,6 +30,7 @@ export const Block: FC<Props> = ({ block }) => {
   // Log error if component is missing
   useEffect(() => {
     if (!Component) logMissingComponentError({ component: block.component, type: block.type });
+    else warnIfComponentsIgnoreContentOptions(block.component, "@flows/react-components");
   }, [Component, block.component, block.type]);
 
   if (!Component) return null;

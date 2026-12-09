@@ -1,19 +1,31 @@
 import DOMPurify, { type DOMPurify as DOMPurifyType } from "dompurify";
-import { describe, expect, it, vi } from "vitest";
-import { createHtmlSanitizer, HTML_ALLOWED_URI_REGEXP } from "./sanitize-html";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHtmlSanitizer, HTML_ALLOWED_URI_REGEXP, type HtmlAllowlist } from "./sanitize-html";
 import { isSafeUrl } from "./url";
 import { log } from "./log";
 
 const sanitizeHtml = createHtmlSanitizer(DOMPurify);
+const sanitizeWith = (html: string, htmlAllowlist?: HtmlAllowlist): string =>
+  sanitizeHtml(html, { htmlAllowlist });
+
+const parse = (html: string): HTMLElement =>
+  new DOMParser().parseFromString(html, "text/html").body;
+
+interface FlowsGlobals {
+  __flows_htmlAllowlist?: unknown;
+  __flows_allowedLinkDomains?: unknown;
+}
 
 describe("sanitizeHtml", () => {
   it("should keep text formatting", () => {
     const html =
       "<p>Hello <strong>bold</strong> <b>b</b> <em>em</em> <i>i</i> <u>u</u> <s>s</s> <code>code</code><br></p>" +
-      "<ul><li>one</li></ul><ol><li>two</li></ol>";
+      "<ul><li>one</li></ul><ol><li>two</li></ol><h2>Heading</h2><span>span</span>" +
+      "<blockquote>quote</blockquote><pre>pre</pre><hr><small>small</small><sub>sub</sub><sup>sup</sup>" +
+      "<mark>mark</mark><del>del</del><ins>ins</ins><kbd>kbd</kbd>";
     expect(sanitizeHtml(html)).toBe(html);
-    expect(sanitizeHtml(html, "strict")).toBe(html);
-    expect(sanitizeHtml(html, "relaxed")).toBe(html);
+    expect(sanitizeWith(html, "strict")).toBe(html);
+    expect(sanitizeWith(html, "relaxed")).toBe(html);
   });
 
   it("should keep safe links", () => {
@@ -54,26 +66,27 @@ describe("sanitizeHtml", () => {
     const html =
       '<form action="https://evil.example" method="post"><input name="password" type="password">' +
       "<textarea>t</textarea><select><option>o</option></select><button>Log in</button></form>";
-    const result = sanitizeHtml(html);
+    const result = sanitizeWith(html, "relaxed");
     expect(result).not.toMatch(/<(form|input|textarea|select|option|button)\b/);
     expect(result).not.toContain("evil.example");
   });
 
-  it("should remove style tags and attributes", () => {
-    const result = sanitizeHtml(
-      '<style>body { display: none }</style><p style="position: fixed; inset: 0">Hello</p>',
-    );
-    expect(result).toBe("<p>Hello</p>");
+  it("should remove style tags and filter style attributes", () => {
+    expect(
+      sanitizeHtml(
+        '<style>body { display: none }</style><p style="position: fixed; inset: 0">Hello</p>',
+      ),
+    ).toBe("<p>Hello</p>");
   });
 
   it("should remove scripts, media and embeds", () => {
     expect(
-      sanitizeHtml(
+      sanitizeWith(
         '<script>alert(1)</script><video src="x"></video><iframe src="https://evil.example"></iframe>' +
-          '<svg><script>alert(1)</script></svg><object data="x"></object><embed src="x">',
+          '<svg><script>alert(1)</script></svg><object data="x"></object><embed src="x"><math><mi>x</mi></math>',
         "relaxed",
       ),
-    ).toBe("");
+    ).toBe("<svg></svg>");
   });
 
   it("should remove event handlers", () => {
@@ -85,9 +98,9 @@ describe("sanitizeHtml", () => {
   it("should remove attributes outside the allowlist", () => {
     expect(
       sanitizeHtml(
-        '<p class="fixed inset-0" id="app" data-action="click->admin#delete" aria-label="x" title="t">Hi</p>',
+        '<p class="fixed inset-0" id="app" data-action="click->admin#delete" aria-label="x" title="t" role="note">Hi</p>',
       ),
-    ).toBe("<p>Hi</p>");
+    ).toBe('<p aria-label="x" title="t" role="note">Hi</p>');
   });
 
   it("should remove link attributes from other tags", () => {
@@ -97,7 +110,7 @@ describe("sanitizeHtml", () => {
   });
 
   it("should keep text of removed tags", () => {
-    expect(sanitizeHtml("<h1>Title</h1><span>Text</span>")).toBe("TitleText");
+    expect(sanitizeHtml("<section>Title</section><font>Text</font>")).toBe("TitleText");
   });
 
   it("should not change the default DOMPurify instance", () => {
@@ -117,33 +130,139 @@ describe("sanitizeHtml", () => {
   });
 });
 
-describe("sanitizeHtml presets", () => {
-  const example =
-    '<div class="max-w-[400px]"><img alt="Welcome" class="rounded" height="213" src="/welcome.png" width="400" title="t">' +
-    '<h2 class="text-lg">Heading</h2><p class="text-center">Hello <span class="font-bold">there</span></p></div>';
+describe("sanitizeHtml allowedLinkDomains", () => {
+  const allowedLinkDomains = ["customer.com", "*.customer.com"];
 
-  it("strict should keep only text formatting and links", () => {
-    expect(sanitizeHtml(example, "strict")).toBe("Heading<p>Hello there</p>");
+  it("should keep links to allowed domains and relative links", () => {
+    const html =
+      '<a href="https://customer.com/help">Help</a><a href="https://docs.customer.com">Docs</a>' +
+      '<a href="/settings">Settings</a><a href="#top">Top</a><a href="mailto:hi@customer.com">Mail</a>';
+    expect(sanitizeHtml(html, { htmlAllowlist: "strict", allowedLinkDomains })).toBe(html);
   });
 
-  it("default should add div and img without class", () => {
+  it.each([
+    "https://evil.com/login",
+    "https://customer.com@evil.com/login",
+    "https://evil.com/customer.com",
+    "https://customer.com.evil.com/login",
+    "HTTPS://EVIL.COM",
+    "mailto:phish@evil.com",
+    "mailto:hi@customer.com?cc=phish@evil.com",
+  ])("should remove href to %j and keep the text", (href) => {
+    const warn = vi.spyOn(log, "warn");
+    expect(
+      sanitizeHtml(`<p>Go to <a href="${href}" target="_blank">your account</a></p>`, {
+        htmlAllowlist: "strict",
+        allowedLinkDomains,
+      }),
+    ).toBe('<p>Go to <a target="_blank" rel="noopener noreferrer">your account</a></p>');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("allowedLinkDomains"), href);
+  });
+
+  it("should not restrict domains without the option", () => {
+    expect(sanitizeWith('<a href="https://evil.com">x</a>', "strict")).toBe(
+      '<a href="https://evil.com">x</a>',
+    );
+    expect(sanitizeHtml('<a href="https://evil.com">x</a>', { allowedLinkDomains: null })).toBe(
+      '<a href="https://evil.com">x</a>',
+    );
+  });
+
+  it("should check href on every tag a custom allowlist allows it on", () => {
+    expect(
+      sanitizeHtml('<p href="https://evil.com">x</p>', {
+        htmlAllowlist: { p: ["href"] },
+        allowedLinkDomains: ["customer.com"],
+      }),
+    ).toBe("<p>x</p>");
+  });
+
+  it("should not affect images", () => {
+    expect(sanitizeHtml('<img src="https://cdn.evil.com/a.png">', { allowedLinkDomains })).toBe(
+      '<img src="https://cdn.evil.com/a.png">',
+    );
+  });
+});
+
+describe("sanitizeHtml options", () => {
+  afterEach(() => {
+    const flowsWindow = window as FlowsGlobals;
+    delete flowsWindow.__flows_htmlAllowlist;
+    delete flowsWindow.__flows_allowedLinkDomains;
+  });
+
+  it("should read the options set by init() or FlowsProvider", () => {
+    const flowsWindow = window as FlowsGlobals;
+    flowsWindow.__flows_htmlAllowlist = "none";
+    flowsWindow.__flows_allowedLinkDomains = ["customer.com"];
+    expect(sanitizeHtml("<p>Hello <b>there</b></p>")).toBe("Hello there");
+
+    flowsWindow.__flows_htmlAllowlist = "strict";
+    expect(sanitizeHtml('<a href="https://evil.com/global">x</a>')).toBe("<a>x</a>");
+  });
+
+  it("should let options override the configured ones", () => {
+    const flowsWindow = window as FlowsGlobals;
+    flowsWindow.__flows_htmlAllowlist = "none";
+    flowsWindow.__flows_allowedLinkDomains = ["customer.com"];
+    expect(
+      sanitizeHtml('<a href="https://evil.com/override">x</a>', {
+        htmlAllowlist: "strict",
+        allowedLinkDomains: null,
+      }),
+    ).toBe('<a href="https://evil.com/override">x</a>');
+    expect(
+      sanitizeHtml('<a href="https://customer.com/override">x</a>', {
+        htmlAllowlist: "strict",
+        allowedLinkDomains: ["other.com"],
+      }),
+    ).toBe("<a>x</a>");
+  });
+});
+
+describe("sanitizeHtml presets", () => {
+  // Shaped like content in production: inline flex layouts, an icon, a table, headings and classes
+  const example =
+    '<div class="max-w-[400px]" style="display: flex; gap: 8px; position: absolute; top: 0">' +
+    '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor">' +
+    '<path d="M5 12h14" stroke-width="2"></path></svg>' +
+    '<img alt="Welcome" class="rounded" height="213" src="/welcome.png" width="400" title="t">' +
+    '<h2 class="text-lg">Heading</h2><p class="text-center">Hello <span class="font-bold">there</span></p>' +
+    '<table><tbody><tr><td colspan="2">Cell</td></tr></tbody></table></div>';
+
+  it("none should keep only the text and line breaks", () => {
+    expect(sanitizeWith(example, "none")).toBe("Heading<br>Hello there<br>Cell");
+  });
+
+  it("strict should keep text formatting, headings and links", () => {
+    expect(sanitizeWith(example, "strict")).toBe(
+      "<h2>Heading</h2><p>Hello <span>there</span></p>Cell",
+    );
+  });
+
+  it("default should add div, img, tables and filtered style without class", () => {
     const expected =
-      '<div><img alt="Welcome" height="213" src="/welcome.png" width="400">Heading<p>Hello there</p></div>';
-    expect(sanitizeHtml(example, "default")).toBe(expected);
+      '<div style="display: flex; gap: 8px;"><img alt="Welcome" height="213" src="/welcome.png" width="400" title="t">' +
+      '<h2>Heading</h2><p>Hello <span>there</span></p><table><tbody><tr><td colspan="2">Cell</td></tr></tbody></table></div>';
+    expect(sanitizeWith(example, "default")).toBe(expected);
     expect(sanitizeHtml(example)).toBe(expected);
   });
 
-  it("relaxed should add span, headings and class", () => {
-    expect(sanitizeHtml(example, "relaxed")).toBe(
-      '<div class="max-w-[400px]"><img alt="Welcome" class="rounded" height="213" src="/welcome.png" width="400">' +
-        '<h2 class="text-lg">Heading</h2><p class="text-center">Hello <span class="font-bold">there</span></p></div>',
+  it("relaxed should add class and SVG icons", () => {
+    const result = sanitizeWith(example, "relaxed");
+    expect(result).toContain('<div class="max-w-[400px]" style="display: flex;');
+    expect(result).toContain(
+      '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor">' +
+        '<path d="M5 12h14" stroke-width="2"></path></svg>',
     );
+    expect(result).toContain('<img alt="Welcome" class="rounded"');
+    expect(result).not.toContain("position");
   });
 
   it("should fall back to default for unknown presets", () => {
     const warn = vi.spyOn(log, "warn");
     // @ts-expect-error -- testing invalid input
-    expect(sanitizeHtml('<div><img src="/a.png" class="x"></div>', "unknown-preset")).toBe(
+    expect(sanitizeWith('<div><img src="/a.png" class="x"></div>', "unknown-preset")).toBe(
       '<div><img src="/a.png"></div>',
     );
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("unknown-preset"));
@@ -168,64 +287,320 @@ describe("sanitizeHtml presets", () => {
   });
 });
 
+describe("sanitizeHtml none preset", () => {
+  it("should turn blocks and br into line breaks", () => {
+    expect(
+      sanitizeWith(
+        "<h1>Title</h1><p>First<br>Second</p><div><p>Nested</p></div><ul><li>One</li><li>Two</li></ul>" +
+          "<table><tr><td>A</td><td>B</td></tr><tr><td>C</td></tr></table>",
+        "none",
+      ),
+    ).toBe("Title<br>First<br>Second<br>Nested<br>One<br>Two<br>AB<br>C");
+  });
+
+  it("should collapse whitespace from the source but keep preformatted text", () => {
+    expect(sanitizeWith("<p>\n  Hello\n  world  </p><pre>a\nb</pre>", "none")).toBe(
+      "Hello world<br>a<br>b",
+    );
+  });
+
+  it("should escape text and decode entities once", () => {
+    expect(sanitizeWith("<p>Tom &amp; Jerry &lt;b&gt; \"x\" 'y'</p>", "none")).toBe(
+      "Tom &amp; Jerry &lt;b&gt; &quot;x&quot; &#39;y&#39;",
+    );
+  });
+
+  it("should not show script, style, template or noscript text", () => {
+    // In the body: at the start these go to <head>, where `<p>` ends a noscript and shows as text
+    const result = sanitizeWith(
+      "<p>Visible</p><script>alert(1)</script><style>p { color: red }</style><template><p>t</p></template>" +
+        "<noscript><p>n</p></noscript><img src=x onerror=alert(1)>",
+      "none",
+    );
+    expect(result).toBe("Visible");
+  });
+
+  it("should only output text and br", () => {
+    const result = sanitizeWith(
+      '<a href="javascript:alert(1)">link</a><svg><style>x</style></svg><math><mtext> math</mtext></math>' +
+        '<p>&lt;img src=x onerror=alert(1)&gt;</p><br><br><b onclick="x">bold</b>',
+      "none",
+    );
+    expect(result.replace(/<br>/g, "")).not.toMatch(/[<>]/);
+    expect(result).toBe("link math<br>&lt;img src=x onerror=alert(1)&gt;<br><br><br>bold");
+  });
+
+  it("should not need DOMPurify", () => {
+    const createUnsupported = (() => ({
+      isSupported: false,
+      addHook: () => undefined,
+      sanitize: (html: string) => html,
+    })) as unknown as DOMPurifyType;
+    expect(createHtmlSanitizer(createUnsupported)("<p>Hi</p>", { htmlAllowlist: "none" })).toBe(
+      "Hi",
+    );
+  });
+
+  it("should return empty string without a DOM", () => {
+    vi.stubGlobal("DOMParser", undefined);
+    try {
+      expect(sanitizeWith("<p>Hi</p>", "none")).toBe("");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("sanitizeHtml inline style", () => {
+  const styleOf = (html: string): CSSStyleDeclaration | undefined =>
+    parse(sanitizeHtml(html)).querySelector<HTMLElement>("[style]")?.style;
+
+  it("should keep text, color, box and layout properties", () => {
+    const style = styleOf(
+      '<div style="display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: space-between; ' +
+        "padding: 4px 8px; margin: 0 auto; color: #333; background-color: #fff; border: 1px solid red; " +
+        "border-radius: 4px; font: bold 14px/1.5 Arial; text-align: center; text-decoration: underline; " +
+        "width: 100px; max-width: 100%; min-height: 10px; aspect-ratio: 1; overflow: hidden; " +
+        'grid-template-columns: 1fr 1fr; list-style-type: square; white-space: nowrap; opacity: 0.5">x</div>',
+    );
+    expect(style).toBeDefined();
+    expect(style?.getPropertyValue("display")).toBe("flex");
+    expect(style?.getPropertyValue("flex-direction")).toBe("column");
+    expect(style?.getPropertyValue("row-gap")).toBe("8px");
+    expect(style?.getPropertyValue("align-items")).toBe("center");
+    expect(style?.getPropertyValue("justify-content")).toBe("space-between");
+    expect(style?.getPropertyValue("padding-left")).toBe("8px");
+    expect(style?.getPropertyValue("margin-left")).toBe("auto");
+    expect(style?.getPropertyValue("color")).toBeTruthy();
+    expect(style?.getPropertyValue("background-color")).toBeTruthy();
+    expect(style?.getPropertyValue("border-top-style")).toBe("solid");
+    expect(style?.getPropertyValue("border-top-left-radius")).toBe("4px");
+    expect(style?.getPropertyValue("font-weight")).toBe("bold");
+    expect(style?.getPropertyValue("line-height")).toBe("1.5");
+    expect(style?.getPropertyValue("text-align")).toBe("center");
+    expect(style?.getPropertyValue("text-decoration-line")).toBe("underline");
+    expect(style?.getPropertyValue("width")).toBe("100px");
+    expect(style?.getPropertyValue("max-width")).toBe("100%");
+    expect(style?.getPropertyValue("overflow-x")).toBe("hidden");
+    expect(style?.getPropertyValue("grid-template-columns")).toBe("1fr 1fr");
+    expect(style?.getPropertyValue("list-style-type")).toBe("square");
+    expect(style?.getPropertyValue("opacity")).toBe("0.5");
+  });
+
+  it.each([
+    "position: fixed",
+    "inset: 0",
+    "top: 0; left: 0",
+    "z-index: 2147483647",
+    "transform: scale(10)",
+    "translate: 10px",
+    "float: left",
+    "content: 'x'",
+    "filter: blur(2px)",
+    "clip-path: circle(50%)",
+    "cursor: pointer",
+    "pointer-events: none",
+    "animation: spin 1s",
+    "transition: all 1s",
+    "background-image: url(https://evil.example/track.png)",
+    "background-image: \\75 rl(https://evil.example/track.png)",
+    "background-image: image-set('https://evil.example/a.png' 1x)",
+    "border-image-source: url(https://evil.example/a.png)",
+    "list-style-image: url(https://evil.example/a.png)",
+    "width: expression(alert(1))",
+    "-moz-binding: url(https://evil.example/x.xml#x)",
+    "behavior: url(x.htc)",
+  ])("should remove %j", (declaration) => {
+    expect(sanitizeHtml(`<p style="${declaration}">x</p>`)).toBe("<p>x</p>");
+  });
+
+  it("should keep only the color of background", () => {
+    const style = styleOf('<p style="background: red url(https://evil.example/a.png)">x</p>');
+    expect(style?.getPropertyValue("background-color")).toBe("red");
+    expect(style?.getPropertyValue("background-image")).toBe("");
+    expect(style?.length).toBe(1);
+  });
+
+  it("should resolve CSS escapes before checking", () => {
+    expect(sanitizeHtml('<p style="color: \\72 ed">x</p>')).toBe('<p style="color: red;">x</p>');
+  });
+
+  it("should filter style allowed by custom rules", () => {
+    expect(
+      sanitizeHtml('<p style="position: fixed; color: red">x</p>', {
+        htmlAllowlist: { p: ["style"] },
+      }),
+    ).toBe('<p style="color: red;">x</p>');
+  });
+});
+
+describe("sanitizeHtml SVG", () => {
+  const svgRules: HtmlAllowlist = {
+    svg: ["viewBox", "fill"],
+    g: ["fill"],
+    path: ["d", "fill", "href"],
+    a: ["href"],
+    use: ["href"],
+    foreignObject: [],
+    image: ["href"],
+    feImage: ["href"],
+    animate: ["attributeName", "to", "values"],
+    animateMotion: [],
+    animateTransform: [],
+    set: ["attributeName", "to"],
+  };
+
+  it("should never allow SVG that loads or shows other content and warn about it", () => {
+    const warn = vi.spyOn(log, "warn");
+    const html =
+      '<svg viewBox="0 0 10 10"><use href="https://evil.example/s.svg#a"></use>' +
+      '<foreignObject><p onclick="x">html</p></foreignObject><image href="https://evil.example/t.png"></image>' +
+      '<filter><feImage href="https://evil.example/t.png"></feImage></filter>' +
+      '<a href="/ok"><animate attributeName="href" values="https://evil.example"></animate>' +
+      '<set attributeName="href" to="https://evil.example"></set><animateMotion></animateMotion>' +
+      "<animateTransform></animateTransform>link</a></svg>";
+    expect(sanitizeHtml(html, { htmlAllowlist: svgRules })).toBe(
+      '<svg viewBox="0 0 10 10"><a href="/ok">link</a></svg>',
+    );
+    const messages = warn.mock.calls.map((call) => String(call[0]));
+    for (const tag of [
+      "use",
+      "foreignobject",
+      "image",
+      "feimage",
+      "animate",
+      "animatemotion",
+      "animatetransform",
+      "set",
+    ]) {
+      expect(messages.some((m) => m.includes(`<${tag}>`))).toBe(true);
+    }
+  });
+
+  it.each([
+    "url(https://evil.example/s.svg#g)",
+    "URL(https://evil.example/s.svg#g)",
+    "\\75 rl(https://evil.example/s.svg#g)",
+  ])("should remove SVG attributes with %j", (value) => {
+    expect(
+      sanitizeHtml(
+        `<svg fill="${value}"><g fill="${value}"><path d="M0 0" fill="red"></path></g></svg>`,
+        {
+          htmlAllowlist: svgRules,
+        },
+      ),
+    ).toBe('<svg><g><path d="M0 0" fill="red"></path></g></svg>');
+  });
+
+  it("should remove href from SVG elements other than links", () => {
+    expect(
+      sanitizeHtml('<svg><path d="M0 0" href="https://evil.example/a.svg"></path></svg>', {
+        htmlAllowlist: svgRules,
+      }),
+    ).toBe('<svg><path d="M0 0"></path></svg>');
+  });
+
+  it("should keep SVG and HTML elements in their namespaces", () => {
+    // `<svg><p>` closes the svg, `<path>` outside svg is removed with its content
+    expect(sanitizeWith("<svg><p>text</p></svg><path d='M0 0'>x</path>", "relaxed")).toBe(
+      "<svg></svg><p>text</p>",
+    );
+  });
+});
+
 describe("sanitizeHtml custom rules", () => {
   it("should allow only the listed tags and attributes per tag", () => {
-    const rules = { p: [], a: ["href"], "*": ["title"] };
+    const htmlAllowlist = { p: [], a: ["href"], "*": ["title"] };
     expect(
       sanitizeHtml(
         '<p title="t" href="/x">Hi <a href="/about" target="_blank" title="l">link</a><em>em</em></p>',
-        rules,
+        { htmlAllowlist },
       ),
     ).toBe('<p title="t">Hi <a href="/about" title="l">link</a>em</p>');
   });
 
   it("should accept tags and attributes in any case", () => {
-    expect(sanitizeHtml('<p class="x">Hi</p>', { P: ["CLASS"] })).toBe('<p class="x">Hi</p>');
+    expect(sanitizeWith('<p class="x">Hi</p>', { P: ["CLASS"] })).toBe('<p class="x">Hi</p>');
+  });
+
+  it("should allow aria-* and data-* patterns", () => {
+    expect(
+      sanitizeWith(
+        '<p aria-label="x" aria-hidden="true" data-a="1" data-flows-copy="Copy: x">Hi</p>',
+        {
+          p: ["aria-*", "data-flows-copy"],
+        },
+      ),
+    ).toBe('<p aria-label="x" aria-hidden="true">Hi</p>');
+    expect(
+      sanitizeWith('<p data-a="1" data-flows-copy="copy">Hi</p><b data-a="2">b</b>', {
+        p: ["data-flows-copy"],
+        b: [],
+      }),
+    ).toBe('<p data-flows-copy="copy">Hi</p><b>b</b>');
+    expect(
+      sanitizeWith('<p data-a="1" data-b="2">Hi</p><b data-a="2">b</b>', {
+        p: [],
+        b: [],
+        "*": ["data-*"],
+      }),
+    ).toBe('<p data-a="1" data-b="2">Hi</p><b data-a="2">b</b>');
+  });
+
+  it("should not allow data-* in presets", () => {
+    expect(sanitizeWith('<p data-action="click->admin#delete">Hi</p>', "relaxed")).toBe(
+      "<p>Hi</p>",
+    );
+  });
+
+  it("should ignore other patterns and warn", () => {
+    const warn = vi.spyOn(log, "warn");
+    expect(
+      sanitizeWith('<p class="x" style="color: red" onclick="alert(1)">Hi</p>', {
+        p: ["*", "s*", "on*"],
+      }),
+    ).toBe("<p>Hi</p>");
+    const messages = warn.mock.calls.map((call) => String(call[0]));
+    for (const pattern of ["*", "s*", "on*"]) {
+      expect(messages.some((m) => m.includes(`"${pattern}"`))).toBe(true);
+    }
   });
 
   it("should never allow the hard floor and warn about it", () => {
     const warn = vi.spyOn(log, "warn");
-    const rules = {
-      p: ["style", "onclick", "OnMouseOver", "class", "action", "srcdoc"],
+    const htmlAllowlist = {
+      p: ["onclick", "OnMouseOver", "class", "action", "srcdoc"],
       script: [],
       iframe: ["src", "srcdoc"],
       form: ["action"],
       input: [],
       button: [],
       style: [],
-      svg: [],
+      math: [],
       a: ["href", "xlink:href"],
       img: ["src", "srcset"],
     };
     const html =
-      '<p style="color: red" onclick="alert(1)" onmouseover="alert(1)" class="ok">Hi</p>' +
+      '<p onclick="alert(1)" onmouseover="alert(1)" class="ok">Hi</p>' +
       '<script>alert(1)</script><iframe srcdoc="<script>alert(1)</script>"></iframe>' +
       '<form action="https://evil.example"><input name="password"><button>Log in</button></form>' +
-      '<style>body { display: none }</style><svg><a href="javascript:alert(1)">x</a></svg>' +
+      "<style>body { display: none }</style><math><mi>m</mi></math>" +
       '<img src="/a.png" srcset="javascript:alert(1) 1x"><a href="javascript:alert(1)">bad</a>';
-    expect(sanitizeHtml(html, rules)).toBe(
+    expect(sanitizeHtml(html, { htmlAllowlist })).toBe(
       '<p class="ok">Hi</p>Log in<img src="/a.png"><a>bad</a>',
     );
     const messages = warn.mock.calls.map((call) => String(call[0]));
-    for (const item of ["script", "iframe", "form", "input", "button", "style", "svg"]) {
+    for (const item of ["script", "iframe", "form", "input", "button", "style", "math"]) {
       expect(messages.some((m) => m.includes(`<${item}>`))).toBe(true);
     }
-    for (const item of [
-      "style",
-      "onclick",
-      "onmouseover",
-      "srcdoc",
-      "action",
-      "xlink:href",
-      "srcset",
-    ]) {
+    for (const item of ["onclick", "onmouseover", "srcdoc", "action", "xlink:href", "srcset"]) {
       expect(messages.some((m) => m.includes(`"${item}"`))).toBe(true);
     }
   });
 
   it("should check src of media allowed in custom rules", () => {
     expect(
-      sanitizeHtml('<video src="javascript:alert(1)" poster="javascript:alert(1)"></video>', {
+      sanitizeWith('<video src="javascript:alert(1)" poster="javascript:alert(1)"></video>', {
         video: ["src", "poster"],
       }),
     ).toBe("<video></video>");

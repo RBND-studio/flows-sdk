@@ -1,10 +1,37 @@
-import { createHtmlSanitizer } from "@flows/shared";
+import {
+  createHtmlSanitizer,
+  markComponentsSanitizeHtml,
+  type SanitizeHtmlOptions,
+} from "@flows/shared";
 import DOMPurify from "dompurify";
 
 const sanitize = createHtmlSanitizer(DOMPurify);
 
+// Lets `@flows/js` know that this version applies `htmlAllowlist` and `allowedLinkDomains`
+markComponentsSanitizeHtml();
+
 /**
- * Sanitize HTML from Flows with the `htmlAllowlist` set in `@flows/js` `init()` or `@flows/react`
- * `FlowsProvider`.
+ * Sanitizes HTML from Flows with the same rules as the built-in components: the `htmlAllowlist` and
+ * `allowedLinkDomains` options set in `init()`, unless `options` overrides them.
+ *
+ * Use it in your own components for every string from Flows that you render as HTML. Without it,
+ * content from Flows can run scripts in your app.
+ *
+ * Returns an empty string where HTML can't be sanitized, for example during server rendering.
+ *
+ * @example
+ * ```ts
+ * import { sanitizeHtml } from "@flows/js-components";
+ *
+ * // Lit
+ * html`<div>${unsafeHTML(sanitizeHtml(this.body))}</div>`;
+ *
+ * // DOM
+ * element.innerHTML = sanitizeHtml(body);
+ *
+ * // Your own rules for this component
+ * sanitizeHtml(body, { htmlAllowlist: "strict" });
+ * ```
  */
-export const sanitizeHtml = (html: string): string => sanitize(html, window.__flows_htmlAllowlist);
+export const sanitizeHtml = (html: string, options?: SanitizeHtmlOptions): string =>
+  sanitize(html, options);

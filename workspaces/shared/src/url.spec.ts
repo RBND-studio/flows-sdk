@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getSafeUrl, isSafeUrl } from "./url";
 import { log } from "./log";
 
@@ -78,5 +78,49 @@ describe("getSafeUrl", () => {
     expect(getSafeUrl("javascript:alert('warn-once')")).toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.any(String), "javascript:alert('warn-once')");
+  });
+});
+
+describe("getSafeUrl with allowedLinkDomains", () => {
+  afterEach(() => {
+    delete (window as { __flows_allowedLinkDomains?: unknown }).__flows_allowedLinkDomains;
+  });
+
+  it("should block links to other domains and warn once naming the option", () => {
+    const warn = vi.spyOn(log, "warn");
+    const url = "https://customer.com@evil.com/warn-once";
+    expect(getSafeUrl(url, { allowedLinkDomains: ["customer.com"] })).toBeUndefined();
+    expect(getSafeUrl(url, { allowedLinkDomains: ["customer.com"] })).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("allowedLinkDomains"), url);
+  });
+
+  it("should keep allowed and relative links", () => {
+    expect(
+      getSafeUrl("https://app.customer.com/x", { allowedLinkDomains: ["*.customer.com"] }),
+    ).toBe("https://app.customer.com/x");
+    expect(getSafeUrl("/settings", { allowedLinkDomains: [] })).toBe("/settings");
+  });
+
+  it("should still block unsafe urls on allowed domains", () => {
+    expect(
+      getSafeUrl("javascript:alert(1)//customer.com", { allowedLinkDomains: ["customer.com"] }),
+    ).toBeUndefined();
+  });
+
+  it("should read the option set by init() or FlowsProvider", () => {
+    expect(getSafeUrl("https://evil.com/global")).toBe("https://evil.com/global");
+    (window as { __flows_allowedLinkDomains?: unknown }).__flows_allowedLinkDomains = [
+      "customer.com",
+    ];
+    expect(getSafeUrl("https://evil.com/global")).toBeUndefined();
+    expect(getSafeUrl("https://customer.com/global")).toBe("https://customer.com/global");
+    // Options override the global, null turns the check off
+    expect(getSafeUrl("https://evil.com/global", { allowedLinkDomains: null })).toBe(
+      "https://evil.com/global",
+    );
+    expect(getSafeUrl("https://customer.com/global", { allowedLinkDomains: ["other.com"] })).toBe(
+      undefined,
+    );
   });
 });

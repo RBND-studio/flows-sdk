@@ -88,9 +88,12 @@ const run = (packageName: string) => {
     const modalBody = page.locator(".flows_basicsV2_modal_body");
     await expect(modalBody).toBeVisible();
     await expect(modalBody.locator("form, input, textarea, button, style")).toHaveCount(0);
-    await expect(modalBody.locator("[style], [onerror]")).toHaveCount(0);
+    await expect(modalBody.locator("[onerror]")).toHaveCount(0);
     await expect(modalBody.locator("strong")).toHaveText("Bold text");
-    await expect(modalBody).toContainText("Styled text");
+    // Inline style keeps the color, but not the position
+    const styledText = modalBody.getByText("Styled text");
+    await expect(styledText).toHaveCSS("position", "static");
+    await expect(styledText).toHaveCSS("background-color", "rgb(255, 0, 0)");
 
     const unsafeLink = modalBody.getByText("Unsafe link");
     await expect(unsafeLink).not.toHaveAttribute("href");
@@ -109,59 +112,337 @@ const run = (packageName: string) => {
 run("js");
 run("react");
 
+// Shaped like content in production: inline flex layout, an icon, a table, headings and classes
 const PRESET_BODY =
-  '<div class="max-w-[400px]"><img alt="Welcome" class="rounded" src="/welcome.png" width="40" height="20">' +
-  '<h2 class="text-lg">Heading</h2><p class="text-center" style="color: red">Hello</p></div>' +
-  '<form><input name="password"></form><script>alert(1)</script>';
+  '<div class="max-w-[400px]" style="display: flex; gap: 8px; position: fixed; top: 0; z-index: 99">' +
+  '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor">' +
+  '<path d="M5 12h14" stroke-width="2"></path></svg>' +
+  '<img alt="Welcome" class="rounded" src="/welcome.png" width="40" height="20"></div>' +
+  '<h2 class="text-lg">Heading</h2><p class="text-center" style="color: red">Hello<br>there</p>' +
+  "<table><tbody><tr><td>Cell</td></tr></tbody></table>" +
+  '<form><input name="password"></form><script>alert(1)</script><style>body { display: none }</style>';
 
 const runAllowlist = (packageName: string) => {
-  test(`${packageName} - default allowlist keeps div and img without class`, async ({ page }) => {
+  const modalBodyOf = (page: Page) => page.locator(".flows_basicsV2_modal_body");
+
+  test(`${packageName} - default allowlist keeps layout, images, tables and safe styles`, async ({
+    page,
+  }) => {
     await mockBlocksEndpoint(page, [getBlock({ body: PRESET_BODY })]);
     await page.goto(`/${packageName}.html`);
-    const modalBody = page.locator(".flows_basicsV2_modal_body");
+    const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
+    const layout = modalBody.locator("div").first();
+    await expect(layout).toHaveCSS("display", "flex");
+    await expect(layout).toHaveCSS("column-gap", "8px");
+    await expect(layout).toHaveCSS("position", "static");
+    await expect(layout).toHaveCSS("z-index", "auto");
     await expect(modalBody.locator("div > img")).toHaveAttribute("src", "/welcome.png");
-    await expect(modalBody.locator("h2, form, input, script, [class], [style]")).toHaveCount(0);
-    await expect(modalBody).toContainText("Heading");
+    await expect(modalBody.locator("h2")).toHaveText("Heading");
+    await expect(modalBody.locator("p")).toHaveCSS("color", "rgb(255, 0, 0)");
+    await expect(modalBody.locator("td")).toHaveText("Cell");
+    await expect(modalBody.locator("svg, form, input, script, style, [class]")).toHaveCount(0);
   });
 
-  test(`${packageName} - strict allowlist removes div and img`, async ({ page }) => {
+  test(`${packageName} - none allowlist keeps only text and line breaks`, async ({ page }) => {
+    await mockBlocksEndpoint(page, [getBlock({ body: PRESET_BODY })]);
+    await page.goto(`/${packageName}.html?htmlAllowlist=none`);
+    const modalBody = modalBodyOf(page);
+    await expect(modalBody).toBeVisible();
+    await expect(modalBody).toHaveText(/Heading\s*Hello\s*there\s*Cell/);
+    await expect(modalBody.locator("*:not(br)")).toHaveCount(0);
+    await expect(modalBody).not.toContainText("alert");
+    await expect(modalBody).not.toContainText("display");
+  });
+
+  test(`${packageName} - strict allowlist keeps text formatting only`, async ({ page }) => {
     await mockBlocksEndpoint(page, [getBlock({ body: PRESET_BODY })]);
     await page.goto(`/${packageName}.html?htmlAllowlist=strict`);
-    const modalBody = page.locator(".flows_basicsV2_modal_body");
+    const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
-    await expect(modalBody.locator("p")).toHaveText("Hello");
-    await expect(modalBody.locator("div, img, h2, form, input, [class], [style]")).toHaveCount(0);
+    await expect(modalBody.locator("h2")).toHaveText("Heading");
+    await expect(modalBody.locator("p")).toHaveText(/^Hello\s*there$/);
+    await expect(
+      modalBody.locator("div, img, svg, table, form, input, [class], [style]"),
+    ).toHaveCount(0);
   });
 
-  test(`${packageName} - relaxed allowlist keeps class and headings`, async ({ page }) => {
+  test(`${packageName} - relaxed allowlist keeps class and SVG icons`, async ({ page }) => {
     await mockBlocksEndpoint(page, [getBlock({ body: PRESET_BODY })]);
     await page.goto(`/${packageName}.html?htmlAllowlist=relaxed`);
-    const modalBody = page.locator(".flows_basicsV2_modal_body");
+    const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
     await expect(modalBody.locator("h2.text-lg")).toHaveText("Heading");
     await expect(modalBody.locator("img.rounded")).toHaveAttribute("src", "/welcome.png");
-    await expect(modalBody.locator("form, input, script, [style]")).toHaveCount(0);
+    await expect(modalBody.locator("svg.icon path")).toHaveAttribute("d", "M5 12h14");
+    await expect(modalBody.locator("div.max-w-\\[400px\\]")).toHaveCSS("position", "static");
+    await expect(modalBody.locator("form, input, script, style")).toHaveCount(0);
   });
 
   test(`${packageName} - custom allowlist can't allow the hard floor`, async ({ page }) => {
-    const allowlist = { p: ["style", "onclick", "class"], form: [], input: [], script: [] };
+    const allowlist = {
+      p: ["style", "onclick", "class"],
+      form: [],
+      input: [],
+      script: [],
+      svg: [],
+      use: ["href"],
+    };
     await mockBlocksEndpoint(page, [
       getBlock({
-        body: '<p class="x" style="color: red" onclick="alert(1)">Hello</p>' + PRESET_BODY,
+        body:
+          '<p class="x" style="color: red; position: fixed" onclick="alert(1)">Hello</p>' +
+          '<svg><use href="https://evil.example/sprite.svg#a"></use></svg>' +
+          PRESET_BODY,
       }),
     ]);
     await page.goto(
       `/${packageName}.html?htmlAllowlist=${encodeURIComponent(JSON.stringify(allowlist))}`,
     );
-    const modalBody = page.locator(".flows_basicsV2_modal_body");
+    const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
-    await expect(modalBody.locator("p.x")).toHaveText("Hello");
-    await expect(
-      modalBody.locator("div, img, form, input, script, [style], [onclick]"),
-    ).toHaveCount(0);
+    await expect(modalBody.locator("p.x").first()).toHaveText("Hello");
+    await expect(modalBody.locator("p.x").first()).toHaveCSS("color", "rgb(255, 0, 0)");
+    await expect(modalBody.locator("p.x").first()).toHaveCSS("position", "static");
+    await expect(modalBody.locator("div, img, form, input, script, use, [onclick]")).toHaveCount(0);
+  });
+
+  test(`${packageName} - inline styles can't load resources or leave the component`, async ({
+    page,
+  }) => {
+    const requests: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("evil.example")) requests.push(request.url());
+    });
+    const body = [
+      '<p style="background-image: \\75 rl(https://evil.example/escaped.png); color: \\72 ed">Escaped</p>',
+      "<p style=\"background: blue image-set('https://evil.example/set.png' 1x)\">Image set</p>",
+      '<ul style="list-style-image: url(https://evil.example/list.png)"><li>Item</li></ul>',
+      '<p style="border: 4px solid red; border-image-source: url(https://evil.example/b.png)">Border</p>',
+      '<p style="transform: translate(-500px, -500px); inset: 0; float: left">Moved</p>',
+    ].join("");
+    await mockBlocksEndpoint(page, [getBlock({ body })]);
+    await page.goto(`/${packageName}.html`);
+    const modalBody = modalBodyOf(page);
+    await expect(modalBody).toBeVisible();
+
+    await expect(modalBody.getByText("Escaped")).toHaveCSS("background-image", "none");
+    await expect(modalBody.getByText("Escaped")).toHaveCSS("color", "rgb(255, 0, 0)");
+    await expect(modalBody.getByText("Image set")).toHaveCSS("background-image", "none");
+    await expect(modalBody.getByText("Image set")).toHaveCSS("background-color", "rgb(0, 0, 255)");
+    await expect(modalBody.locator("ul")).toHaveCSS("list-style-image", "none");
+    await expect(modalBody.getByText("Border")).toHaveCSS("border-top-style", "solid");
+    await expect(modalBody.getByText("Border")).toHaveCSS("border-image-source", "none");
+    await expect(modalBody.getByText("Moved")).toHaveCSS("transform", "none");
+    await expect(modalBody.getByText("Moved")).toHaveCSS("float", "none");
+    await expect(modalBody.locator("[style*='url'], [style*='image-set']")).toHaveCount(0);
+    await page.waitForTimeout(250);
+    expect(requests).toEqual([]);
+  });
+
+  test(`${packageName} - content can't paint outside its component`, async ({ page }) => {
+    const body =
+      '<div style="width: 5000px; height: 400px; margin-left: -2000px; background-color: red">Overflow</div>' +
+      '<img src="/welcome.png" width="5000" height="10" alt="Wide">';
+    await mockBlocksEndpoint(page, [getBlock({ body })]);
+    await page.goto(`/${packageName}.html`);
+    const modalBody = modalBodyOf(page);
+    await expect(modalBody).toBeVisible();
+    await expect(modalBody).toHaveCSS("contain", "paint");
+
+    const result = await page.evaluate(() => {
+      const container = document.querySelector(".flows_basicsV2_modal_body")!;
+      const overflow = container.querySelector("div")!;
+      const wide = container.querySelector("img")!;
+      const box = container.getBoundingClientRect();
+      const overflowBox = overflow.getBoundingClientRect();
+      // A point inside the overflowing element, left of the component
+      const x = Math.max(1, box.left - 20);
+      const y = Math.min(window.innerHeight - 1, overflowBox.top + 10);
+      const hit = document.elementFromPoint(x, y);
+      return {
+        overflowExtendsLeft: overflowBox.left < box.left - 20,
+        hitsOverflow: hit === overflow || overflow.contains(hit),
+        wideFits: wide.getBoundingClientRect().width <= box.width + 1,
+      };
+    });
+    expect(result.overflowExtendsLeft).toBe(true);
+    expect(result.hitsOverflow).toBe(false);
+    expect(result.wideFits).toBe(true);
   });
 };
 
 runAllowlist("js");
 runAllowlist("react");
+
+const ALLOWED_LINK_DOMAINS = "customer.example,*.customer.example";
+
+const runAllowedLinkDomains = (packageName: string) => {
+  const pageUrl = `/${packageName}.html?allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`;
+
+  test(`${packageName} - allowedLinkDomains blocks links to other domains`, async ({ page }) => {
+    const warnings: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "warning") warnings.push(msg.text());
+    });
+    await page.route("https://docs.customer.example/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Help center</h1>" }),
+    );
+    const body = [
+      '<p><a href="https://customer.example.evil.example/login">Fake login</a></p>',
+      '<p><a href="https://docs.customer.example/help">Help center</a></p>',
+      '<p><a href="/another-page">Relative link</a></p>',
+    ].join("");
+    await mockBlocksEndpoint(page, [
+      getBlock({ url: "https://customer.example@evil.example/login", body }),
+    ]);
+    await page.goto(pageUrl);
+
+    const modal = page.locator(".flows_basicsV2_modal_modal");
+    await expect(modal).toBeVisible();
+
+    // Button to a domain that is not allowed renders without a link
+    await expect(modal.getByRole("button", { name: "Primary button" })).toBeVisible();
+    await expect(modal.getByRole("link", { name: "Primary button" })).toHaveCount(0);
+    await expect(page.locator("[href]").filter({ hasText: "Primary button" })).toHaveCount(0);
+
+    // Link in HTML to a domain that is not allowed keeps its text, but not its href
+    const modalBody = page.locator(".flows_basicsV2_modal_body");
+    await expect(modalBody.getByText("Fake login")).toBeVisible();
+    await expect(modalBody.getByText("Fake login")).not.toHaveAttribute("href");
+    await expect(modalBody.getByRole("link", { name: "Relative link" })).toHaveAttribute(
+      "href",
+      "/another-page",
+    );
+
+    const blockedWarnings = warnings.filter((w) => w.includes("allowedLinkDomains"));
+    expect(
+      blockedWarnings.some((w) => w.includes("https://customer.example@evil.example/login")),
+    ).toBe(true);
+    expect(
+      blockedWarnings.some((w) => w.includes("https://customer.example.evil.example/login")),
+    ).toBe(true);
+
+    // Allowed link still works
+    const helpLink = modalBody.getByRole("link", { name: "Help center" });
+    await expect(helpLink).toHaveAttribute("href", "https://docs.customer.example/help");
+    await helpLink.click();
+    await expect(page).toHaveURL("https://docs.customer.example/help");
+    await expect(page.getByRole("heading", { name: "Help center" })).toBeVisible();
+  });
+
+  test(`${packageName} - allowedLinkDomains keeps buttons to allowed domains`, async ({ page }) => {
+    await page.route("https://app.customer.example/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Billing</h1>" }),
+    );
+    await mockBlocksEndpoint(page, [getBlock({ url: "https://app.customer.example/billing" })]);
+    await page.goto(pageUrl);
+
+    const button = page
+      .locator(".flows_basicsV2_modal_modal")
+      .getByRole("link", { name: "Primary button" });
+    await expect(button).toHaveAttribute("href", "https://app.customer.example/billing");
+    await button.click();
+    await expect(page).toHaveURL("https://app.customer.example/billing");
+    await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
+  });
+
+  const getSanitizedHtmlBlock = (body: string, link?: string): Block => ({
+    id: randomUUID(),
+    workflowId: randomUUID(),
+    type: "component",
+    componentType: "SanitizedHtml",
+    data: { body, link },
+    exitNodes: [],
+    slottable: false,
+  });
+
+  // SanitizedHtml is a custom component that uses the exported sanitizeHtml and getSafeUrl
+  test(`${packageName} - custom components apply allowedLinkDomains with the exported helpers`, async ({
+    page,
+  }) => {
+    const warnings: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "warning") warnings.push(msg.text());
+    });
+    const body = [
+      '<p><a href="https://evil.example/login">Fake login</a></p>',
+      '<p><a href="https://docs.customer.example/help">Help center</a></p>',
+      '<form action="https://evil.example/collect"><input name="password"></form>',
+      '<img src="x" onerror="location=\'https://evil.example/onerror\'">',
+    ].join("");
+    await mockBlocksEndpoint(page, [
+      getSanitizedHtmlBlock(body, "https://evil.example/custom"),
+      getSanitizedHtmlBlock("<p>Allowed</p>", "https://app.customer.example/custom"),
+    ]);
+    await page.goto(pageUrl);
+
+    const custom = page.locator(".sanitized-html").first();
+    await expect(custom.getByText("Fake login")).toBeVisible();
+    await expect(custom.getByText("Fake login")).not.toHaveAttribute("href");
+    await expect(custom.getByRole("link", { name: "Help center" })).toHaveAttribute(
+      "href",
+      "https://docs.customer.example/help",
+    );
+    await expect(custom.locator("form, input, [onerror]")).toHaveCount(0);
+    await expect(custom.locator(".custom-link")).not.toHaveAttribute("href");
+    await expect(page.locator(".sanitized-html").last().locator(".custom-link")).toHaveAttribute(
+      "href",
+      "https://app.customer.example/custom",
+    );
+    await expect(page.locator("[href*='evil'], [action*='evil']")).toHaveCount(0);
+    expect(warnings.some((w) => w.includes("https://evil.example/custom"))).toBe(true);
+    // This components package applies the options, so core doesn't warn about an old version
+    expect(warnings.some((w) => w.includes("ignores the htmlAllowlist"))).toBe(false);
+    await page.waitForTimeout(250);
+    await expect(page).toHaveURL(pageUrl);
+  });
+
+  const MUTATION_PAYLOADS = [
+    `<noscript><p title="</noscript><a href='https://evil.example/noscript'>x</a>">`,
+    '<math><mtext><table><mglyph><style><a href="https://evil.example/mxss">x</a>',
+    `<svg></p><style><a id="</style><a href='https://evil.example/svg-style'>x</a>">`,
+    '<form><math><mtext></form><form><mglyph><style></math><a href="https://evil.example/form">x</a>',
+    '<table><a href="https://evil.example/table">x</a></table>',
+    '<!--><a href="https://evil.example/comment">x</a>-->',
+    '<svg><a><animate attributeName="href" values="https://evil.example/animate"/><text y="20">x</text></a></svg>',
+    '<svg><path fill="url(https://evil.example/fill.svg#a)" d="M0 0h10v10H0z"></path></svg>',
+    `<iframe srcdoc="<a href='https://evil.example/srcdoc' target='_top'>x</a>"></iframe>`,
+    '<iframe src="https://evil.example/iframe"></iframe>',
+    '<meta http-equiv="refresh" content="0;url=https://evil.example/refresh">',
+  ];
+
+  test(`${packageName} - sanitizeHtml handles HTML that parses differently`, async ({ page }) => {
+    const requests: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("evil.example")) requests.push(request.url());
+    });
+    // Relaxed allows SVG, the riskiest preset for HTML that changes between parses
+    const relaxedUrl = `${pageUrl}&htmlAllowlist=relaxed`;
+    const body =
+      '<p><a href="https://docs.customer.example/help">Help center</a></p>' +
+      MUTATION_PAYLOADS.join("");
+    await mockBlocksEndpoint(page, [
+      ...MUTATION_PAYLOADS.map((payload) => getSanitizedHtmlBlock(payload)),
+      getSanitizedHtmlBlock(body),
+    ]);
+    await page.goto(relaxedUrl);
+
+    await expect(page.locator(".sanitized-html")).toHaveCount(MUTATION_PAYLOADS.length + 1);
+    await expect(page.locator(".sanitized-html").last()).toContainText("Help center");
+    const leaked = await page.evaluate(() =>
+      Array.from(document.querySelectorAll(".sanitized-html *")).flatMap((element) =>
+        Array.from(element.attributes)
+          .filter((attribute) => attribute.value.includes("evil.example"))
+          .map((attribute) => `${element.localName}[${attribute.name}=${attribute.value}]`),
+      ),
+    );
+    expect(leaked).toEqual([]);
+    await page.waitForTimeout(250);
+    await expect(page).toHaveURL(relaxedUrl);
+    expect(requests).toEqual([]);
+  });
+};
+
+runAllowedLinkDomains("js");
+runAllowedLinkDomains("react");
