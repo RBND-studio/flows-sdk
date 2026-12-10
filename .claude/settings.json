@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/security-review-gate.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path' | { read -r f; case \"$f\" in \"$CLAUDE_PROJECT_DIR\"/*) case \"$f\" in */node_modules/*|*/examples/*) ;; *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs) \"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/oxfmt -c \"$CLAUDE_PROJECT_DIR\"/.oxfmtrc.json --disable-nested-config \"$f\";; esac;; esac; } 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}
