@@ -8,7 +8,7 @@ import {
   type LinkComponentType,
   type UserProperties,
 } from "@flows/shared";
-import { useCallback, useEffect, type FC, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FC, type ReactNode } from "react";
 import { Debug } from "./components/debug";
 import { FloatingBlocks } from "./components/floating-blocks";
 import { PathnameProvider } from "./contexts/pathname-context";
@@ -190,6 +190,9 @@ export interface FlowsProviderProps {
    * `sms:` (links only) and relative URLs. Needs `@flows/react-components` from the same release, older versions
    * ignore this option.
    *
+   * Read once, when `FlowsProvider` mounts. Later changes to this prop are ignored, remount
+   * `FlowsProvider` (for example by changing its `key`) to apply a new value.
+   *
    * @default "default"
    *
    * @example
@@ -229,6 +232,9 @@ export interface FlowsProviderProps {
    * from `@flows/react-components/utils`. Images are not affected.
    *
    * When not set, links can point to any domain. An empty array allows only relative links.
+   *
+   * Read once, when `FlowsProvider` mounts. Later changes to this prop are ignored, remount
+   * `FlowsProvider` (for example by changing its `key`) to apply a new value.
    *
    * @example
    * ```tsx
@@ -279,15 +285,14 @@ const FlowsProviderInner: FC<FlowsProviderProps> = ({
   globalConfig.signature = signature;
   // oxlint-disable-next-line react/immutability
   globalConfig.customFetch = customFetch;
-  // Set during render, not in an effect, so no content from Flows renders before the options apply
-  if (typeof window !== "undefined") {
+  // Set in the first render, not in an effect, so no content from Flows renders before the options apply
+  useState(() => {
+    if (typeof window === "undefined") return;
     // oxlint-disable-next-line react/immutability
     window.__flows_htmlAllowlist = htmlAllowlist;
     // oxlint-disable-next-line react/immutability
     window.__flows_allowedLinkDomains = allowedLinkDomains;
-  }
-  // Stable across renders when the list is passed inline, changes when its content changes
-  const allowedLinkDomainsKey = JSON.stringify(allowedLinkDomains ?? null);
+  });
 
   const userProperties = useUserProperties(_userProperties);
 
@@ -331,7 +336,6 @@ const FlowsProviderInner: FC<FlowsProviderProps> = ({
         surveyComponents,
         removeBlock,
         updateBlock,
-        allowedLinkDomainsKey,
       }}
     >
       {children}
