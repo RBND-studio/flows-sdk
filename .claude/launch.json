@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "e2e-app",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["e2e", "vite", "--port", "3000", "--strictPort"],
+      "port": 3000
+    }
+  ]
+}
