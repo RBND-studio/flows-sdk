@@ -111,6 +111,9 @@ Before you report a change as finished:
 - File names are kebab case (`flows-provider.tsx`, `use-running-tours.ts`); hooks live in `hooks/use-*.ts`. React components are typed `const Name: FC<Props> = ...`. Explicit return types on exported functions.
 - Lit components render to light DOM (`createRenderRoot() { return this; }`) so the global CSS applies.
 - Suppress lint only with a reason: `// oxlint-disable-next-line <rule> - <reason>`.
+- **Comments are rare.** Default to none: names and small functions say what the code does. Add one only where a reader would otherwise get it wrong: a non obvious reason, a constraint or invariant, a browser or framework workaround (link the issue), a gotcha. Public exports get TSDoc (see [Public API is a contract](#public-api-is-a-contract)).
+- Comments describe the code as it is now, never how it got there: no "changed from", "now uses", "previously", "fixed", and no references to the task, review or conversation. History belongs in the commit message and PR.
+- Don't restate the code, narrate steps or label sections. No commented out code; a `TODO` links an issue. When you change code, fix or delete the comments it makes wrong.
 
 ## Commits, PRs and releases
 
