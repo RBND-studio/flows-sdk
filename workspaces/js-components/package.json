@@ -39,7 +39,7 @@
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
     "clsx": "^2.1.1",
-    "dompurify": "^3.5.0",
+    "dompurify": "^3.5.1",
     "es-toolkit": "^1.53.2",
     "lit": "^3.3.3"
   },
@@ -47,7 +47,7 @@
     "@flows/js": "workspace:*",
     "@flows/shared": "workspace:*",
     "@flows/styles": "workspace:*",
-    "@types/node": "^24.12.0",
+    "@types/node": "^26.6.11",
     "@typescript/native": "npm:typescript@^7.0.2",
     "tsup": "^9.0.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
