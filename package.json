@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/config-conventional": "^21.3.0",
     "@commitlint/types": "^21.2.3",
     "concurrently": "^10.0.7",
     "cspell": "^10.5.2",
