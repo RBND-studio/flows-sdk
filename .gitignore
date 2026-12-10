@@ -2,3 +2,5 @@ node_modules
 dist
 coverage
 tsconfig.tsbuildinfo
+.claude/settings.local.json
+.claude/worktrees/

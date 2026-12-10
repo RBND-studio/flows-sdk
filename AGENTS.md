@@ -1,0 +1,129 @@
+# AGENTS.md
+
+Instructions for coding agents working in the Flows SDK repository. Claude Code loads this file through `CLAUDE.md`; other tools read it directly.
+
+**This repository is public.** Everything you write here (code, comments, tests, commit messages, PR descriptions) is visible to anyone. Never add secrets, tokens, internal host names, customer data, or details about private Flows infrastructure. Examples use the placeholders `YOUR_ORGANIZATION_ID` and `YOUR_USER_ID`.
+
+## What this is
+
+Flows (flows.sh) is a product adoption platform. Customers build workflows (tours, surveys, checklists, modals, banners) in the Flows dashboard; the SDKs in this repo run inside the customer's app, fetch the blocks the current user should see from the Flows API (`https://api.flows-cloud.com`, not in this repo), and render them with the customer's own components or with the built in ones.
+
+| Package | Directory | Published | What it is |
+| --- | --- | --- | --- |
+| `@flows/js` | `workspaces/js` | yes | Framework agnostic SDK: `init()` plus methods. State in `@preact/signals-core`, debug panel in Lit. Builds cjs, esm and an iife (`flows_js`). |
+| `@flows/js-components` | `workspaces/js-components` | yes | Built in UI as Lit custom elements, `setupJsComponents`, `<flows-floating-blocks>`, `<flows-slot>`. Peer of `@flows/js`. |
+| `@flows/react` | `workspaces/react` | yes | React SDK: `FlowsProvider`, `FlowsSlot`, `Block`, hooks and methods. |
+| `@flows/react-components` | `workspaces/react-components` | yes | Built in UI as React components. Peer of `@flows/react`. |
+| `@flows/shared` | `workspaces/shared` | no | Shared logic and types: API client, websocket, matchers, component props, tour logic, `log`. Consumed as TypeScript source. |
+| `@flows/styles` | `workspaces/styles` | no | Plain CSS for the built in components and the debug panel. |
+| `e2e` | `workspaces/e2e` | no | Playwright tests and the Vite test app they run against. |
+
+How the pieces fit:
+
+- `@flows/shared` and `@flows/styles` are dev dependencies that tsup **bundles into each published package**. A fix in `shared` reaches customers only when every affected package is released (a websocket fix ships as both `@flows/js` and `@flows/react`).
+- `js-components` imports `@flows/js` directly; `react-components` imports nothing from `@flows/react`. Both component packages declare their SDK as a peer (`>=1.18.0`), so they must keep working with every SDK version in that range. Navigation and link handling go through `window` globals (`window.__flows_onNavigate` set by `@flows/js`, `window.__flows_LinkComponent` set by `FlowsProvider`). Keep those contracts stable.
+- API calls live in `workspaces/shared/src/api.ts`: `POST /v2/sdk/blocks`, `/v2/sdk/workflows`, `/v2/sdk/events`, `/v2/sdk/survey`, each with an `x-flows-version` header. Events go through a retrying queue (`event-queue.ts`). Live updates come over `${apiUrl}/ws/sdk/block-updates` with jittered reconnect (`websocket-reconnect/`).
+- `examples/` holds starter apps for each framework. They are **not** part of the pnpm workspace, have no lock files, depend on **published** npm versions, and are not linted, type checked or tested by CI.
+
+## Setup
+
+- Node `^26` (`.nvmrc`; `engineStrict` is on, so pnpm refuses other versions). Node 26 no longer bundles Corepack, so get pnpm with `npm install -g corepack && corepack enable pnpm` (the version comes from `packageManager`).
+- `pnpm install` from the root. It also builds every published package (each package's `prepare` script runs its build).
+- **Build before `tsc` or e2e.** `js-components` and the e2e app resolve the other `@flows/*` packages through their built `dist/` folders, so after changing source or public types run `pnpm build`, or keep `pnpm -r --parallel dev` running (tsup watch for all four published packages, each also watching `shared` and `styles`).
+- First e2e run: `pnpm e2e playwright:install` downloads chromium, firefox and webkit plus their OS dependencies.
+
+## Commands
+
+Run from the repo root. Package shortcuts: `pnpm js|js-components|react|react-components|shared|e2e <script>`.
+
+| Task | Command |
+| --- | --- |
+| Build all packages | `pnpm build` |
+| Watch all packages | `pnpm -r --parallel dev` (one package: `pnpm js dev`; each watcher only rebuilds its own package plus `shared` and `styles`) |
+| Lint (oxlint, type aware) | `pnpm lint` |
+| Type check | `pnpm tsc` (build first) |
+| Unit tests | `pnpm test`; one file: `pnpm shared test src/blocks/blocks.spec.ts`; by name: `pnpm shared test -t "getReconnectDelay"` |
+| E2E, everything | `pnpm e2e playwright` (needs port 3000 free; builds and previews the test app itself) |
+| E2E, one spec, one browser | `pnpm e2e playwright tests/slot.spec.ts --project=chromium` |
+| E2E, one SDK | add `-g "react"` or `-g "js"` (titles start with the package name; a few use other formats, so check the list with `--list`) |
+| See a change in a browser | `pnpm e2e playwright tests/<spec>.spec.ts --ui` (or `--headed --project=chromium`): runs the spec with its mocked blocks so you can watch both SDKs render |
+| Spelling | `pnpm spellcheck` |
+| Format | `pnpm exec oxfmt <files>` |
+| Everything the pre-push hook runs | `pnpm pre-push` (lint, test, tsc, spellcheck) |
+
+## Rules for changing the SDK
+
+### Keep the two SDKs in step
+
+- Behavior lives in `@flows/shared` whenever it can. What can't (store wiring, rendering) must change in **both** `js` and `react`, and component changes in **both** `js-components` and `react-components`.
+- The component libraries mirror each other: same folders (`components/`, `tour-components/`, `survey-components/`, `internal-components/`), same file names, same export names. Keep it that way.
+- E2E specs run every test against both SDKs (see [Testing](#testing)). A change that only works in one SDK is not done.
+
+### Public API is a contract
+
+- Customers depend on: exported functions, components and types; component export names (`BasicsV2Modal`, `BasicsV2Tooltip`, ...), which match the `componentType` strings the API sends; custom element tag names (`flows-*`); CSS class names (`flows_basicsV2_<component>_<element>`) and CSS variables (`--flows-basicsV2-*`), which are the theming surface; iife globals for CDN users (`flows_js`, `flows_js_components*`). Never rename or remove any of these in a minor or patch change.
+- Public types are re-exported by an explicit list in `workspaces/js/src/index.ts` **and** `workspaces/react/src/index.ts`. A new public type goes in both.
+- Every public export gets TSDoc: what it does, an `@example`, and a link to the relevant page on `https://flows.sh/docs`. Escape `>` in TSDoc as `\>`.
+- Deprecate before removing: mark with `@deprecated` and say what to use instead. `typescript/no-deprecated` is an error, so intentional internal uses need `// oxlint-disable-next-line typescript/no-deprecated - <reason>`.
+- The SDK must tolerate API responses from newer and older backends: ignore unknown fields, keep handling legacy ones until the API stops sending them (see the TODO in `shared/src/component-props/component-props.ts`), and log rather than throw on formats it doesn't understand.
+
+### Runs in someone else's app
+
+- **SSR safe.** Never touch `window`, `document` or `localStorage` at module load or during a server render. Guard with `typeof window === "undefined"`, or do it in an effect. The React bundles carry a `"use client"` banner.
+- **Strict CSP.** Many customers ship a strict Content Security Policy. Don't add inline scripts, `eval`, `new Function`, or new inline `<style>` elements or `style` attributes. Set dynamic styles through the DOM style API (`element.style.x`, Lit `styleMap`) and put static CSS in `@flows/styles`. Known exceptions you must not copy: the debug panels inject `debug.css` as an inline `<style>` (`js/src/debug/debug-panel.ts`, `react/src/components/debug/debug-panel.tsx`), and `js-components` has Lit `style="..."` attributes in `internal-components/progress.ts` and `base-card.ts`.
+- **Untrusted HTML.** Rich text and links from the API are untrusted. Before anything reaches an HTML sink (`innerHTML`, React `dangerouslySetInnerHTML`, Lit `unsafeHTML`, which `js-components` uses in the card, hint, modal, tooltip, survey popover and checklist components), pass it through the same sanitizer the existing sinks in that package use; look at a nearby component first rather than picking a library yourself. URLs from API data that end up in an `href` or `src` must be limited to `http:`, `https:`, `mailto:` and relative URLs (no `javascript:` or `data:`); `isInternalLink` in `shared/src/pathname.ts` decides routing, it is not a safety check. Never add a sink or link without these checks.
+- **Small bundles.** Every runtime dependency ships to the customer's users. Don't add one without a clear reason, prefer `es-toolkit` and what is already there, keep `sideEffects: false`, and lazy load anything heavy (the debug panel is the pattern).
+- **Quiet.** Log through `log` from `@flows/shared` (it adds the Flows badge). No stray `console.*`.
+- **React 17 and up.** Both React packages declare `react >=17.0.2`: don't use React 18+ only APIs (`useId`, `useSyncExternalStore`, `useTransition`, ...) without a fallback.
+- Browser targets: tsconfig targets ES2017 with `lib` es2022 + dom. There is no browserslist; when in doubt, check that an API works in the current Safari, Firefox and Chrome and avoid anything very new.
+
+## Testing
+
+Every behavior change needs a test. Unit tests where the logic is pure, e2e for anything a user could see or the API could observe.
+
+- **Unit tests (Vitest)** exist only in `@flows/shared`, colocated as `src/<module>/<module>.spec.ts`, using `describe`/`it`/`expect`/`vi` from `vitest` and jsdom. The other packages have no Vitest config; adding unit tests there means adding one (with jsdom), so prefer moving logic into `shared`.
+- **E2E (Playwright)** in `workspaces/e2e/tests` (component specs in `tests/components/`). The pattern every spec follows:
+  - Tests are defined inside `const run = (packageName: string) => { ... }` and executed with `run("js"); run("react");`. Test names look like `${packageName} - should render ...`; tests visit `/${packageName}.html`.
+  - A `test.beforeEach` mocks the websocket: `page.routeWebSocket((url) => url.pathname === "/ws/sdk/block-updates", () => {})`. Without it, specs get flaky.
+  - Mock blocks with `mockBlocksEndpoint(page, blocks, options)` and build fixtures with `getBlock`, `getTour`, `getTourStep` from `tests/utils.ts`. Assert outgoing calls with `page.waitForRequest(...)` on the `/v2/sdk/*` URL and request body.
+  - The test app in `workspaces/e2e/pages/` takes query parameters (`apiUrl`, `customFetch`, `language`, `organizationId`, `slotLimit`, `customNavigation`, `signature`, `noUserId` (React page only), ...). Add a parameter there rather than a new page when a test needs different init options, and wire it in both `js.ts` and `react.tsx`.
+  - `tests/websocket.spec.ts` has one test that talks to the real API and needs network access.
+- CI runs e2e on chromium, firefox and webkit with retries. Locally, run your specs on chromium at least, and on all three for anything layout or event related.
+
+## Definition of done
+
+Before you report a change as finished:
+
+1. `pnpm build` succeeds.
+2. `pnpm lint`, `pnpm tsc` and `pnpm test` pass.
+3. The e2e specs for every feature you touched pass for both SDKs. New behavior has new tests.
+4. `pnpm spellcheck` passes (add real words to `cspell.json`, or `// cspell:words foo` for one file).
+5. Changed files are formatted with oxfmt (2 spaces, double quotes, 100 columns).
+6. UI changes are seen running for both SDKs: run the relevant specs in Playwright UI mode (`--ui`) or headed. The plain test app (`pnpm e2e vite`) talks to the real API with a fake organization, so it renders no blocks and proves nothing on its own.
+7. Public API changes have TSDoc and are exported from both SDK entry points; the PR says which docs pages on flows.sh need an update.
+8. **A security review of the full diff, every time**, before anything is committed, pushed or opened as a PR: untrusted HTML and sanitizing, CSP (inline scripts or styles), what is sent to the API and stored in the browser, identity verification, new dependencies, and nothing private in this public repo. In Claude Code, run the `security-review` skill. Fix every finding or explain in the PR why it doesn't apply.
+9. Your summary says what you ran and what you could not check.
+
+## Code style
+
+- TypeScript strict with `noUncheckedIndexedAccess`. No `any` without a reason in a comment.
+- `import type` for type only imports (lint enforced). Named exports only; default exports only where a tool requires them (`React.lazy`, config files).
+- File names are kebab case (`flows-provider.tsx`, `use-running-tours.ts`); hooks live in `hooks/use-*.ts`. React components are typed `const Name: FC<Props> = ...`. Explicit return types on exported functions.
+- Lit components render to light DOM (`createRenderRoot() { return this; }`) so the global CSS applies.
+- Suppress lint only with a reason: `// oxlint-disable-next-line <rule> - <reason>`.
+
+## Commits, PRs and releases
+
+- Commit messages and PR titles are checked by commitlint (Conventional Commits, header at most 100 characters). Allowed scopes: `js`, `js-components`, `react`, `react-components`. **The scope is the published packages whose bundle changes**, comma separated: a fix in `shared` that ships in both SDKs is `fix(js,react): jitter websocket reconnect delay`. Changes that ship nothing (e2e tests, examples, CI, docs) have no scope: `test: ...`, `chore: ...`, `docs: ...`. PRs target `main` and are squash merged.
+- Fill in the PR template: TSDoc and exported types, tests, manual check in each SDK for larger UI changes, security review, linked issue, docs.
+- **Never bump versions or edit changelogs in a PR.** Releases are a manual GitHub Actions run per package by a maintainer. The changelog lives on flows.sh/changelog.
+- After a release, example apps (and the pinned CDN versions in `examples/js/cdn`) are bumped by hand in a separate `chore:` PR.
+- The `pre-push` hook runs `pnpm pre-push`. Never bypass hooks with `--no-verify`.
+
+## Keeping these guides current
+
+These guides are part of the code, and an out of date guide makes the next agent do worse work.
+
+- When your change makes anything in an `AGENTS.md` or `CLAUDE.md` wrong (a command, script, path, port, env var or convention), fix the guide in the same change.
+- When you hit something the next agent would get wrong (a gotcha, a missing step, a documented command that doesn't work), add it to the closest guide in the same change, not to memory or a separate notes file. This repo is public, so the same rules as the rest of this file apply: nothing private.
+- Keep them short and checkable: exact commands, real paths, and the reason behind each rule. Delete rules that no longer apply.
