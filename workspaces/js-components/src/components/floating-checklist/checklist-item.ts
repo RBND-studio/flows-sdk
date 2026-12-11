@@ -1,10 +1,15 @@
-import { type StateMemory, type ChecklistItem as ChecklistItemType } from "@flows/shared";
+import {
+  type StateMemory,
+  type ChecklistItem as ChecklistItemType,
+  isHtmlContained,
+} from "@flows/shared";
+import { clsx } from "clsx";
 import { sanitizeHtml } from "../../lib/sanitize-html";
 import { html, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Check16 } from "../../icons/check-16";
 import { Chevron16 } from "../../icons/chevron-16";
-import { Text } from "../../internal-components/text";
+import { CONTAINED_CLASS, Text } from "../../internal-components/text";
 import { ActionButton } from "../../internal-components/action-button";
 
 type Props = ChecklistItemType & {
@@ -51,7 +56,12 @@ export const ChecklistItem = (props: Props): TemplateResult => {
         data-expanded=${props.expanded ? "true" : "false"}
       >
         ${Indicator({ completed: props.completed.value })}
-        <span class="flows_basicsV2_floating_checklist_item_title">
+        <span
+          class=${clsx(
+            "flows_basicsV2_floating_checklist_item_title",
+            isHtmlContained() && CONTAINED_CLASS,
+          )}
+        >
           ${unsafeHTML(sanitizeHtml(props.title))}
         </span>
         ${Chevron16({

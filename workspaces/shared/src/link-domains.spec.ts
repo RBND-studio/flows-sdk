@@ -185,6 +185,21 @@ describe("isAllowedLinkDomain", () => {
       expect(isAllowed(`https://${CURRENT_HOST}@evil.com/`, ["customer.com"])).toBe(false);
     });
 
+    it.each([
+      "//evil.com/login",
+      "\\\\evil.com/login",
+      "/\\evil.com/login",
+      " //evil.com/login",
+      "//customer.com@evil.com",
+    ])("should check protocol relative url %j by the host it reaches", (value) => {
+      expect(isAllowed(value, ["customer.com"])).toBe(false);
+    });
+
+    it("should allow protocol relative urls to allowed hosts", () => {
+      expect(isAllowed("//docs.customer.com/help", ["*.customer.com"])).toBe(true);
+      expect(isAllowed(`//${CURRENT_HOST}/settings`, ["customer.com"])).toBe(true);
+    });
+
     it("should not allow anything extra without a current host", () => {
       expect(isAllowedLinkDomain("https://evil.com", ["customer.com"], "")).toBe(false);
     });
@@ -242,6 +257,17 @@ describe("isAllowedLinkDomain", () => {
     it("should allow mailto links to allowed domains with a display name", () => {
       expect(isAllowed("mailto:Support%20%3Chello@customer.com%3E", domains)).toBe(true);
       expect(isAllowed("mailto:%20hello@customer.com%20,%20team@customer.com", domains)).toBe(true);
+    });
+
+    it("should keep plus addresses in every header", () => {
+      expect(isAllowed("mailto:support+billing@customer.com", domains)).toBe(true);
+      expect(
+        isAllowed(
+          "mailto:a@customer.com?cc=support+billing@customer.com&bcc=x+y@customer.com",
+          domains,
+        ),
+      ).toBe(true);
+      expect(isAllowed("mailto:a@customer.com?cc=support+billing@evil.com", domains)).toBe(false);
     });
   });
 

@@ -31,7 +31,6 @@ export const Button: FC<Props> = ({
     classNameProp,
   );
 
-  // Unsafe URLs (e.g. `javascript:`) render a plain button without a link
   const href = getSafeUrl(hrefProp);
 
   const LinkComponent = window.__flows_LinkComponent;

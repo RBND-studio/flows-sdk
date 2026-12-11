@@ -179,16 +179,20 @@ export interface FlowsProviderProps {
    * - `"relaxed"`: `"default"` plus simple SVG icons and the `class` attribute on every tag.
    *   Content can then use any CSS class from your app. For example, Tailwind's `fixed inset-0` can
    *   cover your whole page, so only use it if you trust everyone who can edit content in Flows.
+   * - `"deprecated"`: DOMPurify's default allowlist: keeps `class`, `id`, any inline `style`,
+   *   `<style>` tags, SVG, MathML, forms and media, and removes scripts, event handlers, `iframe`,
+   *   `object`, `embed`, `meta`, `link`, `base` and `javascript:` URLs. Content isn't kept inside the
+   *   component box, so it can restyle or cover your whole page. Use it only while moving content to
+   *   another preset, it will be removed in a future major version.
    *
    * You can also pass your own rules: the allowed tags, each with its allowed attributes. Attributes
    * listed under `"*"` are allowed on every tag. `"aria-*"` and `"data-*"` allow every attribute with
-   * that prefix.
+   * that prefix. Your rules are applied as written, without the inline style and SVG filtering of the
+   * presets. Links still need `http:`, `https:`, `mailto:`, `tel:`, `sms:` or a relative URL. Allowing
+   * `script`, `iframe`, `srcdoc`, event handlers like `onclick` or `<style>` lets content from Flows
+   * run code in your app or restyle your whole page.
    *
-   * Some HTML is never allowed, whatever you set: `script`, `iframe`, `object`, `embed`, `math`, form
-   * controls, `style` tags, SVG that loads or shows other content (`use`, `image`, `foreignObject` and
-   * animations), `on*` event handlers, and URLs other than `http:`, `https:`, `mailto:`, `tel:`,
-   * `sms:` (links only) and relative URLs. Needs `@flows/react-components` from the same release, older versions
-   * ignore this option.
+   * Needs `@flows/react-components` from the same release, older versions ignore this option.
    *
    * Read once, when `FlowsProvider` mounts. Later changes to this prop are ignored, remount
    * `FlowsProvider` (for example by changing its `key`) to apply a new value.
@@ -288,9 +292,9 @@ const FlowsProviderInner: FC<FlowsProviderProps> = ({
   // Set in the first render, not in an effect, so no content from Flows renders before the options apply
   useState(() => {
     if (typeof window === "undefined") return;
-    // oxlint-disable-next-line react/immutability
+    // oxlint-disable-next-line react/immutability - window globals are how the components packages read options
     window.__flows_htmlAllowlist = htmlAllowlist;
-    // oxlint-disable-next-line react/immutability
+    // oxlint-disable-next-line react/immutability - window globals are how the components packages read options
     window.__flows_allowedLinkDomains = allowedLinkDomains;
   });
 

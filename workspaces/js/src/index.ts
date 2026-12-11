@@ -35,6 +35,7 @@ export type {
   HtmlAllowlist,
   HtmlAllowlistPreset,
   HtmlAllowlistRules,
+  SanitizeHtmlOptions,
   // Links
   AllowedLinkDomains,
   SafeUrlOptions,

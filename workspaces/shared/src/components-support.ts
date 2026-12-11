@@ -29,8 +29,10 @@ export const warnIfComponentsIgnoreContentOptions = (
 ): void => {
   if (warned || typeof window === "undefined" || !component.startsWith("BasicsV2")) return;
   const flowsWindow = window as unknown as FlowsWindow;
+  // Older components packages render like `"deprecated"` already
   const optionsSet =
-    flowsWindow.__flows_htmlAllowlist !== undefined ||
+    (flowsWindow.__flows_htmlAllowlist !== undefined &&
+      flowsWindow.__flows_htmlAllowlist !== "deprecated") ||
     (flowsWindow.__flows_allowedLinkDomains !== undefined &&
       flowsWindow.__flows_allowedLinkDomains !== null);
   // `=== true`: HTML from an older components package can keep `id`, and an element with this id

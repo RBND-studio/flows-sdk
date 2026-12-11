@@ -29,8 +29,10 @@ export type HtmlAllowlistRules = Record<string, readonly string[]>;
  * - `default`: `strict` plus `div`, images, tables, and `title`, `role`, `aria-*` and filtered inline
  *   `style` on every tag.
  * - `relaxed`: `default` plus simple SVG icons and the `class` attribute on every tag.
+ * - `deprecated`: DOMPurify's default allowlist, without filtering or containment. Use it only while
+ *   moving content to another preset, it will be removed in a future major version.
  */
-export type HtmlAllowlistPreset = "none" | "strict" | "default" | "relaxed";
+export type HtmlAllowlistPreset = "none" | "strict" | "default" | "relaxed" | "deprecated";
 
 /**
  * HTML allowed in content from Flows: a preset name or your own rules.
@@ -125,7 +127,7 @@ const RELAXED_RULES: HtmlAllowlistRules = {
 };
 
 export const HTML_ALLOWLIST_PRESETS: Readonly<
-  Record<Exclude<HtmlAllowlistPreset, "none">, HtmlAllowlistRules>
+  Record<Exclude<HtmlAllowlistPreset, "none" | "deprecated">, HtmlAllowlistRules>
 > = {
   strict: STRICT_RULES,
   default: DEFAULT_RULES,
@@ -133,62 +135,17 @@ export const HTML_ALLOWLIST_PRESETS: Readonly<
 };
 
 /**
- * Tags that are always removed, whatever the allowlist says: scripts, embedded documents, form
- * controls, style sheets, elements that change the page (`base`, `meta`, `link`), and SVG elements
- * that load or show other content or change attributes over time.
- * Keep in sync with the Flows backend.
+ * DOMPurify's default allowlist: keeps `class`, `id`, `style`, `<style>`, SVG, MathML, forms and
+ * media, removes scripts and event handlers. `FORCE_BODY` keeps a leading `<style>`.
  */
-export const HTML_FORBIDDEN_TAGS: readonly string[] = [
-  "script",
-  "noscript",
-  "template",
-  "iframe",
-  "frame",
-  "frameset",
-  "object",
-  "embed",
-  "applet",
-  "form",
-  "input",
-  "button",
-  "select",
-  "option",
-  "optgroup",
-  "datalist",
-  "textarea",
-  "style",
-  "link",
-  "meta",
-  "base",
-  "math",
-  "use",
-  "foreignobject",
-  "image",
-  "feimage",
-  "animate",
-  "animatemotion",
-  "animatetransform",
-  "set",
-];
-
-/**
- * Attributes that are always removed, whatever the allowlist says, together with every `on*` event
- * handler. Keep in sync with the Flows backend.
- */
-export const HTML_FORBIDDEN_ATTRIBUTES: readonly string[] = [
-  "srcset",
-  "srcdoc",
-  "action",
-  "formaction",
-  "xlink:href",
-  "http-equiv",
-  "is",
-];
+const DEPRECATED_CONFIG: Config = { FORCE_BODY: true, ADD_ATTR: ["target"] };
 
 const REL_SECURITY_TOKENS = ["noopener", "noreferrer"];
 
-const isForbiddenAttribute = (name: string): boolean =>
-  name.startsWith("on") || HTML_FORBIDDEN_ATTRIBUTES.includes(name);
+/**
+ * Attributes that hold a link or a form target, checked against `isSafeUrl` and `allowedLinkDomains`
+ */
+const LINK_URL_ATTRIBUTES = ["href", "xlink:href", "action", "formaction"];
 
 /**
  * Allows `http:`, `https:`, `mailto:`, `tel:`, `sms:` and relative URLs (path, query, hash), the same
@@ -211,7 +168,6 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
  * (`margin` becomes `margin-top`, `margin-right`, ...), so shorthands are covered by their longhands.
  */
 const CSS_ALLOWED_PROPERTIES: ReadonlySet<string> = new Set([
-  // Text and color
   "color",
   "background-color",
   "opacity",
@@ -232,13 +188,11 @@ const CSS_ALLOWED_PROPERTIES: ReadonlySet<string> = new Set([
   "baseline-source",
   "overflow-wrap",
   "word-break",
-  // Box
   "box-sizing",
   "width",
   "height",
   "aspect-ratio",
   "object-fit",
-  // Layout
   "display",
   "gap",
   "row-gap",
@@ -360,7 +314,8 @@ const escapeHtml = (value: string): string =>
  * paragraphs, blocks, list items, headings and table rows.
  */
 const htmlToText = (html: string): string => {
-  if (typeof DOMParser === "undefined") return "";
+  // Block data isn't validated at runtime, `parseFromString(undefined)` would show "undefined"
+  if (typeof html !== "string" || !html || typeof DOMParser === "undefined") return "";
   let body: HTMLElement;
   try {
     // DOMParser documents are inert: no scripts run and no images load
@@ -408,9 +363,16 @@ const htmlToText = (html: string): string => {
     .join("<br>");
 };
 
+/**
+ * - `text`: the `none` preset, text only
+ * - `deprecated`: DOMPurify's defaults, only `allowedLinkDomains` is added
+ * - `preset`: the other presets, with inline CSS and SVG filtering
+ * - `custom`: your own rules, applied as written
+ */
+type AllowlistMode = "text" | "deprecated" | "preset" | "custom";
+
 interface ResolvedAllowlist {
-  /** `none` preset: text only */
-  textOnly: boolean;
+  mode: AllowlistMode;
   /** Allowed attributes per tag, `"*"` for every tag */
   rules: Map<string, Set<string>>;
   /** Allowed attribute prefixes per tag (`aria-`, `data-`), `"*"` for every tag */
@@ -425,39 +387,37 @@ const warnOnce = (message: string): void => {
   log.warn(message);
 };
 
-const resolveRules = (allowlist: HtmlAllowlist | undefined): HtmlAllowlistRules | "none" => {
-  if (allowlist === undefined) return DEFAULT_RULES;
+const resolveRules = (
+  allowlist: HtmlAllowlist | undefined,
+): { mode: AllowlistMode; rules: HtmlAllowlistRules } => {
+  if (allowlist === undefined) return { mode: "preset", rules: DEFAULT_RULES };
   if (typeof allowlist === "string") {
-    if (allowlist === "none") return "none";
+    if (allowlist === "none") return { mode: "text", rules: {} };
+    if (allowlist === "deprecated") return { mode: "deprecated", rules: {} };
     if (Object.prototype.hasOwnProperty.call(HTML_ALLOWLIST_PRESETS, allowlist))
-      return HTML_ALLOWLIST_PRESETS[allowlist];
+      return { mode: "preset", rules: HTML_ALLOWLIST_PRESETS[allowlist] };
     warnOnce(`Unknown htmlAllowlist preset "${String(allowlist)}", using "default".`);
-    return DEFAULT_RULES;
+    return { mode: "preset", rules: DEFAULT_RULES };
   }
-  if (typeof allowlist === "object" && allowlist !== null) return allowlist;
+  if (typeof allowlist === "object" && allowlist !== null)
+    return { mode: "custom", rules: allowlist };
   warnOnce(`Invalid htmlAllowlist, using "default".`);
-  return DEFAULT_RULES;
+  return { mode: "preset", rules: DEFAULT_RULES };
 };
 
 /**
- * Resolves the allowlist to the DOMPurify config. Tags and attributes from the hard floor
- * (`HTML_FORBIDDEN_TAGS`, `HTML_FORBIDDEN_ATTRIBUTES`, `on*`) are dropped with a warning.
+ * Resolves the allowlist to the DOMPurify config. Your own rules are applied as written: any tag and
+ * attribute they list is kept.
  */
 export const resolveHtmlAllowlist = (allowlist: HtmlAllowlist | undefined): ResolvedAllowlist => {
   const rules = new Map<string, Set<string>>();
   const patterns = new Map<string, string[]>();
   const allAttributes = new Set<string>();
-  const resolvedRules = resolveRules(allowlist);
+  const { mode, rules: resolvedRules } = resolveRules(allowlist);
   const usedPatterns = new Set<string>();
 
-  for (const [tagKey, attributes] of Object.entries(
-    resolvedRules === "none" ? {} : resolvedRules,
-  )) {
+  for (const [tagKey, attributes] of Object.entries(resolvedRules)) {
     const tag = tagKey.toLowerCase();
-    if (HTML_FORBIDDEN_TAGS.includes(tag)) {
-      warnOnce(`htmlAllowlist: <${tag}> is never allowed in content from Flows and was ignored.`);
-      continue;
-    }
     const allowedAttributes = new Set<string>();
     const allowedPatterns: string[] = [];
     for (const attributeKey of Array.isArray(attributes) ? attributes : []) {
@@ -473,12 +433,6 @@ export const resolveHtmlAllowlist = (allowlist: HtmlAllowlist | undefined): Reso
         }
         continue;
       }
-      if (isForbiddenAttribute(attribute)) {
-        warnOnce(
-          `htmlAllowlist: the "${attribute}" attribute is never allowed in content from Flows and was ignored.`,
-        );
-        continue;
-      }
       allowedAttributes.add(attribute);
       allAttributes.add(attribute);
     }
@@ -489,23 +443,23 @@ export const resolveHtmlAllowlist = (allowlist: HtmlAllowlist | undefined): Reso
   const allowedTags = [...rules.keys()].filter((tag) => tag !== "*");
 
   return {
-    textOnly: resolvedRules === "none",
+    mode,
     rules,
     patterns,
-    config: {
-      ALLOWED_TAGS: allowedTags,
-      ALLOWED_ATTR: [...allAttributes],
-      // FORBID_* win over ALLOWED_*, the hard floor can't be overridden
-      FORBID_TAGS: [...HTML_FORBIDDEN_TAGS],
-      FORBID_ATTR: [...HTML_FORBIDDEN_ATTRIBUTES],
-      ALLOWED_URI_REGEXP: HTML_ALLOWED_URI_REGEXP,
-      // Only when the rules list the pattern, the per tag check below still applies
-      ALLOW_ARIA_ATTR: usedPatterns.has("aria-*"),
-      // data-* attributes can trigger behavior in the host app (e.g. Stimulus `data-action`)
-      ALLOW_DATA_ATTR: usedPatterns.has("data-*"),
-      ALLOW_UNKNOWN_PROTOCOLS: false,
-      FORCE_BODY: true,
-    },
+    config:
+      mode === "deprecated"
+        ? DEPRECATED_CONFIG
+        : {
+            ALLOWED_TAGS: allowedTags,
+            ALLOWED_ATTR: [...allAttributes],
+            ALLOWED_URI_REGEXP: HTML_ALLOWED_URI_REGEXP,
+            // Only when the rules list the pattern, the per tag check below still applies
+            ALLOW_ARIA_ATTR: usedPatterns.has("aria-*"),
+            // data-* attributes can trigger behavior in the host app (e.g. Stimulus `data-action`)
+            ALLOW_DATA_ATTR: usedPatterns.has("data-*"),
+            ALLOW_UNKNOWN_PROTOCOLS: false,
+            FORCE_BODY: true,
+          },
   };
 };
 
@@ -522,6 +476,12 @@ export const getConfiguredHtmlAllowlist = (): HtmlAllowlist | undefined =>
   typeof window === "undefined"
     ? undefined
     : (window as unknown as FlowsWindow).__flows_htmlAllowlist;
+
+/**
+ * Whether built-in components keep content from Flows inside their box (`contain: paint`). Not with
+ * the `deprecated` preset, which doesn't limit where content paints.
+ */
+export const isHtmlContained = (): boolean => getConfiguredHtmlAllowlist() !== "deprecated";
 
 export interface SanitizeHtmlOptions {
   /**
@@ -560,23 +520,29 @@ export const createHtmlSanitizer = (createDOMPurify: DOMPurify): HtmlSanitizer =
   };
 
   const restrictAttributesPerTag = (node: Element, event: UponSanitizeAttributeHookEvent): void => {
-    const name = event.attrName.toLowerCase();
-    if (isForbiddenAttribute(name) || !isAllowedAttribute(node.nodeName.toLowerCase(), name)) {
+    if (!active || active.mode === "deprecated") return;
+    if (!isAllowedAttribute(node.nodeName.toLowerCase(), event.attrName.toLowerCase())) {
       event.keepAttr = false;
+    }
+  };
+
+  const checkLinkDomains = (node: Element): void => {
+    for (const attribute of LINK_URL_ATTRIBUTES) {
+      const value = node.getAttribute(attribute);
+      if (value === null || isAllowedLinkDomain(value, activeAllowedLinkDomains)) continue;
+      // A link keeps its text, like a link with an unsafe URL
+      node.removeAttribute(attribute);
+      warnBlockedUrl(BLOCKED_LINK_DOMAIN_MESSAGE, value);
     }
   };
 
   const checkUrls = (node: Element): void => {
     // Second check with the same URL parser the browser uses, ALLOWED_URI_REGEXP already removes most
-    const href = node.getAttribute("href");
-    if (href !== null) {
-      if (!isSafeUrl(href)) node.removeAttribute("href");
-      else if (!isAllowedLinkDomain(href, activeAllowedLinkDomains)) {
-        // The link keeps its text, like a link with an unsafe URL
-        node.removeAttribute("href");
-        warnBlockedUrl(BLOCKED_LINK_DOMAIN_MESSAGE, href);
-      }
+    for (const attribute of LINK_URL_ATTRIBUTES) {
+      const value = node.getAttribute(attribute);
+      if (value !== null && !isSafeUrl(value)) node.removeAttribute(attribute);
     }
+    checkLinkDomains(node);
     // DOMPurify allows `data:` in `img src`, images can only use http, https and relative URLs
     const src = node.getAttribute("src");
     if (src !== null && !isSafeUrl(src, SAFE_IMAGE_URL_PROTOCOLS)) node.removeAttribute("src");
@@ -592,8 +558,17 @@ export const createHtmlSanitizer = (createDOMPurify: DOMPurify): HtmlSanitizer =
   };
 
   const afterSanitizeAttributes = (node: Element): void => {
-    filterSvgAttributes(node);
-    filterInlineStyle(node);
+    if (!active) return;
+    // DOMPurify's defaults as they are, plus `allowedLinkDomains`
+    if (active.mode === "deprecated") {
+      checkLinkDomains(node);
+      return;
+    }
+    // Your own rules are applied as written
+    if (active.mode === "preset") {
+      filterSvgAttributes(node);
+      filterInlineStyle(node);
+    }
     checkUrls(node);
   };
 
@@ -617,7 +592,7 @@ export const createHtmlSanitizer = (createDOMPurify: DOMPurify): HtmlSanitizer =
     if (!resolved || resolved.allowlist !== allowlist) {
       resolved = { allowlist, value: resolveHtmlAllowlist(allowlist) };
     }
-    if (resolved.value.textOnly) return htmlToText(html);
+    if (resolved.value.mode === "text") return htmlToText(html);
 
     const instance = getPurify();
     // DOMPurify returns the input unchanged when it can't run (e.g. on the server), render nothing

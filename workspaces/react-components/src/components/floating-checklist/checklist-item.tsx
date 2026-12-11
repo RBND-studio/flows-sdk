@@ -1,7 +1,12 @@
-import { type StateMemory, type ChecklistItem as ChecklistItemType } from "@flows/shared";
+import {
+  type StateMemory,
+  type ChecklistItem as ChecklistItemType,
+  isHtmlContained,
+} from "@flows/shared";
+import { clsx } from "clsx";
 import { type FC, type ReactNode, useCallback, useEffect, useRef } from "react";
 import { sanitizeHtml } from "../../lib/sanitize-html";
-import { Text } from "../../internal-components/text";
+import { CONTAINED_CLASS, Text } from "../../internal-components/text";
 import { ActionButton } from "../../internal-components/action-button";
 import { Check16 } from "../../icons/check16";
 import { Chevron16 } from "../../icons/chevron16";
@@ -63,7 +68,10 @@ export const ChecklistItem: FC<Props> = (props) => {
       >
         <Indicator completed={props.completed.value} />
         <span
-          className="flows_basicsV2_floating_checklist_item_title"
+          className={clsx(
+            "flows_basicsV2_floating_checklist_item_title",
+            isHtmlContained() && CONTAINED_CLASS,
+          )}
           dangerouslySetInnerHTML={{
             __html: sanitizeHtml(props.title),
           }}

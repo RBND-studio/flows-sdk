@@ -61,6 +61,16 @@ describe("warnIfComponentsIgnoreContentOptions", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it("should not warn for the deprecated preset alone, older packages render like it", async () => {
+    const { warnIfComponentsIgnoreContentOptions, warn } = await load();
+    flowsWindow.__flows_htmlAllowlist = "deprecated";
+    warnIfComponentsIgnoreContentOptions("BasicsV2Modal", "@flows/react-components");
+    expect(warn).not.toHaveBeenCalled();
+    flowsWindow.__flows_allowedLinkDomains = ["customer.com"];
+    warnIfComponentsIgnoreContentOptions("BasicsV2Modal", "@flows/react-components");
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it("should not warn without the options or for custom components", async () => {
     const { warnIfComponentsIgnoreContentOptions, warn } = await load();
     warnIfComponentsIgnoreContentOptions("BasicsV2Modal", "@flows/react-components");

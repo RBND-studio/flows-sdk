@@ -47,7 +47,9 @@ const collectBlockedLinkUrls = (page: Page): string[] => {
       ?.jsonValue()
       .then((value: unknown) => {
         if (typeof value === "string") urls.push(value);
-      });
+      })
+      // Rejects when the page navigates before the value is read
+      .catch(() => undefined);
   });
   return urls;
 };
@@ -138,6 +140,8 @@ const PRESET_BODY =
   "<table><tbody><tr><td>Cell</td></tr></tbody></table>" +
   '<form><input name="password"></form><script>alert(1)</script><style>body { display: none }</style>';
 
+const ALLOWED_LINK_DOMAINS = "customer.example,*.customer.example";
+
 const runAllowlist = (packageName: string) => {
   const modalBodyOf = (page: Page) => page.locator(".flows_basicsV2_modal_body");
 
@@ -195,21 +199,21 @@ const runAllowlist = (packageName: string) => {
     await expect(modalBody.locator("form, input, script, style")).toHaveCount(0);
   });
 
-  test(`${packageName} - custom allowlist can't allow the hard floor`, async ({ page }) => {
+  test(`${packageName} - custom allowlist is applied as written`, async ({ page }) => {
     const allowlist = {
-      p: ["style", "onclick", "class"],
-      form: [],
-      input: [],
-      script: [],
-      svg: [],
-      use: ["href"],
+      p: ["style", "class"],
+      form: ["action"],
+      input: ["name"],
+      style: [],
+      a: ["href"],
     };
     await mockBlocksEndpoint(page, [
       getBlock({
         body:
-          '<p class="x" style="color: red; position: fixed" onclick="alert(1)">Hello</p>' +
-          '<svg><use href="https://evil.example/sprite.svg#a"></use></svg>' +
-          PRESET_BODY,
+          "<style>.flows-e2e-custom { color: rgb(1, 2, 3) }</style>" +
+          '<p class="flows-e2e-custom" style="position: relative; top: 2px">Hello</p>' +
+          '<form action="/subscribe"><input name="email"></form>' +
+          '<a href="javascript:alert(1)">Unsafe link</a><div>Removed tag</div>',
       }),
     ]);
     await page.goto(
@@ -217,10 +221,45 @@ const runAllowlist = (packageName: string) => {
     );
     const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
-    await expect(modalBody.locator("p.x").first()).toHaveText("Hello");
-    await expect(modalBody.locator("p.x").first()).toHaveCSS("color", "rgb(255, 0, 0)");
-    await expect(modalBody.locator("p.x").first()).toHaveCSS("position", "static");
-    await expect(modalBody.locator("div, img, form, input, script, use, [onclick]")).toHaveCount(0);
+    const paragraph = modalBody.locator("p.flows-e2e-custom");
+    await expect(paragraph).toHaveCSS("color", "rgb(1, 2, 3)");
+    await expect(paragraph).toHaveCSS("position", "relative");
+    await expect(modalBody.locator("form[action='/subscribe'] input[name='email']")).toHaveCount(1);
+    // URLs are still checked
+    await expect(modalBody.getByText("Unsafe link")).not.toHaveAttribute("href");
+    await expect(modalBody.locator("div")).toHaveCount(0);
+    await expect(modalBody).toContainText("Removed tag");
+  });
+
+  test(`${packageName} - deprecated allowlist renders like earlier versions`, async ({ page }) => {
+    await mockBlocksEndpoint(page, [
+      getBlock({
+        body:
+          "<style>.flows-e2e-legacy { color: rgb(4, 5, 6) }</style>" +
+          '<div class="flows-e2e-legacy" id="legacy" style="position: relative; z-index: 3">Legacy</div>' +
+          '<svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14"></path></svg>' +
+          '<form><input name="email"></form>' +
+          '<a href="https://evil.example/x" target="_blank">Other site</a>' +
+          '<a href="https://docs.customer.example/help" target="_blank">Help center</a>',
+      }),
+    ]);
+    await page.goto(
+      `/${packageName}.html?htmlAllowlist=deprecated&allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`,
+    );
+    const modalBody = modalBodyOf(page);
+    await expect(modalBody).toBeVisible();
+    const legacy = modalBody.locator("#legacy.flows-e2e-legacy");
+    await expect(legacy).toHaveCSS("color", "rgb(4, 5, 6)");
+    await expect(legacy).toHaveCSS("z-index", "3");
+    await expect(modalBody.locator("svg.icon path")).toHaveCount(1);
+    await expect(modalBody.locator("form input[name='email']")).toHaveCount(1);
+    // No containment with the deprecated preset
+    await expect(modalBody).toHaveCSS("contain", "none");
+    // allowedLinkDomains still applies, rel is left as written
+    await expect(modalBody.getByText("Other site")).not.toHaveAttribute("href");
+    const help = modalBody.getByRole("link", { name: "Help center" });
+    await expect(help).toHaveAttribute("href", "https://docs.customer.example/help");
+    await expect(help).not.toHaveAttribute("rel");
   });
 
   test(`${packageName} - inline styles can't load resources or leave the component`, async ({
@@ -290,8 +329,6 @@ const runAllowlist = (packageName: string) => {
 
 runAllowlist("js");
 runAllowlist("react");
-
-const ALLOWED_LINK_DOMAINS = "customer.example,*.customer.example";
 
 const runAllowedLinkDomains = (packageName: string) => {
   const pageUrl = `/${packageName}.html?allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`;

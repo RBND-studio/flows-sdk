@@ -40,13 +40,16 @@ const warnOnce = (message: string): void => {
   log.warn(message);
 };
 
-const parseUrl = (value: string): URL | null => {
+const parseUrl = (value: string, base?: string): URL | null => {
   try {
-    return new URL(value);
+    return new URL(value, base);
   } catch {
     return null;
   }
 };
+
+// Reserved top level domain (RFC 2606), only used to resolve relative URLs
+const RELATIVE_BASE_ORIGIN = "https://flows-relative-url.invalid";
 
 /**
  * Normalizes a host name the way the browser does before it connects: lowercase, international domain
@@ -123,11 +126,17 @@ const getMailtoDomains = (url: URL): string[] | null => {
   };
   try {
     addRecipients(decodeURIComponent(url.pathname));
+    // Not `URLSearchParams`: it decodes `+` as a space, in `mailto:` it's part of the address
+    for (const pair of url.search.slice(1).split("&")) {
+      const separator = pair.indexOf("=");
+      if (separator === -1) continue;
+      const key = decodeURIComponent(pair.slice(0, separator)).toLowerCase();
+      if (MAILTO_RECIPIENT_HEADERS.includes(key)) {
+        addRecipients(decodeURIComponent(pair.slice(separator + 1)));
+      }
+    }
   } catch {
     return null;
-  }
-  for (const [key, value] of url.searchParams) {
-    if (MAILTO_RECIPIENT_HEADERS.includes(key.toLowerCase())) addRecipients(value);
   }
 
   const domains: string[] = [];
@@ -149,12 +158,11 @@ const getMailtoDomains = (url: URL): string[] | null => {
 };
 
 /**
- * Returns `true` if a link may point to `value` with the `allowedLinkDomains` option. Expects a URL
- * that passed `isSafeUrl`.
+ * Returns `true` if a link may point to `value` with the `allowedLinkDomains` option.
  *
  * - Without the option (`undefined` or `null`) every URL is allowed.
  * - Relative URLs and absolute URLs to the host of the current page are always allowed, they can't
- *   leave the site.
+ *   leave the site. Protocol relative URLs (`//host`, `\\host`) are checked by the host they reach.
  * - `http:` and `https:` URLs need their host to match the option, ports are ignored.
  * - `mailto:` URLs need the domain of every recipient (including `cc` and `bcc`) to match the option.
  * - `tel:` and `sms:` URLs have no domain and are always allowed.
@@ -170,9 +178,14 @@ export const isAllowedLinkDomain = (
 ): boolean => {
   if (allowedLinkDomains === undefined || allowedLinkDomains === null) return true;
 
-  const url = parseUrl(value);
-  // Relative URL, `isSafeUrl` already made sure it stays on the current origin
-  if (!url) return true;
+  let url = parseUrl(value);
+  if (!url) {
+    const resolved = parseUrl(value, `${RELATIVE_BASE_ORIGIN}/`);
+    if (!resolved) return false;
+    if (resolved.origin === RELATIVE_BASE_ORIGIN) return true;
+    // `//host`, `\\host` and `/\host` go to another host
+    url = resolved;
+  }
 
   const rules = resolveRules(allowedLinkDomains);
 

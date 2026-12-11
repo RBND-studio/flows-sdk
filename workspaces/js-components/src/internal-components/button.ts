@@ -28,7 +28,6 @@ export const Button = ({
   target,
   disabled,
 }: Props): TemplateResult => {
-  // Unsafe URLs (e.g. `javascript:`) render a plain button without a link
   const href = getSafeUrl(hrefProp);
   const tag = href ? aLiteral : buttonLiteral;
 

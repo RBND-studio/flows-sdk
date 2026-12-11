@@ -1,6 +1,11 @@
 import DOMPurify, { type DOMPurify as DOMPurifyType } from "dompurify";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createHtmlSanitizer, HTML_ALLOWED_URI_REGEXP, type HtmlAllowlist } from "./sanitize-html";
+import {
+  createHtmlSanitizer,
+  HTML_ALLOWED_URI_REGEXP,
+  type HtmlAllowlist,
+  isHtmlContained,
+} from "./sanitize-html";
 import { isSafeUrl } from "./url";
 import { log } from "./log";
 
@@ -347,6 +352,12 @@ describe("sanitizeHtml none preset", () => {
     expect(result).toBe("link math<br>&lt;img src=x onerror=alert(1)&gt;<br><br><br>bold");
   });
 
+  it("should render nothing for a missing field", () => {
+    for (const value of [undefined, null, 1, ""]) {
+      expect(sanitizeWith(value as unknown as string, "none")).toBe("");
+    }
+  });
+
   it("should not need DOMPurify", () => {
     const createUnsupported = (() => ({
       isSupported: false,
@@ -442,12 +453,12 @@ describe("sanitizeHtml inline style", () => {
     expect(sanitizeHtml('<p style="color: \\72 ed">x</p>')).toBe('<p style="color: red;">x</p>');
   });
 
-  it("should filter style allowed by custom rules", () => {
+  it("should keep style from custom rules as written", () => {
     expect(
       sanitizeHtml('<p style="position: fixed; color: red">x</p>', {
         htmlAllowlist: { p: ["style"] },
       }),
-    ).toBe('<p style="color: red;">x</p>');
+    ).toBe('<p style="position: fixed; color: red">x</p>');
   });
 });
 
@@ -467,54 +478,41 @@ describe("sanitizeHtml SVG", () => {
     set: ["attributeName", "to"],
   };
 
-  it("should never allow SVG that loads or shows other content and warn about it", () => {
-    const warn = vi.spyOn(log, "warn");
-    const html =
-      '<svg viewBox="0 0 10 10"><use href="https://evil.example/s.svg#a"></use>' +
-      '<foreignObject><p onclick="x">html</p></foreignObject><image href="https://evil.example/t.png"></image>' +
-      '<filter><feImage href="https://evil.example/t.png"></feImage></filter>' +
-      '<a href="/ok"><animate attributeName="href" values="https://evil.example"></animate>' +
-      '<set attributeName="href" to="https://evil.example"></set><animateMotion></animateMotion>' +
-      "<animateTransform></animateTransform>link</a></svg>";
-    expect(sanitizeHtml(html, { htmlAllowlist: svgRules })).toBe(
+  const svgContent =
+    '<svg viewBox="0 0 10 10"><use href="https://evil.example/s.svg#a"></use>' +
+    '<foreignObject><p onclick="x">html</p></foreignObject><image href="https://evil.example/t.png"></image>' +
+    '<filter><feImage href="https://evil.example/t.png"></feImage></filter>' +
+    '<a href="/ok"><animate attributeName="href" values="https://evil.example"></animate>' +
+    '<set attributeName="href" to="https://evil.example"></set><animateMotion></animateMotion>' +
+    "<animateTransform></animateTransform>link</a></svg>";
+
+  it("relaxed should remove SVG that loads or shows other content", () => {
+    expect(sanitizeWith(svgContent, "relaxed")).toBe(
       '<svg viewBox="0 0 10 10"><a href="/ok">link</a></svg>',
     );
-    const messages = warn.mock.calls.map((call) => String(call[0]));
-    for (const tag of [
-      "use",
-      "foreignobject",
-      "image",
-      "feimage",
-      "animate",
-      "animatemotion",
-      "animatetransform",
-      "set",
-    ]) {
-      expect(messages.some((m) => m.includes(`<${tag}>`))).toBe(true);
-    }
+  });
+
+  it("should keep SVG from custom rules as written", () => {
+    const warn = vi.spyOn(log, "warn");
+    const result = sanitizeHtml(svgContent, { htmlAllowlist: svgRules });
+    expect(result).toContain('<use href="https://evil.example/s.svg#a"></use>');
+    expect(result).toContain('<image href="https://evil.example/t.png"></image>');
+    // DOMPurify itself always drops animations of `href`
+    expect(result).toContain('<set to="https://evil.example"></set>');
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it.each([
     "url(https://evil.example/s.svg#g)",
     "URL(https://evil.example/s.svg#g)",
     "\\75 rl(https://evil.example/s.svg#g)",
-  ])("should remove SVG attributes with %j", (value) => {
+  ])("relaxed should remove SVG attributes with %j", (value) => {
     expect(
-      sanitizeHtml(
+      sanitizeWith(
         `<svg fill="${value}"><g fill="${value}"><path d="M0 0" fill="red"></path></g></svg>`,
-        {
-          htmlAllowlist: svgRules,
-        },
+        "relaxed",
       ),
     ).toBe('<svg><g><path d="M0 0" fill="red"></path></g></svg>');
-  });
-
-  it("should remove href from SVG elements other than links", () => {
-    expect(
-      sanitizeHtml('<svg><path d="M0 0" href="https://evil.example/a.svg"></path></svg>', {
-        htmlAllowlist: svgRules,
-      }),
-    ).toBe('<svg><path d="M0 0"></path></svg>');
   });
 
   it("should keep SVG and HTML elements in their namespaces", () => {
@@ -583,36 +581,39 @@ describe("sanitizeHtml custom rules", () => {
     }
   });
 
-  it("should never allow the hard floor and warn about it", () => {
+  it("should apply custom rules as written, with URL checks", () => {
     const warn = vi.spyOn(log, "warn");
     const htmlAllowlist = {
-      p: ["onclick", "OnMouseOver", "class", "action", "srcdoc"],
-      script: [],
-      iframe: ["src", "srcdoc"],
+      p: ["onclick", "class"],
+      iframe: ["src"],
       form: ["action"],
-      input: [],
+      input: ["name"],
       button: [],
       style: [],
-      math: [],
-      a: ["href", "xlink:href"],
-      img: ["src", "srcset"],
+      a: ["href"],
     };
     const html =
-      '<p onclick="alert(1)" onmouseover="alert(1)" class="ok">Hi</p>' +
-      '<script>alert(1)</script><iframe srcdoc="<script>alert(1)</script>"></iframe>' +
-      '<form action="https://evil.example"><input name="password"><button>Log in</button></form>' +
-      "<style>body { display: none }</style><math><mi>m</mi></math>" +
-      '<img src="/a.png" srcset="javascript:alert(1) 1x"><a href="javascript:alert(1)">bad</a>';
+      '<p onclick="track()" class="ok">Hi</p><iframe src="https://video.example/embed"></iframe>' +
+      '<form action="/subscribe"><input name="email"><button>Join</button></form>' +
+      "<style>.promo { color: red }</style>" +
+      '<a href="javascript:alert(1)">bad</a><form action="javascript:alert(1)"></form>' +
+      '<iframe src="javascript:alert(1)"></iframe>';
     expect(sanitizeHtml(html, { htmlAllowlist })).toBe(
-      '<p class="ok">Hi</p>Log in<img src="/a.png"><a>bad</a>',
+      '<p onclick="track()" class="ok">Hi</p><iframe src="https://video.example/embed"></iframe>' +
+        '<form action="/subscribe"><input name="email"><button>Join</button></form>' +
+        "<style>.promo { color: red }</style>" +
+        "<a>bad</a><form></form><iframe></iframe>",
     );
-    const messages = warn.mock.calls.map((call) => String(call[0]));
-    for (const item of ["script", "iframe", "form", "input", "button", "style", "math"]) {
-      expect(messages.some((m) => m.includes(`<${item}>`))).toBe(true);
-    }
-    for (const item of ["onclick", "onmouseover", "srcdoc", "action", "xlink:href", "srcset"]) {
-      expect(messages.some((m) => m.includes(`"${item}"`))).toBe(true);
-    }
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("should check form targets from custom rules against allowedLinkDomains", () => {
+    expect(
+      sanitizeHtml(
+        '<form action="https://evil.example/collect"></form><form action="https://customer.com/join"></form>',
+        { htmlAllowlist: { form: ["action"] }, allowedLinkDomains: ["customer.com"] },
+      ),
+    ).toBe('<form></form><form action="https://customer.com/join"></form>');
   });
 
   it("should check src of media allowed in custom rules", () => {
@@ -621,6 +622,76 @@ describe("sanitizeHtml custom rules", () => {
         video: ["src", "poster"],
       }),
     ).toBe("<video></video>");
+  });
+});
+
+describe("sanitizeHtml deprecated preset", () => {
+  // The DOMPurify config the deprecated preset must match
+  const earlierVersions = (html: string): string =>
+    DOMPurify.sanitize(html, { FORCE_BODY: true, ADD_ATTR: ["target"] });
+
+  it.each([
+    "<style>.promo { color: red }</style><p>Text</p>",
+    '<p style="position: fixed; inset: 0; z-index: 99; background: url(https://cdn.example/a.png)">Styled</p>',
+    '<div class="max-w-[400px]" id="intro" data-action="click->x#y" aria-label="x" title="t">Hi</div>',
+    '<svg viewBox="0 0 24 24"><use href="#icon"></use><path d="M0 0" fill="url(#g)"></path></svg>',
+    '<form action="https://forms.example/collect"><input name="email"><button>Join</button></form>',
+    '<a href="https://flows.sh" target="_blank">Flows</a><a href="tel:+1">Call</a><a href="sms:+1">Text</a>',
+    '<img src="data:image/png;base64,iVBORw0KGgo=" alt="a"><img src="https://cdn.example/a.png">',
+    '<a href="javascript:alert(1)">bad</a><p onclick="alert(1)">x</p><script>alert(1)</script>',
+    '<math><mi>x</mi></math><video src="/v.mp4" controls></video><table><tr><td>Cell</td></tr></table>',
+  ])("should render %j with the DOMPurify defaults", (html) => {
+    expect(sanitizeWith(html, "deprecated")).toBe(earlierVersions(html));
+  });
+
+  it("should still apply allowedLinkDomains to links and form targets", () => {
+    const html =
+      '<a href="https://evil.example/login">Fake</a><a href="https://customer.com/help">Help</a>' +
+      '<form action="https://evil.example/collect"></form><svg><a xlink:href="https://evil.example">x</a></svg>';
+    const result = sanitizeHtml(html, {
+      htmlAllowlist: "deprecated",
+      allowedLinkDomains: ["customer.com"],
+    });
+    expect(result).not.toContain("evil.example");
+    expect(result).toContain('<a href="https://customer.com/help">Help</a>');
+  });
+
+  it.each([
+    "//evil.example/login",
+    "\\\\evil.example/login",
+    "/\\evil.example/login",
+    " //evil.example",
+  ])("should apply allowedLinkDomains to protocol relative %j", (url) => {
+    const result = sanitizeHtml(
+      `<a href="${url}">Link</a><form action="${url}"><input type="password"></form>`,
+      { htmlAllowlist: "deprecated", allowedLinkDomains: ["customer.com"] },
+    );
+    expect(result).not.toContain("evil.example");
+  });
+
+  it("should keep protocol relative links to allowed domains", () => {
+    expect(
+      sanitizeHtml('<a href="//customer.com/help">Help</a>', {
+        htmlAllowlist: "deprecated",
+        allowedLinkDomains: ["customer.com"],
+      }),
+    ).toBe('<a href="//customer.com/help">Help</a>');
+  });
+});
+
+describe("isHtmlContained", () => {
+  afterEach(() => {
+    delete (window as FlowsGlobals).__flows_htmlAllowlist;
+  });
+
+  it("should be false only for the deprecated preset", () => {
+    expect(isHtmlContained()).toBe(true);
+    for (const preset of ["none", "strict", "default", "relaxed"]) {
+      (window as FlowsGlobals).__flows_htmlAllowlist = preset;
+      expect(isHtmlContained()).toBe(true);
+    }
+    (window as FlowsGlobals).__flows_htmlAllowlist = "deprecated";
+    expect(isHtmlContained()).toBe(false);
   });
 });
 
