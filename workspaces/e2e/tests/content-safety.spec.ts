@@ -231,7 +231,9 @@ const runAllowlist = (packageName: string) => {
     await expect(modalBody).toContainText("Removed tag");
   });
 
-  test(`${packageName} - deprecated allowlist renders like earlier versions`, async ({ page }) => {
+  test(`${packageName} - deprecated allowlist keeps the HTML of earlier versions`, async ({
+    page,
+  }) => {
     await mockBlocksEndpoint(page, [
       getBlock({
         body:
@@ -253,8 +255,8 @@ const runAllowlist = (packageName: string) => {
     await expect(legacy).toHaveCSS("z-index", "3");
     await expect(modalBody.locator("svg.icon path")).toHaveCount(1);
     await expect(modalBody.locator("form input[name='email']")).toHaveCount(1);
-    // No containment with the deprecated preset
-    await expect(modalBody).toHaveCSS("contain", "none");
+    // Content stays inside the component with every preset
+    await expect(modalBody).toHaveCSS("contain", "paint");
     // allowedLinkDomains still applies, rel is left as written
     await expect(modalBody.getByText("Other site")).not.toHaveAttribute("href");
     const help = modalBody.getByRole("link", { name: "Help center" });

@@ -29,7 +29,7 @@ export type HtmlAllowlistRules = Record<string, readonly string[]>;
  * - `default`: `strict` plus `div`, images, tables, and `title`, `role`, `aria-*` and filtered inline
  *   `style` on every tag.
  * - `relaxed`: `default` plus simple SVG icons and the `class` attribute on every tag.
- * - `deprecated`: DOMPurify's default allowlist, without filtering or containment. Use it only while
+ * - `deprecated`: DOMPurify's default allowlist, without filtering. Use it only while
  *   moving content to another preset, it will be removed in a future major version.
  */
 export type HtmlAllowlistPreset = "none" | "strict" | "default" | "relaxed" | "deprecated";
@@ -476,12 +476,6 @@ export const getConfiguredHtmlAllowlist = (): HtmlAllowlist | undefined =>
   typeof window === "undefined"
     ? undefined
     : (window as unknown as FlowsWindow).__flows_htmlAllowlist;
-
-/**
- * Whether built-in components keep content from Flows inside their box (`contain: paint`). Not with
- * the `deprecated` preset, which doesn't limit where content paints.
- */
-export const isHtmlContained = (): boolean => getConfiguredHtmlAllowlist() !== "deprecated";
 
 export interface SanitizeHtmlOptions {
   /**

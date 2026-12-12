@@ -177,13 +177,16 @@ export interface FlowsProviderProps {
    *   spacing, border, size and flex or grid layout properties. Properties that move content out of
    *   the component (`position`, `transform`, `z-index`) or load resources (`url()`) are removed.
    * - `"relaxed"`: `"default"` plus simple SVG icons and the `class` attribute on every tag.
-   *   Content can then use any CSS class from your app. For example, Tailwind's `fixed inset-0` can
-   *   cover your whole page, so only use it if you trust everyone who can edit content in Flows.
+   *   Content can then use any CSS class from your app, for example to look like your own buttons or
+   *   forms, so only use it if you trust everyone who can edit content in Flows.
    * - `"deprecated"`: DOMPurify's default allowlist: keeps `class`, `id`, any inline `style`,
    *   `<style>` tags, SVG, MathML, forms and media, and removes scripts, event handlers, `iframe`,
-   *   `object`, `embed`, `meta`, `link`, `base` and `javascript:` URLs. Content isn't kept inside the
-   *   component box, so it can restyle or cover your whole page. Use it only while moving content to
-   *   another preset, it will be removed in a future major version.
+   *   `object`, `embed`, `meta`, `link`, `base` and `javascript:` URLs. `<style>` tags apply to your
+   *   whole page, so content can restyle or cover it. Use it only while moving content to another
+   *   preset, it will be removed in a future major version.
+   *
+   * The built-in components keep content inside their box with every preset. Only `<style>` tags,
+   * popovers and dialogs, allowed by `"deprecated"` or your own rules, can get around that.
    *
    * You can also pass your own rules: the allowed tags, each with its allowed attributes. Attributes
    * listed under `"*"` are allowed on every tag. `"aria-*"` and `"data-*"` allow every attribute with

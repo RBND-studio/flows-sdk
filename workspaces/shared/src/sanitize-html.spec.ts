@@ -1,11 +1,6 @@
 import DOMPurify, { type DOMPurify as DOMPurifyType } from "dompurify";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createHtmlSanitizer,
-  HTML_ALLOWED_URI_REGEXP,
-  type HtmlAllowlist,
-  isHtmlContained,
-} from "./sanitize-html";
+import { createHtmlSanitizer, HTML_ALLOWED_URI_REGEXP, type HtmlAllowlist } from "./sanitize-html";
 import { isSafeUrl } from "./url";
 import { log } from "./log";
 
@@ -676,22 +671,6 @@ describe("sanitizeHtml deprecated preset", () => {
         allowedLinkDomains: ["customer.com"],
       }),
     ).toBe('<a href="//customer.com/help">Help</a>');
-  });
-});
-
-describe("isHtmlContained", () => {
-  afterEach(() => {
-    delete (window as FlowsGlobals).__flows_htmlAllowlist;
-  });
-
-  it("should be false only for the deprecated preset", () => {
-    expect(isHtmlContained()).toBe(true);
-    for (const preset of ["none", "strict", "default", "relaxed"]) {
-      (window as FlowsGlobals).__flows_htmlAllowlist = preset;
-      expect(isHtmlContained()).toBe(true);
-    }
-    (window as FlowsGlobals).__flows_htmlAllowlist = "deprecated";
-    expect(isHtmlContained()).toBe(false);
   });
 });
 
