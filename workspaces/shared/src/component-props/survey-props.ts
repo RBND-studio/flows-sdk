@@ -1,5 +1,6 @@
 import { createComponentProps } from "./component-props";
 import { template } from "../template";
+import { getSafeUrl } from "../url";
 import type { Block, ComponentProps, SurveyComponentProps, UserProperties } from "../types";
 import type { QuestionState } from "./survey-state";
 import { SurveyState } from "./survey-state";
@@ -204,7 +205,7 @@ export const createSurveyComponentProps = (props: {
       return {
         ...questionBase,
         type: "link",
-        url: template(question.url ?? "", props.userProperties),
+        url: getSafeUrl(template(question.url ?? "", props.userProperties)) ?? "",
         openInNew: question.openInNew ?? false,
         linkLabel: template(question.linkLabel ?? "", props.userProperties),
         setClicked: () => surveyState?.updateQuestion(question.id, { clickedLink: true }),
@@ -214,7 +215,7 @@ export const createSurveyComponentProps = (props: {
       return {
         ...questionBase,
         type: "end-screen",
-        url: template(question.url ?? "", props.userProperties),
+        url: getSafeUrl(template(question.url ?? "", props.userProperties)) ?? "",
         openInNew: question.openInNew ?? false,
         linkLabel: template(question.linkLabel ?? "", props.userProperties),
       };

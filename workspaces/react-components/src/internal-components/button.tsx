@@ -1,4 +1,4 @@
-import { isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
+import { getSafeUrl, isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
 import { clsx } from "clsx";
 import { type FC, type ReactNode } from "react";
 
@@ -18,7 +18,10 @@ export const Button: FC<Props> = ({
   variant,
   size = "default",
   disabled,
-  ...props
+  href: hrefProp,
+  target,
+  onClick,
+  children,
 }) => {
   const className = clsx(
     "flows_basicsV2_button",
@@ -28,29 +31,33 @@ export const Button: FC<Props> = ({
     classNameProp,
   );
 
+  const href = getSafeUrl(hrefProp);
+
   const LinkComponent = window.__flows_LinkComponent;
-  const href = props.href;
   if (
     LinkComponent &&
     typeof LinkComponent === "function" &&
     href &&
-    isInternalLink(href, props.target)
+    isInternalLink(href, target)
   ) {
     return (
-      <LinkComponent href={href} className={className} onClick={props.onClick}>
-        {props.children}
+      <LinkComponent href={href} className={className} onClick={onClick}>
+        {children}
       </LinkComponent>
     );
   }
 
-  const Cmp = props.href ? "a" : "button";
+  if (href) {
+    return (
+      <a className={className} href={href} target={target} onClick={onClick}>
+        {children}
+      </a>
+    );
+  }
 
   return (
-    <Cmp
-      type={Cmp === "button" ? "button" : undefined}
-      disabled={Cmp === "button" ? disabled : undefined}
-      className={className}
-      {...props}
-    />
+    <button type="button" disabled={disabled} className={className} onClick={onClick}>
+      {children}
+    </button>
   );
 };

@@ -71,6 +71,11 @@
       "import": "./dist/survey.mjs",
       "require": "./dist/survey.js"
     },
+    "./utils": {
+      "types": "./dist/utils.d.ts",
+      "import": "./dist/utils.mjs",
+      "require": "./dist/utils.js"
+    },
     "./index.css": {
       "import": "./dist/index.css",
       "require": "./dist/index.css"

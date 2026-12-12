@@ -6,8 +6,7 @@ import {
   type FlowsProperties,
   type FloatingChecklistProps as LibraryFloatingChecklistProps,
 } from "@flows/shared";
-// eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../../lib/sanitize-html";
 import { html, LitElement } from "lit";
 import { property, query, queryAll, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -200,92 +199,96 @@ class FloatingChecklist extends LitElement implements FloatingChecklistProps {
           })}
         </button>
 
-        ${this._checklistOpen
-          ? html`
-              <div
-                class="flows_basicsV2_floating_checklist_popover"
-                data-open=${!this._checklistClosing ? "true" : "false"}
-              >
-                <div class="flows_basicsV2_floating_checklist_header">
-                  ${this.popupTitle
-                    ? Text({
-                        variant: "title",
-                        className: "flows_basicsV2_floating_checklist_title",
-                        children: unsafeHTML(
-                          DOMPurify.sanitize(this.popupTitle, {
-                            FORCE_BODY: true,
-                            ADD_ATTR: ["target"],
-                          }),
-                        ),
-                      })
-                    : null}
-                  ${this.popupDescription
-                    ? Text({
-                        variant: "body",
-                        children: unsafeHTML(
-                          DOMPurify.sanitize(this.popupDescription, {
-                            FORCE_BODY: true,
-                            ADD_ATTR: ["target"],
-                          }),
-                        ),
-                      })
-                    : null}
-                </div>
+        ${
+          this._checklistOpen
+            ? html`
+                <div
+                  class="flows_basicsV2_floating_checklist_popover"
+                  data-open=${!this._checklistClosing ? "true" : "false"}
+                >
+                  <div class="flows_basicsV2_floating_checklist_header">
+                    ${
+                      this.popupTitle
+                        ? Text({
+                            variant: "title",
+                            className: "flows_basicsV2_floating_checklist_title",
+                            children: unsafeHTML(sanitizeHtml(this.popupTitle)),
+                          })
+                        : null
+                    }
+                    ${
+                      this.popupDescription
+                        ? Text({
+                            variant: "body",
+                            children: unsafeHTML(sanitizeHtml(this.popupDescription)),
+                          })
+                        : null
+                    }
+                  </div>
 
-                ${ChecklistProgress({
-                  totalItems: this.items.length,
-                  completedItems: completedItems.length,
-                })}
-                ${!isCompleted
-                  ? html`<div class="flows_basicsV2_floating_checklist_items">
-                      ${repeat(
-                        this.items,
-                        (_item, index) => index,
-                        (item, index) =>
-                          ChecklistItem({
-                            ...item,
-                            index,
-                            expanded: this._expandedItemIndex === index,
-                            toggleExpanded: this.handleToggleExpanded.bind(this),
-                            onNonManualButtonClick: this.handleNonManualButtonClick.bind(this),
-                          }),
-                      )}
-                      ${this.skipButton
-                        ? html`<div class="flows_basicsV2_floating_checklist_skip_button">
-                            ${ActionButton({ variant: "text", action: this.skipButton })}
-                          </div>`
-                        : null}
-                    </div>`
-                  : html`<div class="flows_basicsV2_floating_checklist_completed">
-                      <div class="flows_basicsV2_floating_checklist_completed_inner">
-                        ${Text({
-                          variant: "title",
-                          children: this.completedTitle,
-                          className: "flows_basicsV2_floating_checklist_completed_title",
-                        })}
-                        ${Text({
-                          variant: "body",
-                          children: this.completedDescription,
-                          className: "flows_basicsV2_floating_checklist_completed_description",
-                        })}
-                        ${this.completedButton
-                          ? ActionButton({
-                              variant: "primary",
-                              size: "small",
-                              action: this.completedButton,
-                            })
-                          : null}
-                      </div>
-                    </div>`}
-                ${this.__flows.freeOrg
-                  ? Branding({
-                      className: "flows_basicsV2_floating_checklist_branding",
-                      component: "basicsV2-floating-checklist",
-                    })
-                  : null}
-              </div>
-            `
-          : null}
+                  ${ChecklistProgress({
+                    totalItems: this.items.length,
+                    completedItems: completedItems.length,
+                  })}
+                  ${
+                    !isCompleted
+                      ? html`<div class="flows_basicsV2_floating_checklist_items">
+                          ${repeat(
+                            this.items,
+                            (_item, index) => index,
+                            (item, index) =>
+                              ChecklistItem({
+                                ...item,
+                                index,
+                                expanded: this._expandedItemIndex === index,
+                                toggleExpanded: this.handleToggleExpanded.bind(this),
+                                onNonManualButtonClick: this.handleNonManualButtonClick.bind(this),
+                              }),
+                          )}
+                          ${
+                            this.skipButton
+                              ? html`<div class="flows_basicsV2_floating_checklist_skip_button">
+                                  ${ActionButton({ variant: "text", action: this.skipButton })}
+                                </div>`
+                              : null
+                          }
+                        </div>`
+                      : html`<div class="flows_basicsV2_floating_checklist_completed">
+                          <div class="flows_basicsV2_floating_checklist_completed_inner">
+                            ${Text({
+                              variant: "title",
+                              children: this.completedTitle,
+                              className: "flows_basicsV2_floating_checklist_completed_title",
+                            })}
+                            ${Text({
+                              variant: "body",
+                              children: this.completedDescription,
+                              className: "flows_basicsV2_floating_checklist_completed_description",
+                            })}
+                            ${
+                              this.completedButton
+                                ? ActionButton({
+                                    variant: "primary",
+                                    size: "small",
+                                    action: this.completedButton,
+                                  })
+                                : null
+                            }
+                          </div>
+                        </div>`
+                  }
+                  ${
+                    this.__flows.freeOrg
+                      ? Branding({
+                          className: "flows_basicsV2_floating_checklist_branding",
+                          component: "basicsV2-floating-checklist",
+                        })
+                      : null
+                  }
+                </div>
+              `
+            : null
+        }
       </div>
     `;
   }

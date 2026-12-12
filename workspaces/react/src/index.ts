@@ -32,7 +32,16 @@ export type {
   EndScreenQuestion,
   SingleChoiceQuestion,
   MultipleChoiceQuestion,
+  // HTML
+  HtmlAllowlist,
+  HtmlAllowlistPreset,
+  HtmlAllowlistRules,
+  SanitizeHtmlOptions,
+  // Links
+  AllowedLinkDomains,
+  SafeUrlOptions,
 } from "@flows/shared";
+export { getSafeUrl } from "@flows/shared";
 export * from "./components/flows-slot";
 export { FlowsProvider } from "./flows-provider";
 export * from "./methods";

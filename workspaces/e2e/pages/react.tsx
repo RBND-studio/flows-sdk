@@ -4,6 +4,7 @@ import type {
   Action as IAction,
   LinkComponentType,
   CustomFetch,
+  HtmlAllowlist,
   LanguageOption,
 } from "@flows/react";
 import {
@@ -24,6 +25,7 @@ import { HashRouter, Link, Route, Routes } from "react-router";
 import * as components from "@flows/react-components";
 import * as tourComponents from "@flows/react-components/tour";
 import * as surveyComponents from "@flows/react-components/survey";
+import { getSafeUrl, sanitizeHtml } from "@flows/react-components/utils";
 import "@flows/react-components/index.css";
 
 const customFetchFn: CustomFetch = (url, options) => {
@@ -50,6 +52,14 @@ const enableLinkComponent =
   new URLSearchParams(window.location.search).get("customNavigation") === "true";
 const slotLimit = new URLSearchParams(window.location.search).get("slotLimit");
 const signatureValue = new URLSearchParams(window.location.search).get("signature") ?? undefined;
+const htmlAllowlistParam = new URLSearchParams(window.location.search).get("htmlAllowlist");
+const htmlAllowlist: HtmlAllowlist | undefined = htmlAllowlistParam?.startsWith("{")
+  ? (JSON.parse(htmlAllowlistParam) as HtmlAllowlist)
+  : ((htmlAllowlistParam ?? undefined) as HtmlAllowlist | undefined);
+const allowedLinkDomainsParam = new URLSearchParams(window.location.search).get(
+  "allowedLinkDomains",
+);
+const allowedLinkDomains = allowedLinkDomainsParam?.split(",").filter(Boolean);
 const signature = signatureValue === "null" ? null : signatureValue;
 
 const Card: FC<ComponentProps<{ text: string }>> = (props) => (
@@ -116,6 +126,18 @@ const Action: FC<ComponentProps<{ title: string; action: IAction }>> = (props) =
   );
 };
 
+// Custom component that renders HTML and a link from Flows with the exported helpers
+const SanitizedHtml: FC<ComponentProps<{ body: string; link?: string }>> = (props) => (
+  <div className="sanitized-html">
+    <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(props.body) }} />
+    {props.link ? (
+      <a className="custom-link" href={getSafeUrl(props.link)}>
+        Custom link
+      </a>
+    ) : null}
+  </div>
+);
+
 const Home: FC = () => {
   const floatingBlocks = useCurrentFloatingBlocks();
 
@@ -179,10 +201,12 @@ const App: FC = () => {
         }}
         apiUrl={apiUrl}
         customFetch={customFetch}
-        components={{ ...components, Card, BlockTrigger, StateMemory, Action }}
+        components={{ ...components, Card, BlockTrigger, StateMemory, Action, SanitizedHtml }}
         tourComponents={{ ...tourComponents, Card, Action }}
         surveyComponents={{ ...surveyComponents }}
         LinkComponent={enableLinkComponent ? LinkComponent : undefined}
+        htmlAllowlist={htmlAllowlist}
+        allowedLinkDomains={allowedLinkDomains}
       >
         <Routes>
           <Route index element={<Home />} />

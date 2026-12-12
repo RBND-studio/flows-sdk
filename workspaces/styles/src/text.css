@@ -14,3 +14,28 @@
   line-height: var(--flows-basicsV2-title-line-height);
   font-weight: var(--flows-basicsV2-title-font-weight);
 }
+
+/* Content from Flows can't paint outside its box, whatever its inline styles or sizes */
+.flows_basicsV2_text,
+.flows_basicsV2_floating_checklist_item_title {
+  contain: paint;
+  /* Keeps focus rings and glyph overhangs at the edges visible */
+  overflow-clip-margin: 4px;
+}
+
+.flows_basicsV2_text :is(img, svg),
+.flows_basicsV2_floating_checklist_item_title :is(img, svg) {
+  max-width: 100%;
+}
+
+/* An image sized only by height keeps that height when max-width narrows it, without distortion */
+.flows_basicsV2_text img,
+.flows_basicsV2_floating_checklist_item_title img {
+  object-fit: contain;
+}
+
+/* Keeps the aspect ratio when max-width narrows it */
+.flows_basicsV2_text :is(img, svg)[width],
+.flows_basicsV2_floating_checklist_item_title :is(img, svg)[width] {
+  height: auto;
+}

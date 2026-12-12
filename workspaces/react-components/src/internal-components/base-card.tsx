@@ -1,7 +1,6 @@
 import { type Action } from "@flows/shared";
 import { type FC, type ReactNode } from "react";
-// eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../lib/sanitize-html";
 import { Close16 } from "../icons/close16";
 import { ActionButton } from "./action-button";
 import { IconButton } from "./icon-button";
@@ -48,10 +47,7 @@ export const BaseCard: FC<Props> = (props) => {
       <Text
         variant="body"
         dangerouslySetInnerHTML={{
-          __html: DOMPurify.sanitize(props.body, {
-            FORCE_BODY: true,
-            ADD_ATTR: ["target"],
-          }),
+          __html: sanitizeHtml(props.body),
         }}
       />
 

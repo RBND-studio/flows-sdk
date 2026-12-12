@@ -1,4 +1,10 @@
-import type { CustomFetch, Action as IAction, LanguageOption, OnNavigate } from "@flows/js";
+import type {
+  CustomFetch,
+  HtmlAllowlist,
+  Action as IAction,
+  LanguageOption,
+  OnNavigate,
+} from "@flows/js";
 import {
   init,
   resetAllWorkflowsProgress,
@@ -7,7 +13,7 @@ import {
   fetchWorkflows,
 } from "@flows/js";
 import type { FlowsSlot } from "@flows/js-components";
-import { setupJsComponents } from "@flows/js-components";
+import { getSafeUrl, sanitizeHtml, setupJsComponents } from "@flows/js-components";
 import * as _components from "@flows/js-components/components";
 import * as _tourComponents from "@flows/js-components/tour-components";
 import * as _surveyComponents from "@flows/js-components/survey-components";
@@ -16,6 +22,8 @@ import type { StateMemory as IStateMemory } from "@flows/js";
 import { startWorkflow } from "@flows/js";
 import { css, LitElement } from "lit";
 import { property } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import type { FlowsProperties } from "@flows/js";
 import { html, unsafeStatic } from "lit/static-html.js";
 
@@ -42,6 +50,14 @@ const slotLimit = new URLSearchParams(window.location.search).get("slotLimit");
 const enableOnNavigate =
   new URLSearchParams(window.location.search).get("customNavigation") === "true";
 const signature = new URLSearchParams(window.location.search).get("signature") ?? undefined;
+const htmlAllowlistParam = new URLSearchParams(window.location.search).get("htmlAllowlist");
+const htmlAllowlist: HtmlAllowlist | undefined = htmlAllowlistParam?.startsWith("{")
+  ? (JSON.parse(htmlAllowlistParam) as HtmlAllowlist)
+  : ((htmlAllowlistParam ?? undefined) as HtmlAllowlist | undefined);
+const allowedLinkDomainsParam = new URLSearchParams(window.location.search).get(
+  "allowedLinkDomains",
+);
+const allowedLinkDomains = allowedLinkDomainsParam?.split(",").filter(Boolean);
 
 class Card extends LitElement {
   @property({ type: String })
@@ -130,6 +146,26 @@ class Action extends LitElement {
   }
 }
 
+// Custom component that renders HTML and a link from Flows with the exported helpers
+class SanitizedHtml extends LitElement {
+  @property({ type: String })
+  body: string;
+
+  @property({ type: String })
+  link?: string;
+
+  render() {
+    return html`<div class="sanitized-html">
+      <div>${unsafeHTML(sanitizeHtml(this.body))}</div>
+      ${
+        this.link
+          ? html`<a class="custom-link" href=${ifDefined(getSafeUrl(this.link))}>Custom link</a>`
+          : null
+      }
+    </div>`;
+  }
+}
+
 const onNavigate: OnNavigate = (href, event) => {
   event.preventDefault();
   const to = href.startsWith("/") ? href : `/${href}`;
@@ -149,6 +185,8 @@ init({
     age: 10,
   },
   onNavigate: enableOnNavigate ? onNavigate : undefined,
+  htmlAllowlist,
+  allowedLinkDomains,
 });
 
 const components = {
@@ -157,6 +195,7 @@ const components = {
   BlockTrigger,
   StateMemory,
   Action,
+  SanitizedHtml,
 };
 const tourComponents = {
   ..._tourComponents,

@@ -16,8 +16,7 @@ import {
   tooltipScrollToTarget,
 } from "@flows/shared";
 import { clsx } from "clsx";
-// eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../lib/sanitize-html";
 import type { TemplateResult } from "lit";
 import { html, LitElement, type PropertyValues } from "lit";
 import { property, query, queryAll, state } from "lit/decorators.js";
@@ -170,37 +169,40 @@ class BaseTooltip extends LitElement {
           ${Text({
             variant: "body",
             className: "flows_basicsV2_tooltip_body",
-            children: unsafeHTML(
-              DOMPurify.sanitize(this.body, {
-                FORCE_BODY: true,
-                ADD_ATTR: ["target"],
-              }),
-            ),
+            children: unsafeHTML(sanitizeHtml(this.body)),
           })}
-          ${this.dots || Boolean(buttons.length)
-            ? html`<div class="flows_basicsV2_tooltip_footer">
-                ${this.dots}
-                ${buttons.length
-                  ? html`<div className="flows_basicsV2_tooltip_buttons_wrapper">
-                      <div className="flows_basicsV2_tooltip_buttons">${buttons}</div>
-                    </div>`
-                  : null}
-              </div>`
-            : null}
-          ${this.onClose
-            ? IconButton({
-                "aria-label": "Close",
-                className: "flows_basicsV2_tooltip_close",
-                children: Close16(),
-                onClick: this.onClose,
-              })
-            : null}
-          ${this.showBranding
-            ? Branding({
-                className: "flows_basicsV2_tooltip_branding",
-                component: "basicsV2-tooltip",
-              })
-            : null}
+          ${
+            this.dots || Boolean(buttons.length)
+              ? html`<div class="flows_basicsV2_tooltip_footer">
+                  ${this.dots}
+                  ${
+                    buttons.length
+                      ? html`<div className="flows_basicsV2_tooltip_buttons_wrapper">
+                          <div className="flows_basicsV2_tooltip_buttons">${buttons}</div>
+                        </div>`
+                      : null
+                  }
+                </div>`
+              : null
+          }
+          ${
+            this.onClose
+              ? IconButton({
+                  "aria-label": "Close",
+                  className: "flows_basicsV2_tooltip_close",
+                  children: Close16(),
+                  onClick: this.onClose,
+                })
+              : null
+          }
+          ${
+            this.showBranding
+              ? Branding({
+                  className: "flows_basicsV2_tooltip_branding",
+                  component: "basicsV2-tooltip",
+                })
+              : null
+          }
 
           <div
             class=${clsx("flows_basicsV2_tooltip_arrow", "flows_basicsV2_tooltip_arrow-bottom")}

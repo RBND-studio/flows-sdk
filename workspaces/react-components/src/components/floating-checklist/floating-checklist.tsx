@@ -3,8 +3,7 @@ import {
   type FloatingChecklistProps as LibraryFloatingChecklistProps,
 } from "@flows/shared";
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
-// eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../../lib/sanitize-html";
 import { Text } from "../../internal-components/text";
 import { ActionButton } from "../../internal-components/action-button";
 import { Chevron16 } from "../../icons/chevron16";
@@ -151,10 +150,7 @@ const FloatingChecklist: FC<FloatingChecklistProps> = (props) => {
                 variant="title"
                 className="flows_basicsV2_floating_checklist_title"
                 dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(props.popupTitle, {
-                    FORCE_BODY: true,
-                    ADD_ATTR: ["target"],
-                  }),
+                  __html: sanitizeHtml(props.popupTitle),
                 }}
               />
             ) : null}
@@ -162,10 +158,7 @@ const FloatingChecklist: FC<FloatingChecklistProps> = (props) => {
               <Text
                 variant="body"
                 dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(props.popupDescription, {
-                    FORCE_BODY: true,
-                    ADD_ATTR: ["target"],
-                  }),
+                  __html: sanitizeHtml(props.popupDescription),
                 }}
               />
             ) : null}

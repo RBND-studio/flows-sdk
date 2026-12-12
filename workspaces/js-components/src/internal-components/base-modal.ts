@@ -1,7 +1,6 @@
 import { type Action, type ModalPosition, type ModalSize } from "@flows/shared";
 import { clsx } from "clsx";
-// eslint-disable-next-line import/no-named-as-default -- correct import
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../lib/sanitize-html";
 import { html, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../icons/close-16";
@@ -63,28 +62,27 @@ export const BaseModal = (props: Props): TemplateResult => {
         ${Text({
           variant: "body",
           className: "flows_basicsV2_modal_body",
-          children: unsafeHTML(
-            DOMPurify.sanitize(props.body, {
-              FORCE_BODY: true,
-              ADD_ATTR: ["target"],
-            }),
-          ),
+          children: unsafeHTML(sanitizeHtml(props.body)),
         })}
         ${props.dots ? html`<div class="flows_basicsV2_modal_dots">${props.dots}</div>` : null}
-        ${buttons.length
-          ? html`<div class=${"flows_basicsV2_modal_footer"}>${buttons}</div>`
-          : null}
-        ${props.onClose
-          ? IconButton({
-              children: Close16(),
-              "aria-label": "Close",
-              className: "flows_basicsV2_modal_close",
-              onClick: props.onClose,
-            })
-          : null}
-        ${props.showBranding
-          ? Branding({ className: "flows_basicsV2_modal_branding", component: "basicsV2-modal" })
-          : null}
+        ${
+          buttons.length ? html`<div class=${"flows_basicsV2_modal_footer"}>${buttons}</div>` : null
+        }
+        ${
+          props.onClose
+            ? IconButton({
+                children: Close16(),
+                "aria-label": "Close",
+                className: "flows_basicsV2_modal_close",
+                onClick: props.onClose,
+              })
+            : null
+        }
+        ${
+          props.showBranding
+            ? Branding({ className: "flows_basicsV2_modal_branding", component: "basicsV2-modal" })
+            : null
+        }
       </div>
     </div>
   `;

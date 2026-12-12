@@ -1,0 +1,106 @@
+import {
+  type AllowedLinkDomains,
+  getConfiguredAllowedLinkDomains,
+  isAllowedLinkDomain,
+} from "./link-domains";
+import { log } from "./log";
+
+/**
+ * URL schemes that links rendered from Flows content may use. Relative URLs (path, query, hash) are
+ * also allowed. Keep in sync with the URL validation in the Flows backend.
+ */
+export const SAFE_URL_PROTOCOLS: readonly string[] = ["http:", "https:", "mailto:", "tel:", "sms:"];
+
+/**
+ * URL schemes that images in content from Flows may use, together with relative URLs.
+ */
+export const SAFE_IMAGE_URL_PROTOCOLS: readonly string[] = ["http:", "https:"];
+
+// Reserved top level domain (RFC 2606), only used to resolve relative URLs.
+const RELATIVE_BASE_ORIGIN = "https://flows-relative-url.invalid";
+
+const parseUrl = (value: string, base?: string): URL | null => {
+  try {
+    return new URL(value, base);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Returns `true` for absolute URLs with one of the `protocols` (`http:`, `https:`, `mailto:`, `tel:`
+ * and `sms:` by default) and for relative URLs (path, query, hash). Everything else, for example `javascript:`,
+ * `data:` or protocol relative `//example.com`, is unsafe.
+ *
+ * The value is parsed with the WHATWG URL parser, the same one the browser uses when it follows a link,
+ * so whitespace, control characters, tabs or newlines inside the scheme and mixed case are normalized
+ * the same way before the scheme is checked.
+ */
+export const isSafeUrl = (
+  value: string,
+  protocols: readonly string[] = SAFE_URL_PROTOCOLS,
+): boolean => {
+  const absoluteUrl = parseUrl(value);
+  if (absoluteUrl) return protocols.includes(absoluteUrl.protocol);
+
+  // Relative URLs resolve to the base origin. A different origin means a protocol relative URL like
+  // `//example.com` or `\\example.com`.
+  const relativeUrl = parseUrl(value, `${RELATIVE_BASE_ORIGIN}/`);
+  return relativeUrl?.origin === RELATIVE_BASE_ORIGIN;
+};
+
+const warnedUrls = new Set<string>();
+
+/**
+ * Logs a warning about a blocked URL, once per URL and message. Components can render many times.
+ */
+export const warnBlockedUrl = (message: string, value: string): void => {
+  const key = `${message}\n${value}`;
+  if (warnedUrls.has(key)) return;
+  warnedUrls.add(key);
+  log.warn(message, value);
+};
+
+export const UNSAFE_URL_MESSAGE = `Blocked unsafe URL. Only ${SAFE_URL_PROTOCOLS.join(", ")} and relative URLs are allowed:`;
+export const BLOCKED_LINK_DOMAIN_MESSAGE =
+  "Blocked link to a domain that is not in the allowedLinkDomains option:";
+
+export interface SafeUrlOptions {
+  /**
+   * Domains links may point to. Defaults to the `allowedLinkDomains` option set in `@flows/js` `init()`
+   * or `@flows/react` `FlowsProvider`. `null` turns the domain check off.
+   */
+  allowedLinkDomains?: AllowedLinkDomains | null;
+}
+
+/**
+ * Returns the URL if it is safe to use as a link, otherwise `undefined`:
+ * - the scheme must be `http:`, `https:`, `mailto:`, `tel:` or `sms:`, or the URL must be relative
+ * - with the `allowedLinkDomains` option, the domain must be allowed
+ *
+ * Blocked URLs log one console warning each. Empty values return `undefined` without a warning.
+ *
+ * Use it for every URL from Flows that your own components put in `href`, `src` or navigate to. Button
+ * and action URLs in component props are already checked.
+ *
+ * @example
+ * ```tsx
+ * <a href={getSafeUrl(props.link)}>Learn more</a>
+ * ```
+ */
+export const getSafeUrl = (value?: string | null, options?: SafeUrlOptions): string | undefined => {
+  if (!value) return undefined;
+  if (!isSafeUrl(value)) {
+    warnBlockedUrl(UNSAFE_URL_MESSAGE, value);
+    return undefined;
+  }
+  const allowedLinkDomains =
+    options?.allowedLinkDomains === undefined
+      ? getConfiguredAllowedLinkDomains()
+      : options.allowedLinkDomains;
+  if (!isAllowedLinkDomain(value, allowedLinkDomains)) {
+    warnBlockedUrl(BLOCKED_LINK_DOMAIN_MESSAGE, value);
+    return undefined;
+  }
+  return value;
+};

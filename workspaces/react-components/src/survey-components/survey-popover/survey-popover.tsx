@@ -6,7 +6,7 @@ import {
   SURVEY_POPOVER_DEFAULT_SUBMIT_BUTTON_LABEL,
 } from "@flows/shared";
 import clsx from "clsx";
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../../lib/sanitize-html";
 import type { FC } from "react";
 import { Close16 } from "../../icons/close16";
 import { Button } from "../../internal-components/button";
@@ -83,10 +83,7 @@ const SurveyPopover: FC<SurveyPopoverProps> = (props) => {
             })}
             variant="title"
             dangerouslySetInnerHTML={{
-              __html: DOMPurify.sanitize(currentQuestion.title, {
-                FORCE_BODY: true,
-                ADD_ATTR: ["target"],
-              }),
+              __html: sanitizeHtml(currentQuestion.title),
             }}
           />
           <Text
@@ -97,10 +94,7 @@ const SurveyPopover: FC<SurveyPopoverProps> = (props) => {
             })}
             variant="body"
             dangerouslySetInnerHTML={{
-              __html: DOMPurify.sanitize(currentQuestion.description, {
-                FORCE_BODY: true,
-                ADD_ATTR: ["target"],
-              }),
+              __html: sanitizeHtml(currentQuestion.description),
             }}
           />
 

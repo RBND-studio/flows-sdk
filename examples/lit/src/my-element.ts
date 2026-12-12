@@ -53,7 +53,7 @@ export class MyElement extends LitElement {
         Banner: TourBanner,
       },
       surveyComponents: {
-        ...surveyComponents
+        ...surveyComponents,
       },
     });
   }

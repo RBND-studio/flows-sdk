@@ -120,6 +120,10 @@ const run = (packageName: string) => {
 - link "Learn more":
   - /url: https://example.com
 - button "Skip checklist"`);
+    await expect(page.locator(".flows_basicsV2_floating_checklist_item_title")).toHaveCSS(
+      "contain",
+      "paint",
+    );
     const checklistItemContent = page.locator(".flows_basicsV2_floating_checklist_item_content");
     await expect(checklistItemContent).toBeHidden();
     const checklistItemButton = page.getByRole("button", { name: "Item 1" });
