@@ -26,7 +26,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render(): ReactNode {
     if (this.state.hasError) {
-      return this.props.fallback;
+      // React 17 throws when render returns undefined
+      return this.props.fallback ?? null;
     }
 
     return this.props.children;

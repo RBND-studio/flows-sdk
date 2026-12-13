@@ -1,4 +1,4 @@
-import { logMissingComponentError, type ActiveBlock } from "@flows/shared";
+import { getBlockComponent, logMissingComponentError, type ActiveBlock } from "@flows/shared";
 import { html, unsafeStatic } from "lit/static-html.js";
 import { components, surveyComponents, tourComponents } from "./components-store";
 import { spreadProps } from "./spread-props";
@@ -9,9 +9,9 @@ interface Props {
 
 export const Block = ({ block }: Props): unknown => {
   const Component = (() => {
-    if (block.type === "component") return components[block.component];
-    if (block.type === "tour-component") return tourComponents[block.component];
-    if (block.type === "survey") return surveyComponents[block.component];
+    if (block.type === "component") return getBlockComponent(components, block.component);
+    if (block.type === "tour-component") return getBlockComponent(tourComponents, block.component);
+    if (block.type === "survey") return getBlockComponent(surveyComponents, block.component);
     return undefined;
   })();
 

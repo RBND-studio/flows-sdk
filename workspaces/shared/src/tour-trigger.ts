@@ -1,5 +1,5 @@
 import { log } from "./log";
-import { elementContains, pathnameMatch } from "./matchers";
+import { elementContains, isValidSelector, pathnameMatch } from "./matchers";
 import { template } from "./template";
 import type { TourTrigger, UserProperties } from "./types";
 import { type Block, type TourTriggerType } from "./types";
@@ -47,7 +47,10 @@ export const blockTriggerMatch = (
       if (!value) return true;
 
       const interpolatedValue = template(value, context.userProperties);
-      return Boolean(document.querySelector(interpolatedValue));
+      if (!interpolatedValue.trim()) return false;
+      return (
+        isValidSelector(interpolatedValue) && Boolean(document.querySelector(interpolatedValue))
+      );
     }
     if (type === "not-dom-element") {
       const value = exp.value;
@@ -56,7 +59,8 @@ export const blockTriggerMatch = (
       if (!value) return true;
 
       const interpolatedValue = template(value, context.userProperties);
-      return !document.querySelector(interpolatedValue);
+      if (!interpolatedValue.trim()) return false;
+      return isValidSelector(interpolatedValue) && !document.querySelector(interpolatedValue);
     }
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- we may add more types in the future
     if (type === "click") {

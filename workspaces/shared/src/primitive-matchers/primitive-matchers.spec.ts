@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { log } from "../log";
 import * as matchers from "./primitive-matchers";
 
 describe("$regex", () => {
@@ -24,6 +25,15 @@ describe("$regex", () => {
   });
   it("should return false if none of the strings in the array match the regex", () => {
     expect(matchers.$regex("foo", ["bar", "^baz"])).toBe(false);
+  });
+  it("should return false and warn once for an invalid regex", () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    expect(() => matchers.$regex("/settings", "(")).not.toThrow();
+    expect(matchers.$regex("/settings", "(")).toBe(false);
+    expect(matchers.$regex("/settings", "[a-")).toBe(false);
+    expect(matchers.$regex("/settings", ["(", "^/set"])).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 });
 

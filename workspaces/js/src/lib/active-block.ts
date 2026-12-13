@@ -1,6 +1,7 @@
 import {
   type Block,
   type ActiveBlock,
+  catchBlockError,
   createComponentProps,
   type SetStateMemory,
   createActiveBlockProxy,
@@ -31,7 +32,7 @@ const setStateMemory: SetStateMemory = async ({ blockId, key, value }) => {
 };
 
 type TourItem = RunningTour & { block: Block };
-export const isBlock = (item: Block | TourItem): item is Block => "type" in item;
+export const isBlock = (item: Block | TourItem): item is Block => !("currentBlockIndex" in item);
 export const itemToActiveBlock = ({
   freeOrg,
   item,
@@ -40,29 +41,34 @@ export const itemToActiveBlock = ({
   item: Block | TourItem;
   userProperties: UserProperties;
   freeOrg: boolean;
-}): ActiveBlock | [] => {
-  if (isBlock(item) && item.type === "component")
-    return blockToActiveBlock({
-      block: item,
-      userProperties,
-      freeOrg,
-    });
-  if (isBlock(item) && item.type === "survey")
-    return surveyBlockToActiveBlock({
-      block: item,
-      userProperties,
-      freeOrg,
-    });
-  if (!isBlock(item))
-    return tourToActiveBlock({
-      block: item.block,
-      currentIndex: item.currentBlockIndex,
-      userProperties,
-      freeOrg,
-    });
+}): ActiveBlock | [] =>
+  catchBlockError(
+    isBlock(item) ? item.id : item.block.id,
+    (): ActiveBlock | [] => {
+      if (isBlock(item) && item.type === "component")
+        return blockToActiveBlock({
+          block: item,
+          userProperties,
+          freeOrg,
+        });
+      if (isBlock(item) && item.type === "survey")
+        return surveyBlockToActiveBlock({
+          block: item,
+          userProperties,
+          freeOrg,
+        });
+      if (!isBlock(item))
+        return tourToActiveBlock({
+          block: item.block,
+          currentIndex: item.currentBlockIndex,
+          userProperties,
+          freeOrg,
+        });
 
-  return [];
-};
+      return [];
+    },
+    [],
+  );
 
 export const blockToActiveBlock = ({
   block,

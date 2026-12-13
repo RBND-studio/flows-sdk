@@ -29,6 +29,11 @@ export const parseWebsocketMessage = (event: MessageEvent<unknown>): FlowsWsMess
 
 function isBlockUpdatesPayload(data: unknown): data is BlockUpdatesPayload {
   return (
-    typeof data === "object" && data !== null && "exitedBlockIds" in data && "updatedBlocks" in data
+    typeof data === "object" &&
+    data !== null &&
+    "exitedBlockIds" in data &&
+    "updatedBlocks" in data &&
+    Array.isArray(data.exitedBlockIds) &&
+    Array.isArray(data.updatedBlocks)
   );
 }

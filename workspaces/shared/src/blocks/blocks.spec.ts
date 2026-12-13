@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Block, TourStep, TourStepType } from "../types";
-import { filterVisibleBlocks } from "./blocks";
+import { catchBlockError, filterVisibleBlocks, getBlockComponent } from "./blocks";
+import { log } from "../log";
 import { randomUUID } from "crypto";
 
 const getTourStep = ({
@@ -161,5 +162,48 @@ describe("filterVisibleBlocks", () => {
     expect(visibleBlocks).toHaveLength(2);
     expect(visibleBlocks[0]?.blockStateId).toBe("block-1");
     expect(visibleBlocks[1]?.blockStateId).toBe("tour-block");
+  });
+});
+
+describe("getBlockComponent", () => {
+  const Modal = (): null => null;
+  const components: Record<string, () => null> = { Modal };
+
+  it("should return registered components", () => {
+    expect(getBlockComponent(components, "Modal")).toBe(Modal);
+    expect(getBlockComponent(components, "Card")).toBeUndefined();
+  });
+
+  it.each(["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty"])(
+    "should not return Object.prototype member %j",
+    (componentType) => {
+      expect(getBlockComponent(components, componentType)).toBeUndefined();
+      expect(getBlockComponent(Object.create(components), componentType)).toBeUndefined();
+    },
+  );
+
+  it("should return components of maps that inherit or resolve them", () => {
+    expect(getBlockComponent(Object.create(components) as typeof components, "Modal")).toBe(Modal);
+    const lazy = new Proxy({} as typeof components, {
+      get: (_, name) => (name === "Modal" ? Modal : undefined),
+    });
+    expect(getBlockComponent(lazy, "Modal")).toBe(Modal);
+    expect(getBlockComponent({ constructor: Modal }, "constructor")).toBe(Modal);
+  });
+});
+
+describe("catchBlockError", () => {
+  it("should return the result, or the fallback and log once when it throws", () => {
+    const error = vi.spyOn(log, "error").mockImplementation(() => undefined);
+    const fail = (): string => {
+      throw new TypeError("Cannot read properties of null");
+    };
+
+    expect(catchBlockError("ok", () => "value", "fallback")).toBe("value");
+    expect(catchBlockError("broken", fail, "fallback")).toBe("fallback");
+    expect(catchBlockError("broken", fail, "fallback")).toBe("fallback");
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls[0]?.[0]).toContain('"broken"');
+    error.mockRestore();
   });
 });

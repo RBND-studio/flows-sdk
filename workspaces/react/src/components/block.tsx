@@ -1,10 +1,12 @@
 import { useEffect, type FC } from "react";
 import {
   type ActiveBlock,
+  getBlockComponent,
   logMissingComponentError,
   warnIfComponentsIgnoreContentOptions,
 } from "@flows/shared";
 import { useFlowsContext } from "../flows-context";
+import { ErrorBoundary } from "./error-boundary";
 
 interface Props {
   block: ActiveBlock;
@@ -21,9 +23,9 @@ export const Block: FC<Props> = ({ block }) => {
   const { components, tourComponents, surveyComponents } = useFlowsContext();
 
   const Component = (() => {
-    if (block.type === "component") return components[block.component];
-    if (block.type === "tour-component") return tourComponents[block.component];
-    if (block.type === "survey") return surveyComponents[block.component];
+    if (block.type === "component") return getBlockComponent(components, block.component);
+    if (block.type === "tour-component") return getBlockComponent(tourComponents, block.component);
+    if (block.type === "survey") return getBlockComponent(surveyComponents, block.component);
     return undefined;
   })();
 
@@ -34,5 +36,11 @@ export const Block: FC<Props> = ({ block }) => {
   }, [Component, block.component, block.type]);
 
   if (!Component) return null;
-  return <Component {...block.props} />;
+  // Errors of one block, for example from data that doesn't match its component, stay in that block
+  return (
+    <ErrorBoundary key={block.id} fallback={null}>
+      {/* oxlint-disable-next-line react/static-components - looks up a registered component, doesn't create one */}
+      <Component {...block.props} />
+    </ErrorBoundary>
+  );
 };

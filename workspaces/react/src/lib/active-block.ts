@@ -1,4 +1,5 @@
 import {
+  catchBlockError,
   createComponentProps,
   type SetStateMemory,
   type ActiveBlock,
@@ -7,6 +8,7 @@ import {
   createTourComponentProps,
   type UserProperties,
   createSurveyComponentProps,
+  omitReactReservedProps,
 } from "@flows/shared";
 import { type RemoveBlock, type UpdateBlock, type RunningTour } from "../flows-context";
 import { api } from "./api";
@@ -30,7 +32,7 @@ const getSetStateMemory = (updateBlock: UpdateBlock): SetStateMemory => {
   };
 };
 
-export const isBlock = (item: Block | RunningTour): item is Block => "type" in item;
+export const isBlock = (item: Block | RunningTour): item is Block => !("currentBlockIndex" in item);
 
 export const itemToActiveBlock = (
   item: Block | RunningTour,
@@ -45,26 +47,31 @@ export const itemToActiveBlock = (
     userProperties: UserProperties;
     freeOrg: boolean;
   },
-): ActiveBlock | [] => {
-  if (isBlock(item) && item.type === "component")
-    return blockToActiveBlock({
-      block: item,
-      removeBlock,
-      updateBlock,
-      userProperties,
-      freeOrg,
-    });
-  if (isBlock(item) && item.type === "survey")
-    return surveyBlockToActiveBlock({
-      block: item,
-      removeBlock,
-      updateBlock,
-      userProperties,
-      freeOrg,
-    });
-  if (!isBlock(item)) return tourBlockToActiveBlock({ tour: item, userProperties, freeOrg });
-  return [];
-};
+): ActiveBlock | [] =>
+  catchBlockError(
+    isBlock(item) ? item.id : item.block.id,
+    (): ActiveBlock | [] => {
+      if (isBlock(item) && item.type === "component")
+        return blockToActiveBlock({
+          block: item,
+          removeBlock,
+          updateBlock,
+          userProperties,
+          freeOrg,
+        });
+      if (isBlock(item) && item.type === "survey")
+        return surveyBlockToActiveBlock({
+          block: item,
+          removeBlock,
+          updateBlock,
+          userProperties,
+          freeOrg,
+        });
+      if (!isBlock(item)) return tourBlockToActiveBlock({ tour: item, userProperties, freeOrg });
+      return [];
+    },
+    [],
+  );
 
 export const blockToActiveBlock = ({
   block,
@@ -98,7 +105,7 @@ export const blockToActiveBlock = ({
     id: block.id,
     type: block.type,
     component: block.componentType,
-    props,
+    props: omitReactReservedProps(props),
   };
 
   return createActiveBlockProxy(activeBlock, api.sendActivate);
@@ -132,7 +139,7 @@ export const tourBlockToActiveBlock = ({
     tourBlockId: tour.block.id,
     type: "tour-component",
     component: activeStep.componentType,
-    props,
+    props: omitReactReservedProps(props),
   };
 
   return createActiveBlockProxy(activeBlock, api.sendActivate);
@@ -173,7 +180,7 @@ export const surveyBlockToActiveBlock = ({
     id: block.id,
     type: "survey",
     component: block.componentType,
-    props,
+    props: omitReactReservedProps(props),
   };
 
   return createActiveBlockProxy(activeBlock, api.sendActivate);
