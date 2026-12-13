@@ -1,4 +1,4 @@
-import { getAssignableElementProps } from "@flows/shared";
+import { getAssignableElementProps, setElementProperty } from "@flows/shared";
 import type { ElementPart, Part } from "lit";
 import { nothing } from "lit/html.js";
 import { directive } from "lit/directive.js";
@@ -53,9 +53,7 @@ export class SpreadPropsDirective extends AsyncDirective {
       if (value === prevData[key]) {
         continue;
       }
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- needed for dynamic indexing
-      // @ts-ignore
-      element[key] = value;
+      setElementProperty(element, key, value);
     }
   }
 
@@ -72,9 +70,7 @@ export class SpreadPropsDirective extends AsyncDirective {
           // @ts-ignore
           element[key] === prevData[key])
       ) {
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- needed for dynamic indexing
-        // @ts-ignore
-        element[key] = undefined;
+        setElementProperty(element, key, undefined);
       }
     }
   }
