@@ -10,12 +10,14 @@ import type {
 import {
   FlowsProvider,
   FlowsSlot,
+  getSafeUrl,
   resetAllWorkflowsProgress,
   resetWorkflowProgress,
   startWorkflow,
   useCurrentFloatingBlocks,
   fetchWorkflows,
 } from "@flows/react";
+import { sanitizeHtml } from "@flows/react/sanitize";
 import type { FC } from "react";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -25,7 +27,6 @@ import { HashRouter, Link, Route, Routes } from "react-router";
 import * as components from "@flows/react-components";
 import * as tourComponents from "@flows/react-components/tour";
 import * as surveyComponents from "@flows/react-components/survey";
-import { getSafeUrl, sanitizeHtml } from "@flows/react-components/utils";
 import "@flows/react-components/index.css";
 
 const customFetchFn: CustomFetch = (url, options) => {

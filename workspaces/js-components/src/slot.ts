@@ -3,7 +3,6 @@ import { LitElement } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { getBlockRenderKey, type ActiveBlock } from "@flows/shared";
-import { jsMethods } from "./components-store";
 import { Block } from "./block";
 
 export class FlowsSlot extends LitElement {
@@ -27,12 +26,8 @@ export class FlowsSlot extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
 
-    const _getCurrentSlotBlocks = jsMethods.getCurrentSlotBlocks ?? getCurrentSlotBlocks;
-    const _addSlotBlocksChangeListener =
-      jsMethods.addSlotBlocksChangeListener ?? addSlotBlocksChangeListener;
-
-    this._blocks = _getCurrentSlotBlocks(this.slotId);
-    this._changeListenerDispose = _addSlotBlocksChangeListener(this.slotId, (blocks) => {
+    this._blocks = getCurrentSlotBlocks(this.slotId);
+    this._changeListenerDispose = addSlotBlocksChangeListener(this.slotId, (blocks) => {
       this._blocks = blocks;
     });
   }

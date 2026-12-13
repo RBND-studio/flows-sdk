@@ -1,16 +1,11 @@
-import {
-  addFloatingBlocksChangeListener,
-  type addSlotBlocksChangeListener,
-  getCurrentFloatingBlocks,
-  type getCurrentSlotBlocks,
-} from "@flows/js";
+import { addFloatingBlocksChangeListener, getCurrentFloatingBlocks } from "@flows/js";
 import { LitElement } from "lit";
 import { state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { getBlockRenderKey, type ActiveBlock } from "@flows/shared";
 import type { SurveyComponents } from "./types";
 import { type Components, type TourComponents } from "./types";
-import { components, jsMethods, surveyComponents, tourComponents } from "./components-store";
+import { components, surveyComponents, tourComponents } from "./components-store";
 import { FlowsSlot } from "./slot";
 import { Block } from "./block";
 
@@ -22,13 +17,8 @@ class FlowsFloatingBlocks extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
 
-    const _getCurrentFloatingBlocks =
-      jsMethods.getCurrentFloatingBlocks ?? getCurrentFloatingBlocks;
-    const _addFloatingBlocksChangeListener =
-      jsMethods.addFloatingBlocksChangeListener ?? addFloatingBlocksChangeListener;
-
-    this._blocks = _getCurrentFloatingBlocks();
-    this._changeListenerDispose = _addFloatingBlocksChangeListener((blocks) => {
+    this._blocks = getCurrentFloatingBlocks();
+    this._changeListenerDispose = addFloatingBlocksChangeListener((blocks) => {
       this._blocks = blocks;
     });
   }
@@ -54,23 +44,6 @@ export interface SetupJsComponentsOptions {
   components: Components;
   tourComponents: TourComponents;
   surveyComponents: SurveyComponents;
-
-  /**
-   * Optional method from `@flows/js` useful when its reference cannot be imported directly. e.g. in CDN usage.
-   */
-  addFloatingBlocksChangeListener?: typeof addFloatingBlocksChangeListener;
-  /**
-   * Optional method from `@flows/js` useful when its reference cannot be imported directly. e.g. in CDN usage.
-   */
-  getCurrentFloatingBlocks?: typeof getCurrentFloatingBlocks;
-  /**
-   * Optional method from `@flows/js` useful when its reference cannot be imported directly. e.g. in CDN usage.
-   */
-  addSlotBlocksChangeListener?: typeof addSlotBlocksChangeListener;
-  /**
-   * Optional method from `@flows/js` useful when its reference cannot be imported directly. e.g. in CDN usage.
-   */
-  getCurrentSlotBlocks?: typeof getCurrentSlotBlocks;
 }
 
 /**
@@ -99,14 +72,6 @@ export interface SetupJsComponentsOptions {
  * ```
  */
 export const setupJsComponents = (options: SetupJsComponentsOptions): void => {
-  if (options.addFloatingBlocksChangeListener)
-    jsMethods.addFloatingBlocksChangeListener = options.addFloatingBlocksChangeListener;
-  if (options.getCurrentFloatingBlocks)
-    jsMethods.getCurrentFloatingBlocks = options.getCurrentFloatingBlocks;
-  if (options.addSlotBlocksChangeListener)
-    jsMethods.addSlotBlocksChangeListener = options.addSlotBlocksChangeListener;
-  if (options.getCurrentSlotBlocks) jsMethods.getCurrentSlotBlocks = options.getCurrentSlotBlocks;
-
   const elements = [
     ...Object.entries(options.components).map(([name, Cmp]) => {
       components[name] = Cmp;

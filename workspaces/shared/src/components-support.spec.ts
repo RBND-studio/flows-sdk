@@ -33,6 +33,9 @@ describe("warnIfComponentsIgnoreContentOptions", () => {
     warnIfComponentsIgnoreContentOptions("BasicsV2Tooltip", "@flows/react-components");
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("@flows/react-components"));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("sanitizeHtml from @flows/react/sanitize."),
+    );
   });
 
   it("should warn for htmlAllowlist too", async () => {
@@ -40,6 +43,9 @@ describe("warnIfComponentsIgnoreContentOptions", () => {
     flowsWindow.__flows_htmlAllowlist = "strict";
     warnIfComponentsIgnoreContentOptions("BasicsV2Card", "@flows/js-components");
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("@flows/js-components"));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("sanitizeHtml from @flows/js/sanitize."),
+    );
   });
 
   it("should not warn when the components package applies the options", async () => {

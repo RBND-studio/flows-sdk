@@ -36,6 +36,7 @@
   },
   "homepage": "https://flows.sh",
   "devDependencies": {
+    "@flows/react": "workspace:*",
     "@flows/shared": "workspace:*",
     "@flows/styles": "workspace:*",
     "@types/node": "^26.6.11",
@@ -48,11 +49,10 @@
   "dependencies": {
     "@floating-ui/react-dom": "^2.1.9",
     "clsx": "^2.1.1",
-    "dompurify": "^3.5.1",
     "es-toolkit": "^1.53.2"
   },
   "peerDependencies": {
-    "@flows/react": ">=1.18.0",
+    "@flows/react": ">=2.0.0",
     "react": ">=17.0.2"
   },
   "exports": {
@@ -70,11 +70,6 @@
       "types": "./dist/survey.d.ts",
       "import": "./dist/survey.mjs",
       "require": "./dist/survey.js"
-    },
-    "./utils": {
-      "types": "./dist/utils.d.ts",
-      "import": "./dist/utils.mjs",
-      "require": "./dist/utils.js"
     },
     "./index.css": {
       "import": "./dist/index.css",

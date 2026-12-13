@@ -6,14 +6,16 @@ import type {
   OnNavigate,
 } from "@flows/js";
 import {
+  getSafeUrl,
   init,
   resetAllWorkflowsProgress,
   resetWorkflowProgress,
   addFloatingBlocksChangeListener,
   fetchWorkflows,
 } from "@flows/js";
+import { sanitizeHtml } from "@flows/js/sanitize";
 import type { FlowsSlot } from "@flows/js-components";
-import { getSafeUrl, sanitizeHtml, setupJsComponents } from "@flows/js-components";
+import { setupJsComponents } from "@flows/js-components";
 import * as _components from "@flows/js-components/components";
 import * as _tourComponents from "@flows/js-components/tour-components";
 import * as _surveyComponents from "@flows/js-components/survey-components";

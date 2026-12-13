@@ -40,6 +40,6 @@ export const warnIfComponentsIgnoreContentOptions = (
   if (!optionsSet || flowsWindow.__flows_componentsSanitizeHtml === true) return;
   warned = true;
   log.warn(
-    `"${component}" doesn't apply the htmlAllowlist and allowedLinkDomains options. If it comes from ${componentsPackage}, update ${componentsPackage} to the version released together with this version of Flows. If it's your own component, render HTML with sanitizeHtml from ${componentsPackage}${componentsPackage === "@flows/react-components" ? "/utils" : ""}.`,
+    `"${component}" doesn't apply the htmlAllowlist and allowedLinkDomains options. If it comes from ${componentsPackage}, update ${componentsPackage} to the version released together with this version of Flows. If it's your own component, render HTML with sanitizeHtml from ${componentsPackage === "@flows/react-components" ? "@flows/react" : "@flows/js"}/sanitize.`,
   );
 };

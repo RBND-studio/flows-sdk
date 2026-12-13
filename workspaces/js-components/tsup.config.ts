@@ -1,5 +1,20 @@
 import { defineConfig, type Options } from "tsup";
 
+// CDN users load the `@flows/js` iife first. Reading its `flows_js` global keeps a second copy of
+// the SDK, with its own state, out of every components iife.
+const flowsJsGlobal: NonNullable<Options["esbuildPlugins"]>[number] = {
+  name: "flows-js-global",
+  setup(build) {
+    build.onResolve({ filter: /^@flows\/js(\/sanitize)?$/ }, () => ({
+      path: "flows_js",
+      namespace: "flows-js-global",
+    }));
+    build.onLoad({ filter: /.*/, namespace: "flows-js-global" }, () => ({
+      contents: "module.exports = window.flows_js;",
+    }));
+  },
+};
+
 export default defineConfig((options) => {
   const isDevelopment = options.env?.NODE_ENV === "development";
 
@@ -44,6 +59,7 @@ export default defineConfig((options) => {
       format: ["iife"],
       globalName: "flows_js_components",
       minify: true,
+      esbuildPlugins: [flowsJsGlobal],
     },
   ];
 });

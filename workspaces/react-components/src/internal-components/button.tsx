@@ -1,4 +1,5 @@
-import { getSafeUrl, isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
+import { getSafeUrl } from "@flows/react";
+import { isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
 import { clsx } from "clsx";
 import { type FC, type ReactNode } from "react";
 
