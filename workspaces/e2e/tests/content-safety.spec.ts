@@ -1,3 +1,4 @@
+// cspell:words avascript
 import type { Block } from "@flows/shared";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "crypto";
@@ -572,3 +573,183 @@ const runElementProperties = (packageName: string) => {
 
 runElementProperties("js");
 runElementProperties("react");
+
+// Known mutation XSS and parser differential payloads, each one runs `alert` if it survives
+const SCRIPT_PAYLOADS = [
+  `<noscript><p title="</noscript><img src=x onerror=alert('noscript')>">`,
+  `<math><mtext><table><mglyph><style><img src=x onerror=alert('mglyph')>`,
+  `<svg></p><style><a id="</style><img src=x onerror=alert('svg-style')>">`,
+  `<form><math><mtext></form><form><mglyph><style></math><img src=x onerror=alert('form')>`,
+  `<!--><img src=x onerror=alert('comment')>-->`,
+  `<!-- --!><img src=x onerror=alert('comment-bang')> -->`,
+  `<?xml-stylesheet ><img src=x onerror=alert('pi')>?>`,
+  `<![CDATA[ ><img src=x onerror=alert('cdata')> ]]>`,
+  `<svg><a><animate attributeName="href" values="javascript:alert('animate')"/><text y="20">x</text></a></svg>`,
+  `<svg><use href="data:image/svg+xml,<svg id='x' xmlns='http://www.w3.org/2000/svg'><image href='x' onerror='alert(1)'/></svg>#x"/></svg>`,
+  `<math href="javascript:alert('math')">x</math>`,
+  `<select><button><selectedcontent></selectedcontent></button><option><img src=x onerror=alert('selectedcontent')></option></select>`,
+  `<template><img src=x onerror=alert('template')></template>`,
+  `<a href="&#x6a;avascript&colon;alert('entities')">x</a>`,
+  `<a href="&#0000106avascript:alert('padded')">x</a>`,
+  `<div style="background:url(javascript:alert('style'))">x</div>`,
+  `<details open ontoggle=alert('toggle')>x</details>`,
+  `<p tabindex=1 autofocus onfocus=alert('focus') style="transition:outline 1s" ontransitionend=alert('transition')>x</p>`,
+  `${"<div>".repeat(600)}<img src=x onerror=alert('depth')>`,
+];
+
+const runMutationXss = (packageName: string) => {
+  for (const htmlAllowlist of ["default", "strict", "relaxed", "deprecated"]) {
+    test(`${packageName} - ${htmlAllowlist} allowlist doesn't run scripts from mutation payloads`, async ({
+      page,
+    }) => {
+      const dialogs = collectDialogs(page);
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await mockBlocksEndpoint(page, [
+        getBlock({ body: `<p>Safe text</p>${SCRIPT_PAYLOADS.join("")}` }),
+      ]);
+      await page.goto(`/${packageName}.html?htmlAllowlist=${htmlAllowlist}`);
+
+      const modalBody = page.locator(".flows_basicsV2_modal_body");
+      await expect(modalBody).toContainText("Safe text");
+      await expect(
+        modalBody.locator("[onerror], [onfocus], [ontoggle], [ontransitionend], script, iframe"),
+      ).toHaveCount(0);
+      await page.waitForTimeout(1500);
+      expect(dialogs).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+};
+
+runMutationXss("js");
+runMutationXss("react");
+
+// Wider than any component, one paints to the right of its container and one to the left unless the
+// container clips them
+const ESCAPE_PROBE =
+  '<div title="escape-right" style="width: 5000px; height: 40px; background-color: red">Right</div>' +
+  '<div title="escape-left" style="width: 3000px; height: 40px; margin-left: -3000px; background-color: red">Left</div>';
+
+const getComponentBlock = (
+  componentType: string,
+  data: Record<string, unknown>,
+  block: Partial<Block> = {},
+): Block => ({
+  id: randomUUID(),
+  workflowId: randomUUID(),
+  type: "component",
+  componentType,
+  componentLibraryName: "BasicsV2",
+  data,
+  exitNodes: [],
+  slottable: false,
+  ...block,
+});
+
+const runContainment = (packageName: string) => {
+  test(`${packageName} - content can't paint outside any built-in component`, async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await mockBlocksEndpoint(page, [
+      getComponentBlock(
+        "BasicsV2Card",
+        { title: "Card", body: ESCAPE_PROBE },
+        { slottable: true, slotId: "my-slot" },
+      ),
+      getComponentBlock("BasicsV2Tooltip", {
+        title: "Tooltip",
+        body: ESCAPE_PROBE,
+        targetElement: "h1",
+      }),
+      getComponentBlock("BasicsV2Hint", { title: "Hint", body: ESCAPE_PROBE, targetElement: "h2" }),
+      getComponentBlock(
+        "BasicsV2FloatingChecklist",
+        {
+          widgetTitle: "Checklist",
+          popupTitle: `Popup ${ESCAPE_PROBE}`,
+          popupDescription: ESCAPE_PROBE,
+          defaultOpen: true,
+          items: [{ title: `Item ${ESCAPE_PROBE}`, description: ESCAPE_PROBE }],
+        },
+        {
+          propertyMeta: [
+            {
+              type: "state-memory",
+              key: "items.0.completed",
+              value: false,
+              triggers: [{ type: "manual" }],
+            },
+          ],
+        },
+      ),
+      getComponentBlock(
+        "BasicsV2SurveyPopover",
+        {},
+        {
+          type: "survey",
+          blockStateId: randomUUID(),
+          survey: {
+            id: randomUUID(),
+            questions: [
+              {
+                id: randomUUID(),
+                type: "freeform",
+                title: `Question ${ESCAPE_PROBE}`,
+                description: ESCAPE_PROBE,
+                optional: false,
+              },
+            ],
+          },
+        },
+      ),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    // The components overlap, a pointer click could land on another one
+    await page.locator(".flows_basicsV2_hint_hotspot").dispatchEvent("click");
+    await page
+      .locator(".flows_basicsV2_floating_checklist_item_expand_button")
+      .dispatchEvent("click");
+    // Every place that renders HTML from Flows
+    await expect(page.locator("[title='escape-right']")).toHaveCount(9);
+    await page.waitForTimeout(500);
+
+    const { unchecked, escaped } = await page.evaluate(() => {
+      const containers = new Map<HTMLElement, boolean>();
+      const escaped: string[] = [];
+      for (const probe of document.querySelectorAll<HTMLElement>("[title^='escape-']")) {
+        const container = probe.parentElement!;
+        if (!containers.has(container)) containers.set(container, false);
+        const box = container.getBoundingClientRect();
+        const probeBox = probe.getBoundingClientRect();
+        const x = probe.title === "escape-right" ? box.right + 20 : box.left - 20;
+        const y = probeBox.top + probeBox.height / 2;
+        if (x <= 0 || x >= window.innerWidth || y <= 0 || y >= window.innerHeight) continue;
+        containers.set(container, true);
+        const hit = document.elementFromPoint(x, y);
+        if (hit === probe || probe.contains(hit))
+          escaped.push(`${container.className} ${probe.title}`);
+      }
+      return {
+        unchecked: [...containers].filter(([, checked]) => !checked).map(([c]) => c.className),
+        escaped,
+      };
+    });
+    expect(unchecked).toEqual([]);
+    expect(escaped).toEqual([]);
+    // Paint containment has no effect on inline boxes
+    const notContained = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>("[title='escape-right']")).flatMap(
+        (probe) => {
+          const style = getComputedStyle(probe.parentElement!);
+          return style.contain.includes("paint") && !["inline", "contents"].includes(style.display)
+            ? []
+            : [`${probe.parentElement!.className}: ${style.display} ${style.contain}`];
+        },
+      ),
+    );
+    expect(notContained).toEqual([]);
+  });
+};
+
+runContainment("js");
+runContainment("react");
