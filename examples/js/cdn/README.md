@@ -12,6 +12,16 @@ This example is basic HTML page extended with the [`@flows/js`](https://www.npmj
 
 The Flows packages are linked from CDN in [`index.html`](./index.html) and subsequently initialized in [`flows.js`](./flows.js). At the top of `flows.js` we are destructuring `flows_js` and `flows_js_components` exactly like we would import from `@flows/js` and `@flows/js-component` while using NPM. For the components to show up `<flows-floating-blocks>` element is added in `index.html`.
 
+### Subresource Integrity
+
+Each file is pinned to an exact version and has an `integrity` hash with `crossorigin="anonymous"`, so the browser refuses to run a file that doesn't match, for example if the CDN serves something else. When you change a version, update its hash too:
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/npm/@flows/js@1.24.2/dist/index.global.js | openssl dgst -sha384 -binary | openssl base64 -A
+```
+
+Prefix the output with `sha384-`.
+
 ### Pre-built components
 
 The `@flows/js-components` package includes ready-to-use components to build in-app experiences. Refer to [`flows.js`](./flows.js) to learn how to import and use these components.
