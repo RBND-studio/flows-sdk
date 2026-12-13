@@ -69,19 +69,47 @@ describe("createComponentProps property keys", () => {
     'items["4294967294"]',
     "items['100000']",
     "items.100000",
+    // es-toolkit `set` drops the escape and joins the quoted pieces into one index
+    "items['42949\\67294']",
+    'items["4294"9672"94"]',
   ])("should ignore property key %j with a huge index", (key) => {
     const props = createProps({
       data: { items: [{ title: "Item" }] },
-      propertyMeta: [{ key, type: "state-memory", value: true }],
+      propertyMeta: [{ key: key as string, type: "state-memory", value: true }],
     });
     expect((props.items as unknown[]).length).toBe(1);
   });
 
+  // `set` would use an array as the path as it is
+  it.each([[["items", "4294967294"]], [["items", 4294967294]]])(
+    "should ignore the property key %j that isn't a string",
+    (key) => {
+      const props = createProps({
+        data: { items: [{ title: "Item" }] },
+        propertyMeta: [{ key: key as unknown as string, type: "state-memory", value: true }],
+      });
+      expect((props.items as unknown[]).length).toBe(1);
+    },
+  );
+
   it("should keep property keys with small indexes", () => {
     const props = createProps({
       data: { items: [{ title: "Item" }] },
-      propertyMeta: [{ key: "items.0.completed", type: "state-memory", value: true }],
+      propertyMeta: [
+        { key: "items.0.completed", type: "state-memory", value: true },
+        { key: "items.10000", type: "state-memory", value: true },
+      ],
     });
-    expect((props.items as { completed: { value: boolean } }[])[0]?.completed.value).toBe(true);
+    const items = props.items as { completed?: { value: boolean } }[];
+    expect(items[0]?.completed?.value).toBe(true);
+    expect(items).toHaveLength(10_001);
+  });
+
+  it("should keep a quoted key that only looks like an index", () => {
+    const props = createProps({
+      data: { labels: {} },
+      propertyMeta: [{ key: 'labels["1.20000"]', type: "state-memory", value: true }],
+    });
+    expect(props.labels).toHaveProperty(["1.20000"]);
   });
 });
