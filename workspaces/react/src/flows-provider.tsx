@@ -190,8 +190,8 @@ export interface FlowsProviderProps {
    * popovers and dialogs, allowed by `"deprecated"` or your own rules, can get around that.
    *
    * With every preset and your own rules, links with a `target` get `rel="noopener noreferrer"`, and
-   * a `target` other than `_blank`, `_self`, `_parent` or `_top` opens a new tab instead of the frame
-   * or window of your page with that name.
+   * a `target` that names a frame or window (anything but `_blank`, `_self`, `_parent`, `_top` or
+   * empty) opens a new tab instead of the frame or window of your page with that name.
    *
    * You can also pass your own rules: the allowed tags, each with its allowed attributes. Attributes
    * listed under `"*"` are allowed on every tag. `"aria-*"` and `"data-*"` allow every attribute with

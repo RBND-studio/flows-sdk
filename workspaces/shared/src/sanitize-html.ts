@@ -144,11 +144,11 @@ const DEPRECATED_CONFIG: Config = { FORCE_BODY: true, ADD_ATTR: ["target"] };
 const REL_SECURITY_TOKENS = ["noopener", "noreferrer"];
 
 /**
- * Link targets that don't name a frame or window. A named target like `target="checkout"` navigates
- * the frame or window of the page with that name, so it opens a new tab instead (`target="_new"` is
- * usually meant that way).
+ * Link targets that don't name a frame or window, an empty one means the current one like `_self`.
+ * A named target like `target="checkout"` navigates the frame or window of the page with that name,
+ * so it opens a new tab instead (`target="_new"` is usually meant that way).
  */
-const BROWSING_CONTEXT_KEYWORDS = ["_blank", "_self", "_parent", "_top"];
+const BROWSING_CONTEXT_KEYWORDS = ["_blank", "_self", "_parent", "_top", ""];
 const TARGET_ATTRIBUTES = ["target", "formtarget"];
 
 /**

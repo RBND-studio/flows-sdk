@@ -1,3 +1,4 @@
+// cspell:words Fevil
 import DOMPurify, { type DOMPurify as DOMPurifyType } from "dompurify";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHtmlSanitizer, HTML_ALLOWED_URI_REGEXP, type HtmlAllowlist } from "./sanitize-html";
@@ -120,7 +121,13 @@ describe("sanitizeHtml", () => {
     ).toBe('<p aria-label="x" title="t" role="note">Hi</p>');
   });
 
-  it.each(["checkout", "_new", "", "_blank_"])(
+  it("should keep an empty target, which means the current tab", () => {
+    expect(
+      sanitizeHtml('<a href="https://flows.sh" target="">Flows</a>', { htmlAllowlist: "default" }),
+    ).toBe('<a href="https://flows.sh" target="" rel="noopener noreferrer">Flows</a>');
+  });
+
+  it.each(["checkout", "_new", "_blank_"])(
     "should open the named target %j in a new tab",
     (target) => {
       for (const htmlAllowlist of ["strict", "default", "relaxed", "deprecated"] as const) {
@@ -721,6 +728,8 @@ describe("sanitizeHtml deprecated preset", () => {
     "\\\\evil.example/login",
     "/\\evil.example/login",
     " //evil.example",
+    "/.//evil.example/login",
+    "/%2F%2Fevil.example/login",
   ])("should apply allowedLinkDomains to protocol relative %j", (url) => {
     const result = sanitizeHtml(
       `<a href="${url}">Link</a><form action="${url}"><input type="password"></form>`,

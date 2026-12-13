@@ -2,6 +2,7 @@ import {
   type AllowedLinkDomains,
   getConfiguredAllowedLinkDomains,
   isAllowedLinkDomain,
+  isHostLeavingPath,
 } from "./link-domains";
 import { log } from "./log";
 
@@ -35,9 +36,10 @@ const parseUrl = (value: string, base?: string): URL | null => {
 
 /**
  * Returns `true` for absolute URLs with one of the `protocols` (`http:`, `https:`, `mailto:`, `tel:`
- * and `sms:` by default) and for relative URLs (path, query, hash). Everything else, for example `javascript:`,
- * `data:`, protocol relative `//example.com` or a path that normalizes to one like `/.//example.com`, is
- * unsafe.
+ * and `sms:` by default) and for relative URLs (path, query, hash). Everything else is unsafe, for
+ * example `javascript:`, `data:`, protocol relative `//example.com`, or a `http:`, `https:` or
+ * relative URL whose path can turn into a link to another site, like `/.//example.com`,
+ * `https://customer.com//example.com` or `/%2F/example.com` (see `isHostLeavingPath`).
  *
  * The value is parsed with the WHATWG URL parser, the same one the browser uses when it follows a link,
  * so whitespace, control characters, tabs or newlines inside the scheme and mixed case are normalized
@@ -48,14 +50,16 @@ export const isSafeUrl = (
   protocols: readonly string[] = SAFE_URL_PROTOCOLS,
 ): boolean => {
   const absoluteUrl = parseUrl(value);
-  if (absoluteUrl) return protocols.includes(absoluteUrl.protocol);
+  if (absoluteUrl) {
+    if (!protocols.includes(absoluteUrl.protocol)) return false;
+    const isHttp = absoluteUrl.protocol === "http:" || absoluteUrl.protocol === "https:";
+    return !(isHttp && isHostLeavingPath(absoluteUrl.pathname));
+  }
 
   // Relative URLs resolve to the base origin. A different origin means a protocol relative URL like
-  // `//example.com` or `\\example.com`. A path that normalizes to `//example.com` (`/.//example.com`)
-  // stays on the page's host, but turns into a protocol relative URL where a router or server reuses
-  // the path as a URL.
+  // `//example.com` or `\\example.com`.
   const relativeUrl = parseUrl(value, `${RELATIVE_BASE_ORIGIN}/`);
-  return relativeUrl?.origin === RELATIVE_BASE_ORIGIN && !relativeUrl.pathname.startsWith("//");
+  return relativeUrl?.origin === RELATIVE_BASE_ORIGIN && !isHostLeavingPath(relativeUrl.pathname);
 };
 
 const warnedUrls = new Set<string>();
@@ -85,6 +89,8 @@ export interface SafeUrlOptions {
 /**
  * Returns the URL if it is safe to use as a link, otherwise `undefined`:
  * - the scheme must be `http:`, `https:`, `mailto:`, `tel:` or `sms:`, or the URL must be relative
+ * - the path can't turn into a link to another site, like `/.//example.com` or `/%2F/example.com`
+ *   do when a router or server reuses or decodes them
  * - with the `allowedLinkDomains` option, the domain must be allowed
  *
  * Blocked URLs log one console warning each. Empty values return `undefined` without a warning.

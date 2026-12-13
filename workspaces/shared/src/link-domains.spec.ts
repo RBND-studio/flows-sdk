@@ -1,3 +1,4 @@
+// cspell:words Fevil
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getConfiguredAllowedLinkDomains, isAllowedLinkDomain } from "./link-domains";
 import { log } from "./log";
@@ -60,6 +61,10 @@ describe("isAllowedLinkDomain", () => {
       "http:evil.com",
       "https:/evil.com",
       "https:\\\\evil.com",
+      // Paths that become a link to another host where a router or server reuses them
+      "https://customer.com//evil.example/login",
+      "/.//evil.example/login",
+      "/%2F%2Fevil.example/login",
     ])("should block %j", (value) => {
       expect(isAllowed(value, domains)).toBe(false);
     });
