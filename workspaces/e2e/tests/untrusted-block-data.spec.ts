@@ -227,10 +227,42 @@ const run = (packageName: string) => {
         slottable: true,
         slotId: "my-slot",
       },
+      // Checklist items are passed to an item component, after the SDK's own props
+      {
+        ...getComponentBlock({
+          componentType: "BasicsV2FloatingChecklist",
+          data: {
+            widgetTitle: "Checklist",
+            defaultOpen: true,
+            items: [
+              {
+                title: "Checklist item",
+                description: "Item description",
+                key: "item-key",
+                ref: "item-ref",
+                index: 5,
+                toggleExpanded: "not a function",
+              },
+            ],
+          },
+        }),
+        propertyMeta: [
+          {
+            type: "state-memory",
+            key: "items.0.completed",
+            value: false,
+            triggers: [{ type: "manual" }],
+          },
+        ],
+      } as Block,
       getCardBlock(),
     ]);
     await page.goto(`/${packageName}.html`);
     await expect(page.locator(".spread-props")).toHaveCount(1);
+    await page
+      .locator(".flows_basicsV2_floating_checklist_item_expand_button")
+      .dispatchEvent("click");
+    await expect(page.getByText("Item description", { exact: true })).toBeVisible();
     await expectHealthyPage(page, errors);
     await expect(page.locator("#injected")).toHaveCount(0);
     expect(dialogs).toEqual([]);
@@ -271,7 +303,9 @@ const run = (packageName: string) => {
     ).toBeVisible();
     await page.getByRole("heading", { name: "heading 1" }).click();
     await expect(page.getByRole("heading", { name: "heading 1" })).toBeVisible();
-    // Errors of the broken components are caught and logged, nothing else stops working
+    // React catches the errors of each block in its boundary. In @flows/js a built-in component that
+    // throws while rendering reports a page error, but each element renders on its own, so the other
+    // blocks still work.
     if (packageName === "react") expect(errors).toEqual([]);
   });
 };
