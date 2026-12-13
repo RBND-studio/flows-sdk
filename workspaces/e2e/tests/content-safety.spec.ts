@@ -590,7 +590,8 @@ const runElementProperties = (packageName: string) => {
 runElementProperties("js");
 runElementProperties("react");
 
-// Known mutation XSS and parser differential payloads, each one runs `alert` if it survives
+// Known mutation XSS and parser differential payloads. Each one runs `alert` if it survives, or
+// leaves a `javascript:` URL that runs on click.
 const SCRIPT_PAYLOADS = [
   `<noscript><p title="</noscript><img src=x onerror=alert('noscript')>">`,
   `<math><mtext><table><mglyph><style><img src=x onerror=alert('mglyph')>`,
@@ -607,7 +608,6 @@ const SCRIPT_PAYLOADS = [
   `<template><img src=x onerror=alert('template')></template>`,
   `<a href="&#x6a;avascript&colon;alert('entities')">x</a>`,
   `<a href="&#0000106avascript:alert('padded')">x</a>`,
-  `<div style="background:url(javascript:alert('style'))">x</div>`,
   `<details open ontoggle=alert('toggle')>x</details>`,
   `<p tabindex=1 autofocus onfocus=alert('focus') style="transition:outline 1s" ontransitionend=alert('transition')>x</p>`,
   `${"<div>".repeat(600)}<img src=x onerror=alert('depth')>`,
@@ -621,16 +621,35 @@ const runMutationXss = (packageName: string) => {
       const dialogs = collectDialogs(page);
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await mockBlocksEndpoint(page, [
-        getBlock({ body: `<p>Safe text</p>${SCRIPT_PAYLOADS.join("")}` }),
-      ]);
+      // One card per payload: in a shared body, an unclosed payload would swallow the ones after it
+      await mockBlocksEndpoint(
+        page,
+        SCRIPT_PAYLOADS.map((payload) => getCardBlock({ body: `<p>Safe text</p>${payload}` })),
+      );
       await page.goto(`/${packageName}.html?htmlAllowlist=${htmlAllowlist}`);
 
-      const modalBody = page.locator(".flows_basicsV2_modal_body");
-      await expect(modalBody).toContainText("Safe text");
+      const cards = page.locator(".flows_basicsV2_card");
+      await expect(cards.filter({ hasText: "Safe text" })).toHaveCount(SCRIPT_PAYLOADS.length);
       await expect(
-        modalBody.locator("[onerror], [onfocus], [ontoggle], [ontransitionend], script, iframe"),
+        cards.locator(
+          "[onerror], [onfocus], [ontoggle], [ontransitionend], script, iframe, animate, set",
+        ),
       ).toHaveCount(0);
+      const javascriptUrls = await page.evaluate(() =>
+        Array.from(document.querySelectorAll(".flows_basicsV2_card *")).flatMap((element) =>
+          Array.from(element.attributes)
+            // Values are already entity decoded. The browser skips whitespace and control characters
+            // in a scheme, and CSS never runs `javascript:` URLs.
+            .filter(
+              (attribute) =>
+                attribute.name !== "style" &&
+                // oxlint-disable-next-line no-control-regex - the characters URL parsing strips
+                /javascript:/i.test(attribute.value.replace(/[\u0000-\u0020]/g, "")),
+            )
+            .map((attribute) => `${element.localName}[${attribute.name}=${attribute.value}]`),
+        ),
+      );
+      expect(javascriptUrls).toEqual([]);
       await page.waitForTimeout(1500);
       expect(dialogs).toEqual([]);
       expect(errors).toEqual([]);
@@ -682,6 +701,8 @@ const runContainment = (packageName: string) => {
         "BasicsV2FloatingChecklist",
         {
           widgetTitle: "Checklist",
+          // On the left, so a point to the right of the item titles stays in the viewport
+          position: "bottom-left",
           popupTitle: `Popup ${ESCAPE_PROBE}`,
           popupDescription: ESCAPE_PROBE,
           defaultOpen: true,
@@ -725,30 +746,33 @@ const runContainment = (packageName: string) => {
     await page
       .locator(".flows_basicsV2_floating_checklist_item_expand_button")
       .dispatchEvent("click");
-    // Every place that renders HTML from Flows
+    // Every place that renders HTML from Flows except the modal body, which the test above covers
     await expect(page.locator("[title='escape-right']")).toHaveCount(9);
     await page.waitForTimeout(500);
 
     const { unchecked, escaped } = await page.evaluate(() => {
-      const containers = new Map<HTMLElement, boolean>();
+      const unchecked: string[] = [];
       const escaped: string[] = [];
       for (const probe of document.querySelectorAll<HTMLElement>("[title^='escape-']")) {
         const container = probe.parentElement!;
-        if (!containers.has(container)) containers.set(container, false);
+        const side = `${container.className} ${probe.title}`;
         const box = container.getBoundingClientRect();
         const probeBox = probe.getBoundingClientRect();
+        const edge = probe.title === "escape-right" ? box.right : box.left;
+        // Nothing painted beyond an edge that is already off screen can be seen, like the right edge
+        // of a title that grows with its content inside a popover that clips it
+        if (edge <= 0 || edge >= window.innerWidth) continue;
         const x = probe.title === "escape-right" ? box.right + 20 : box.left - 20;
         const y = probeBox.top + probeBox.height / 2;
-        if (x <= 0 || x >= window.innerWidth || y <= 0 || y >= window.innerHeight) continue;
-        containers.set(container, true);
-        const hit = document.elementFromPoint(x, y);
-        if (hit === probe || probe.contains(hit))
-          escaped.push(`${container.className} ${probe.title}`);
+        if (x <= 0 || x >= window.innerWidth || y <= 0 || y >= window.innerHeight) {
+          unchecked.push(side);
+          continue;
+        }
+        // Every element at the point, so a component on top can't hide a probe that escaped
+        const hits = document.elementsFromPoint(x, y);
+        if (hits.some((hit) => hit === probe || probe.contains(hit))) escaped.push(side);
       }
-      return {
-        unchecked: [...containers].filter(([, checked]) => !checked).map(([c]) => c.className),
-        escaped,
-      };
+      return { unchecked, escaped };
     });
     expect(unchecked).toEqual([]);
     expect(escaped).toEqual([]);
