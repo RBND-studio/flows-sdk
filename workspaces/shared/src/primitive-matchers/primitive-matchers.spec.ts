@@ -35,6 +35,67 @@ describe("$regex", () => {
     expect(warn).toHaveBeenCalledTimes(2);
     warn.mockRestore();
   });
+
+  // Each of these matches its value, but backtracks catastrophically on a value that almost matches
+  it.each([
+    ["/aaaa", "(a+)+$"],
+    ["/abab", "(a|ab)+$"],
+    ["/user list", "(\\w+\\s?)*$"],
+    ["/aa", "(a)\\1"],
+    ["/aa", "(?<x>a)\\k<x>"],
+    ["a".repeat(30), "(a|a)".repeat(30)],
+    ["a".repeat(30), "a?".repeat(30) + "a".repeat(30)],
+    ["/react.html", "/" + ".*".repeat(6) + "l"],
+    ["/react.html", "\\S*".repeat(6) + "l"],
+    ["a".repeat(20) + "!", "\\x61*a".repeat(6) + "!"],
+    ["a".repeat(20) + "!", "\\u0061*a".repeat(6) + "!"],
+    // Each attempt of a large fixed count scans that many characters
+    ["a".repeat(100), "a.*.{999}"],
+    ["a".repeat(100), "a.*\\w{999,}"],
+    // The estimate of the repeated group overflows, then `{0}` multiplies it by zero
+    [
+      "a".repeat(15),
+      `(?:(?:(?:.*){1${"0".repeat(300)}}){1${"0".repeat(300)}}){0}${".*".repeat(12)}!`,
+    ],
+    // A modifier changes what the characters match, like `A` matching `a`
+    ["/" + "a".repeat(40), `(?i:${"a+A".repeat(4)})!`],
+  ])("should return false and warn for %j with the slow regex %j", (value, regex) => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    expect(matchers.$regex(value, regex)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("should refuse a regex only for values long enough to make it slow", () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    const regex = "/projects/.*/settings/.*/edit";
+    expect(matchers.$regex("/projects/1/settings/2/edit", regex)).toBe(true);
+    expect(matchers.$regex(`/projects/${"a".repeat(300)}/settings/2/edit`, regex)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it.each([
+    ["/projects/42/settings", "^/projects/[^/]+/settings$"],
+    ["/projects/42/settings", "/projects/.*/settings"],
+    ["/de/docs/intro", "^/(en|de)/docs/.*"],
+    ["/users/12/edit/", "/users/\\d+/edit/?$"],
+    ["/app/team/acme-1/billing", "^/app/(?:org|team)/[a-z0-9-]+/billing"],
+    ["/files/report.pdf", "\\.pdf$"],
+    ["/2024/05", "^/\\d{4}/\\d{2}$"],
+    ["/items/{id}", "{id}"],
+    ["/a/b/c", "^(?:/[a-z])(?:/[a-z])(?:/[a-z])$"],
+    [`/docs/${"a".repeat(5000)}`, "^/docs/.*"],
+    [`/org/1/project/2/settings/${"a".repeat(5000)}`, "^/org/[^/]+/project/[^/]+/settings/.*$"],
+    // A leading `.*` doesn't change whether an unanchored pattern matches
+    [`/projects/42/settings?${"utm_source=newsletter&".repeat(6)}`, ".*/projects/.*/settings.*"],
+    [`/settings?tab=billing&${"utm=x&".repeat(20)}`, ".*\\?.*tab=billing.*"],
+  ])("should still match %j with the regex %j", (value, regex) => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    expect(matchers.$regex(value, regex)).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });
 
 describe("$eq", () => {
