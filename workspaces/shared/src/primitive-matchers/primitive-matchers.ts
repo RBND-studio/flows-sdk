@@ -1,4 +1,5 @@
 import { log } from "../log";
+import { getRegexCost, isRegexTooSlow, type RegexCost } from "./regex-cost";
 
 export type PrimitiveValue = string | number | boolean | null;
 /**
@@ -19,27 +20,44 @@ const parseDate = (date: unknown): Date | null => {
 
 const warnedRegexes = new Set<string>();
 
+const warnRegex = (message: string, pattern: string): void => {
+  if (warnedRegexes.has(pattern)) return;
+  warnedRegexes.add(pattern);
+  log.warn(message, pattern);
+};
+
 const compileRegex = (pattern: string): RegExp | null => {
   try {
     return new RegExp(pattern);
   } catch {
-    if (!warnedRegexes.has(pattern)) {
-      warnedRegexes.add(pattern);
-      log.warn("Invalid regular expression, the condition doesn't match:", pattern);
-    }
+    warnRegex("Invalid regular expression, the condition doesn't match:", pattern);
     return null;
   }
 };
 
+const regexCosts = new Map<string, RegexCost | null>();
+
+const getCachedRegexCost = (pattern: string): RegexCost | null => {
+  if (!regexCosts.has(pattern)) regexCosts.set(pattern, getRegexCost(pattern));
+  return regexCosts.get(pattern) ?? null;
+};
+
 /**
- * An invalid pattern never matches. Patterns come from Flows, they must not throw where the SDK
- * evaluates them (during React render, for example).
+ * An invalid pattern never matches, and neither does one that could backtrack long enough on the
+ * value to freeze the page (see `getRegexCost`). Patterns come from Flows, they must not throw or
+ * block the main thread where the SDK evaluates them (during React render, for example).
  */
 export const $regex = (value?: unknown, regex?: string | string[]): boolean => {
   if (!regex) return true;
   if (Array.isArray(regex)) return regex.some((r) => $regex(value, r));
   if (typeof value !== "string") return false;
-  return compileRegex(regex)?.test(value) ?? false;
+  const compiled = compileRegex(regex);
+  if (!compiled) return false;
+  if (isRegexTooSlow(getCachedRegexCost(regex), value)) {
+    warnRegex("Regular expression could take too long to run, the condition doesn't match:", regex);
+    return false;
+  }
+  return compiled.test(value);
 };
 export const $eq = (value?: unknown, expected?: PrimitiveValue | PrimitiveValue[]): boolean => {
   if (expected === undefined) return true;

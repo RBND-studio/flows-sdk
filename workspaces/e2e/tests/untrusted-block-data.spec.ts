@@ -96,6 +96,22 @@ const run = (packageName: string) => {
     await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveCount(0);
   });
 
+  test(`${packageName} - slow page targeting regex doesn't freeze the page`, async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({
+        componentType: "BasicsV2Modal",
+        page_targeting_operator: "regex",
+        // Backtracks for minutes on a short pathname that doesn't contain "x"
+        page_targeting_values: [".*".repeat(60) + "x"],
+      }),
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expectHealthyPage(page, errors);
+    await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveCount(0);
+  });
+
   test(`${packageName} - invalid tour step page targeting regex doesn't break the page`, async ({
     page,
   }) => {
