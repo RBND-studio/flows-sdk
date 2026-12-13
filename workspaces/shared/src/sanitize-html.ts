@@ -136,11 +136,20 @@ export const HTML_ALLOWLIST_PRESETS: Readonly<
 
 /**
  * DOMPurify's default allowlist: keeps `class`, `id`, `style`, `<style>`, SVG, MathML, forms and
- * media, removes scripts and event handlers. `FORCE_BODY` keeps a leading `<style>`.
+ * media, removes scripts and event handlers. `FORCE_BODY` keeps a leading `<style>`. Link targets and
+ * `allowedLinkDomains` are checked like in the other presets.
  */
 const DEPRECATED_CONFIG: Config = { FORCE_BODY: true, ADD_ATTR: ["target"] };
 
 const REL_SECURITY_TOKENS = ["noopener", "noreferrer"];
+
+/**
+ * Link targets that don't name a frame or window, an empty one means the current one like `_self`.
+ * A named target like `target="checkout"` navigates the frame or window of the page with that name,
+ * so it opens a new tab instead (`target="_new"` is usually meant that way).
+ */
+const BROWSING_CONTEXT_KEYWORDS = ["_blank", "_self", "_parent", "_top", ""];
+const TARGET_ATTRIBUTES = ["target", "formtarget"];
 
 /**
  * Attributes that hold a link or a form target, checked against `isSafeUrl` and `allowedLinkDomains`
@@ -148,8 +157,8 @@ const REL_SECURITY_TOKENS = ["noopener", "noreferrer"];
 const LINK_URL_ATTRIBUTES = ["href", "xlink:href", "action", "formaction"];
 
 /**
- * Allows `http:`, `https:`, `mailto:`, `tel:`, `sms:` and relative URLs (path, query, hash), the same
- * as `isSafeUrl`.
+ * Allows `http:`, `https:`, `mailto:`, `tel:`, `sms:` and relative URLs (path, query, hash). A first
+ * filter, `isSafeUrl` checks the URLs it keeps again.
  * Blocks protocol relative URLs like `//example.com`. DOMPurify removes whitespace and control
  * characters from the value before testing it, and tests every attribute that can hold a URL.
  */
@@ -365,7 +374,7 @@ const htmlToText = (html: string): string => {
 
 /**
  * - `text`: the `none` preset, text only
- * - `deprecated`: DOMPurify's defaults, only `allowedLinkDomains` is added
+ * - `deprecated`: DOMPurify's defaults, only link targets and `allowedLinkDomains` are checked
  * - `preset`: the other presets, with inline CSS and SVG filtering
  * - `custom`: your own rules, applied as written
  */
@@ -540,7 +549,15 @@ export const createHtmlSanitizer = (createDOMPurify: DOMPurify): HtmlSanitizer =
     // DOMPurify allows `data:` in `img src`, images can only use http, https and relative URLs
     const src = node.getAttribute("src");
     if (src !== null && !isSafeUrl(src, SAFE_IMAGE_URL_PROTOCOLS)) node.removeAttribute("src");
+  };
 
+  const checkLinkTargets = (node: Element): void => {
+    for (const attribute of TARGET_ATTRIBUTES) {
+      const value = node.getAttribute(attribute);
+      if (value !== null && !BROWSING_CONTEXT_KEYWORDS.includes(value.trim().toLowerCase())) {
+        node.setAttribute(attribute, "_blank");
+      }
+    }
     // Prevent the opened page from accessing `window.opener`, keep the other `rel` values
     if (node.hasAttribute("target")) {
       const tokens = (node.getAttribute("rel") ?? "")
@@ -553,6 +570,7 @@ export const createHtmlSanitizer = (createDOMPurify: DOMPurify): HtmlSanitizer =
 
   const afterSanitizeAttributes = (node: Element): void => {
     if (!active) return;
+    checkLinkTargets(node);
     // DOMPurify's defaults as they are, plus `allowedLinkDomains`
     if (active.mode === "deprecated") {
       checkLinkDomains(node);

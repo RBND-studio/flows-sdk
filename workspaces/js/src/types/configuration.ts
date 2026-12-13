@@ -134,18 +134,27 @@ export interface FlowsOptions {
    * - `"deprecated"`: DOMPurify's default allowlist: keeps `class`, `id`, any inline `style`,
    *   `<style>` tags, SVG, MathML, forms and media, and removes scripts, event handlers, `iframe`,
    *   `object`, `embed`, `meta`, `link`, `base` and `javascript:` URLs. `<style>` tags apply to your
-   *   whole page, so content can restyle or cover it. Use it only while moving content to another
-   *   preset, it will be removed in a future major version.
+   *   whole page, so content can restyle or cover it, and an `id` or `name` can replace a global
+   *   variable of your page that has the same name (DOM clobbering). Use it only while moving
+   *   content to another preset, it will be removed in a future major version.
    *
    * The built-in components keep content inside their box with every preset. Only `<style>` tags,
    * popovers and dialogs, allowed by `"deprecated"` or your own rules, can get around that.
+   *
+   * With every preset and your own rules, links with a `target` get `rel="noopener noreferrer"`, and
+   * a `target` that names a frame or window (anything but `_blank`, `_self`, `_parent`, `_top` or
+   * empty) opens a new tab instead of the frame or window of your page with that name.
    *
    * You can also pass your own rules: the allowed tags, each with its allowed attributes. Attributes
    * listed under `"*"` are allowed on every tag. `"aria-*"` and `"data-*"` allow every attribute with
    * that prefix. Your rules are applied as written, without the inline style and SVG filtering of the
    * presets. Links still need `http:`, `https:`, `mailto:`, `tel:`, `sms:` or a relative URL. Allowing
    * `script`, `iframe`, `srcdoc`, event handlers like `onclick` or `<style>` lets content from Flows
-   * run code in your app or restyle your whole page.
+   * run code in your app or restyle your whole page, and allowing `base`, `meta`, `link`, `form`,
+   * `input` or the `form` attribute lets it change where your page's links and forms go or collect
+   * what your users type. Allowing `id` or `name` lets content replace global variables of your
+   * page that have the same name (DOM clobbering), and allowing `class` lets it use any CSS class of
+   * your app.
    *
    * Needs `@flows/js-components` from the same release, older versions ignore this option.
    *

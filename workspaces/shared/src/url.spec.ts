@@ -1,3 +1,4 @@
+// cspell:words Fevil Fguide
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getSafeUrl, isSafeUrl } from "./url";
 import { log } from "./log";
@@ -17,6 +18,13 @@ describe("isSafeUrl", () => {
     "./about",
     "../about",
     "/test@flows.sh",
+    "/docs//guide",
+    "/docs/%2Fguide",
+    // A missing user property in `https://example.com/{{ user.team }}/profile`
+    "https://example.com//profile",
+    "https://example.com/docs//guide",
+    "/50%",
+    "?next=//example.com",
     "",
   ])("should allow %j", (value) => {
     expect(isSafeUrl(value)).toBe(true);
@@ -53,6 +61,22 @@ describe("isSafeUrl", () => {
     "\\/example.com",
     "/\t/example.com",
     " //example.com",
+    // Paths that normalize to `//example.com`
+    "/.//example.com",
+    "/./\\example.com",
+    "/a/..//example.com",
+    "..//example.com",
+    "/%2e//example.com",
+    // Absolute URLs with such a path, and paths that get one once `%2F` and `%5C` are decoded
+    "https://example.com//evil.example",
+    "https://example.com//2130706433/login",
+    "https://example.com//[::1]/login",
+    "https:/.//evil.example",
+    "https:/a/..//evil.example",
+    "/%2F%2Fevil.example/login",
+    "/%2f/evil.example",
+    "/%5C/evil.example",
+    "/%2e%2F/evil.example",
   ])("should block %j", (value) => {
     expect(isSafeUrl(value)).toBe(false);
   });
