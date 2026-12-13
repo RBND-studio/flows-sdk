@@ -526,8 +526,14 @@ const runElementProperties = (packageName: string) => {
       style: "position: fixed; inset: 0; z-index: 2147483647",
       className: "injected-class",
       id: "injected-id",
-      // Read-only, assigning it would throw and stop every block from rendering
+      // Assigning these would throw and stop every block from rendering: a read-only built-in, a
+      // getter without a setter on every Lit element, and a setter that rejects the value
       dataset: "read-only",
+      updateComplete: "done",
+      contentEditable: "yes",
+      // Methods Lit calls to render and to remove the element
+      render: "Render",
+      remove: "Remove",
     });
     await mockBlocksEndpoint(page, [block]);
     await page.goto(`/${packageName}.html`);
@@ -537,6 +543,16 @@ const runElementProperties = (packageName: string) => {
     await expect(card.locator(".flows_basicsV2_card_title")).toHaveText("Card title");
     await expect(page.locator("#injected, #injected-outer, #injected-id")).toHaveCount(0);
     await expect(page.locator(".injected-class, [style*='2147483647']")).toHaveCount(0);
+    if (packageName === "js") {
+      const methods = await card.evaluate((element) => {
+        const component = element.closest("flows-slot > *");
+        return [
+          typeof (component as HTMLElement | null)?.remove,
+          typeof Reflect.get(component ?? {}, "render"),
+        ];
+      });
+      expect(methods).toEqual(["function", "function"]);
+    }
     await page.waitForTimeout(250);
     expect(dialogs).toEqual([]);
   });
