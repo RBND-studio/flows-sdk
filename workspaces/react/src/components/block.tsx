@@ -36,9 +36,10 @@ export const Block: FC<Props> = ({ block }) => {
   }, [Component, block.component, block.type]);
 
   if (!Component) return null;
-  // Errors of one block, for example from data that doesn't match its component, stay in that block
+  // Errors of one block, for example from data that doesn't match its component, stay in that block.
+  // Not keyed by the step: the parent keys tours so the component stays mounted between steps.
   return (
-    <ErrorBoundary key={block.id} fallback={null}>
+    <ErrorBoundary resetKey={block.id} fallback={null}>
       {/* oxlint-disable-next-line react/static-components - looks up a registered component, doesn't create one */}
       <Component {...block.props} />
     </ErrorBoundary>

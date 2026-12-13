@@ -1,6 +1,7 @@
 import {
   type ComponentProps,
   type FloatingChecklistProps as LibraryFloatingChecklistProps,
+  omitReactReservedProps,
 } from "@flows/shared";
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sanitizeHtml } from "../../lib/sanitize-html";
@@ -175,11 +176,12 @@ const FloatingChecklist: FC<FloatingChecklistProps> = (props) => {
                 <ChecklistItem
                   // eslint-disable-next-line react/no-array-index-key -- the list order and length won't change
                   key={index}
+                  // Item data first, so it can't replace the props below
+                  {...omitReactReservedProps(item)}
                   index={index}
                   expanded={expandedItemIndex === index}
                   toggleExpanded={toggleExpanded}
                   onNonManualButtonClick={handleNonManualButtonClick}
-                  {...item}
                 />
               ))}
               {props.skipButton ? (
