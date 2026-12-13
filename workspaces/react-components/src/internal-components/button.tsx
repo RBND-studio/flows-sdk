@@ -1,5 +1,10 @@
 import { getSafeUrl } from "@flows/react";
-import { isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
+import {
+  isInternalLink,
+  NEW_TAB_LINK_REL,
+  type ButtonSize,
+  type ButtonVariant,
+} from "@flows/shared";
 import { clsx } from "clsx";
 import { type FC, type ReactNode } from "react";
 
@@ -50,7 +55,13 @@ export const Button: FC<Props> = ({
 
   if (href) {
     return (
-      <a className={className} href={href} target={target} onClick={onClick}>
+      <a
+        className={className}
+        href={href}
+        target={target}
+        rel={target === "_blank" ? NEW_TAB_LINK_REL : undefined}
+        onClick={onClick}
+      >
         {children}
       </a>
     );

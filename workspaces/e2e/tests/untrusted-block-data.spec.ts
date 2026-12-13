@@ -290,6 +290,61 @@ const run = (packageName: string) => {
     // Errors of the broken components are caught and logged, nothing else stops working
     if (packageName === "react") expect(errors).toEqual([]);
   });
+
+  test(`${packageName} - modal position and size can't add classes`, async ({ page }) => {
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({
+        componentType: "BasicsV2Modal",
+        data: {
+          position: "center injected-position",
+          size: "auto injected-size",
+          overlay: true,
+        },
+      }),
+    ]);
+    await page.goto(`/${packageName}.html`);
+
+    const modal = page.locator(".flows_basicsV2_modal_modal");
+    await expect(modal).toBeVisible();
+    await expect(page.locator(".injected-position, .injected-size")).toHaveCount(0);
+    await expect(modal).toHaveClass(
+      "flows_basicsV2_modal_modal flows_basicsV2_modal_center flows_basicsV2_modal_width_small",
+    );
+  });
+
+  test(`${packageName} - known modal position and size set their classes`, async ({ page }) => {
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({
+        componentType: "BasicsV2Modal",
+        data: { position: "bottom-right", size: "medium" },
+      }),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveClass(
+      "flows_basicsV2_modal_modal flows_basicsV2_modal_bottom-right flows_basicsV2_modal_width_medium",
+    );
+  });
+
+  test(`${packageName} - buttons that open a new tab don't give it access to the page`, async ({
+    page,
+  }) => {
+    await mockBlocksEndpoint(page, [
+      {
+        ...getComponentBlock({ componentType: "BasicsV2Modal" }),
+        propertyMeta: [
+          {
+            key: "primaryButton",
+            type: "action",
+            value: { label: "Open docs", url: "https://example.com/docs", openInNew: true },
+          },
+        ],
+      },
+    ]);
+    await page.goto(`/${packageName}.html`);
+    const link = page.getByRole("link", { name: "Open docs" });
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
 };
 
 run("js");

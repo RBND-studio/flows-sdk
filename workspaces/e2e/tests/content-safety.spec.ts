@@ -54,7 +54,12 @@ const collectBlockedLinkUrls = (page: Page): string[] => {
   return urls;
 };
 
-const UNSAFE_URLS = ["javascript:alert(document.domain)", " JaVa\tScRiPt:alert(document.domain)"];
+const UNSAFE_URLS = [
+  "javascript:alert(document.domain)",
+  " JaVa\tScRiPt:alert(document.domain)",
+  // Normalizes to the path `//evil.example/login`, which routers and servers can turn into a redirect
+  "/.//evil.example/login",
+];
 
 const run = (packageName: string) => {
   for (const url of UNSAFE_URLS) {
@@ -98,6 +103,7 @@ const run = (packageName: string) => {
       '<img src="x" onerror="alert(1)">',
       '<a href="javascript:alert(1)">Unsafe link</a>',
       '<a href="https://example.com" target="_blank">Safe link</a>',
+      '<a href="https://example.com" target="app-frame">Named target</a>',
       "<strong>Bold text</strong>",
     ].join("");
     await mockBlocksEndpoint(page, [getBlock({ body })]);
@@ -120,6 +126,10 @@ const run = (packageName: string) => {
     const safeLink = modalBody.getByRole("link", { name: "Safe link" });
     await expect(safeLink).toHaveAttribute("href", "https://example.com");
     await expect(safeLink).toHaveAttribute("rel", "noopener noreferrer");
+    // A named target would navigate a frame or window of the page, it opens a new tab instead
+    const namedTarget = modalBody.getByRole("link", { name: "Named target" });
+    await expect(namedTarget).toHaveAttribute("target", "_blank");
+    await expect(namedTarget).toHaveAttribute("rel", "noopener noreferrer");
 
     // The <style> tag didn't hide the page
     await expect(page.locator("body")).toBeVisible();
@@ -257,11 +267,11 @@ const runAllowlist = (packageName: string) => {
     await expect(modalBody.locator("form input[name='email']")).toHaveCount(1);
     // Content stays inside the component with every preset
     await expect(modalBody).toHaveCSS("contain", "paint");
-    // allowedLinkDomains still applies, rel is left as written
+    // allowedLinkDomains and the protection of opened pages still apply
     await expect(modalBody.getByText("Other site")).not.toHaveAttribute("href");
     const help = modalBody.getByRole("link", { name: "Help center" });
     await expect(help).toHaveAttribute("href", "https://docs.customer.example/help");
-    await expect(help).not.toHaveAttribute("rel");
+    await expect(help).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   test(`${packageName} - inline styles can't load resources or leave the component`, async ({

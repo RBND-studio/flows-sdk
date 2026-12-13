@@ -1,5 +1,10 @@
 import { getSafeUrl } from "@flows/js";
-import { isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
+import {
+  isInternalLink,
+  NEW_TAB_LINK_REL,
+  type ButtonSize,
+  type ButtonVariant,
+} from "@flows/shared";
 import { clsx } from "clsx";
 import { type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -61,6 +66,7 @@ export const Button = ({
       class=${className}
       @click=${handleClick}
       target=${ifDefined(target)}
+      rel=${ifDefined(target === "_blank" ? NEW_TAB_LINK_REL : undefined)}
       href=${ifDefined(href)}
       ?disabled=${disabled}
     >

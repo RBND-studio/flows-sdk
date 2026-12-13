@@ -120,6 +120,59 @@ describe("sanitizeHtml", () => {
     ).toBe('<p aria-label="x" title="t" role="note">Hi</p>');
   });
 
+  it.each(["checkout", "_new", "", "_blank_"])(
+    "should open the named target %j in a new tab",
+    (target) => {
+      for (const htmlAllowlist of ["strict", "default", "relaxed", "deprecated"] as const) {
+        expect(
+          sanitizeHtml(`<a href="https://flows.sh" target="${target}">Flows</a>`, {
+            htmlAllowlist,
+          }),
+        ).toBe('<a href="https://flows.sh" target="_blank" rel="noopener noreferrer">Flows</a>');
+      }
+    },
+  );
+
+  it("should keep target keywords in any case and with whitespace", () => {
+    expect(sanitizeHtml('<a href="/x" target=" _BLANK ">x</a>')).toBe(
+      '<a href="/x" target="_BLANK" rel="noopener noreferrer">x</a>',
+    );
+  });
+
+  it.each(["_blank", "_self", "_parent", "_top"])("should keep target %j", (target) => {
+    expect(sanitizeHtml(`<a href="/x" target="${target}">x</a>`)).toBe(
+      `<a href="/x" target="${target}" rel="noopener noreferrer">x</a>`,
+    );
+  });
+
+  it("should check targets of forms from custom rules", () => {
+    expect(
+      sanitizeWith(
+        '<form action="/join" target="checkout"><button formtarget="checkout">Join</button></form>',
+        { form: ["action", "target"], button: ["formtarget"] },
+      ),
+    ).toBe(
+      '<form action="/join" target="_blank" rel="noopener noreferrer"><button formtarget="_blank">Join</button></form>',
+    );
+  });
+
+  it("should fail closed when page elements replace the options (DOM clobbering)", () => {
+    const flowsWindow = window as FlowsGlobals;
+    flowsWindow.__flows_htmlAllowlist = document.createElement("a");
+    flowsWindow.__flows_allowedLinkDomains = document.createElement("img");
+    try {
+      expect(
+        sanitizeHtml('<p style="color: red">Hi <a href="https://evil.example">there</a></p>'),
+      ).toBe("Hi there");
+      expect(
+        sanitizeHtml('<a href="https://evil.example">there</a>', { htmlAllowlist: "strict" }),
+      ).toBe("<a>there</a>");
+    } finally {
+      flowsWindow.__flows_htmlAllowlist = undefined;
+      flowsWindow.__flows_allowedLinkDomains = undefined;
+    }
+  });
+
   it("should remove link attributes from other tags", () => {
     expect(sanitizeHtml('<p href="https://flows.sh" target="_blank" rel="opener">Hi</p>')).toBe(
       "<p>Hi</p>",
@@ -631,12 +684,24 @@ describe("sanitizeHtml deprecated preset", () => {
     '<div class="max-w-[400px]" id="intro" data-action="click->x#y" aria-label="x" title="t">Hi</div>',
     '<svg viewBox="0 0 24 24"><use href="#icon"></use><path d="M0 0" fill="url(#g)"></path></svg>',
     '<form action="https://forms.example/collect"><input name="email"><button>Join</button></form>',
-    '<a href="https://flows.sh" target="_blank">Flows</a><a href="tel:+1">Call</a><a href="sms:+1">Text</a>',
+    '<a href="tel:+1">Call</a><a href="sms:+1">Text</a>',
     '<img src="data:image/png;base64,iVBORw0KGgo=" alt="a"><img src="https://cdn.example/a.png">',
     '<a href="javascript:alert(1)">bad</a><p onclick="alert(1)">x</p><script>alert(1)</script>',
     '<math><mi>x</mi></math><video src="/v.mp4" controls></video><table><tr><td>Cell</td></tr></table>',
   ])("should render %j with the DOMPurify defaults", (html) => {
     expect(sanitizeWith(html, "deprecated")).toBe(earlierVersions(html));
+  });
+
+  it("should still protect pages opened from links", () => {
+    expect(
+      sanitizeWith(
+        '<a href="https://flows.sh" target="_blank" rel="opener">Flows</a>',
+        "deprecated",
+      ),
+    ).toBe('<a href="https://flows.sh" target="_blank" rel="noopener noreferrer">Flows</a>');
+    expect(
+      sanitizeWith('<a href="https://flows.sh" target="app-frame">Flows</a>', "deprecated"),
+    ).toBe('<a href="https://flows.sh" target="_blank" rel="noopener noreferrer">Flows</a>');
   });
 
   it("should still apply allowedLinkDomains to links and form targets", () => {

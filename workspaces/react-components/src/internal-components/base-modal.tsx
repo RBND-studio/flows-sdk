@@ -1,4 +1,10 @@
-import { type Action, type ModalPosition, type ModalSize } from "@flows/shared";
+import {
+  type Action,
+  getModalPosition,
+  getModalSize,
+  type ModalPosition,
+  type ModalSize,
+} from "@flows/shared";
 import { clsx } from "clsx";
 import { type FC, type ReactNode } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
@@ -24,10 +30,8 @@ interface Props {
 }
 
 export const BaseModal: FC<Props> = (props) => {
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- value can be empty string ""
-  const position: ModalPosition = props.position || "center";
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- value can be empty string ""
-  const size: ModalSize = props.size || "small";
+  const position = getModalPosition(props.position);
+  const size = getModalSize(props.size);
 
   const buttons = [];
   if (props.secondaryButton)

@@ -16,6 +16,12 @@ export const SAFE_URL_PROTOCOLS: readonly string[] = ["http:", "https:", "mailto
  */
 export const SAFE_IMAGE_URL_PROTOCOLS: readonly string[] = ["http:", "https:"];
 
+/**
+ * `rel` of links that open in a new tab: the opened page gets no `window.opener` to navigate this page
+ * with, and no `Referer`.
+ */
+export const NEW_TAB_LINK_REL = "noopener noreferrer";
+
 // Reserved top level domain (RFC 2606), only used to resolve relative URLs.
 const RELATIVE_BASE_ORIGIN = "https://flows-relative-url.invalid";
 
@@ -30,7 +36,8 @@ const parseUrl = (value: string, base?: string): URL | null => {
 /**
  * Returns `true` for absolute URLs with one of the `protocols` (`http:`, `https:`, `mailto:`, `tel:`
  * and `sms:` by default) and for relative URLs (path, query, hash). Everything else, for example `javascript:`,
- * `data:` or protocol relative `//example.com`, is unsafe.
+ * `data:`, protocol relative `//example.com` or a path that normalizes to one like `/.//example.com`, is
+ * unsafe.
  *
  * The value is parsed with the WHATWG URL parser, the same one the browser uses when it follows a link,
  * so whitespace, control characters, tabs or newlines inside the scheme and mixed case are normalized
@@ -44,9 +51,11 @@ export const isSafeUrl = (
   if (absoluteUrl) return protocols.includes(absoluteUrl.protocol);
 
   // Relative URLs resolve to the base origin. A different origin means a protocol relative URL like
-  // `//example.com` or `\\example.com`.
+  // `//example.com` or `\\example.com`. A path that normalizes to `//example.com` (`/.//example.com`)
+  // stays on the page's host, but turns into a protocol relative URL where a router or server reuses
+  // the path as a URL.
   const relativeUrl = parseUrl(value, `${RELATIVE_BASE_ORIGIN}/`);
-  return relativeUrl?.origin === RELATIVE_BASE_ORIGIN;
+  return relativeUrl?.origin === RELATIVE_BASE_ORIGIN && !relativeUrl.pathname.startsWith("//");
 };
 
 const warnedUrls = new Set<string>();

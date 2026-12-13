@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import { html, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
 
 interface Props {
   className?: string;
@@ -17,6 +18,11 @@ export const Progress = ({ max, value, className }: Props): TemplateResult => {
     aria-valuenow=${value}
     role="progressbar"
   >
-    <div class="flows_basicsV2_progress_indicator" style="width: ${width}%"></div>
+    <div
+      class="flows_basicsV2_progress_indicator"
+      ${ref((element) => {
+        if (element instanceof HTMLElement) element.style.width = `${width}%`;
+      })}
+    ></div>
   </div>`;
 };

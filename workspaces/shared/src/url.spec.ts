@@ -17,6 +17,8 @@ describe("isSafeUrl", () => {
     "./about",
     "../about",
     "/test@flows.sh",
+    "/docs//guide",
+    "?next=//example.com",
     "",
   ])("should allow %j", (value) => {
     expect(isSafeUrl(value)).toBe(true);
@@ -53,6 +55,12 @@ describe("isSafeUrl", () => {
     "\\/example.com",
     "/\t/example.com",
     " //example.com",
+    // Paths that normalize to `//example.com`
+    "/.//example.com",
+    "/./\\example.com",
+    "/a/..//example.com",
+    "..//example.com",
+    "/%2e//example.com",
   ])("should block %j", (value) => {
     expect(isSafeUrl(value)).toBe(false);
   });
