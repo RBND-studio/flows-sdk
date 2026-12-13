@@ -1,3 +1,4 @@
+import { getAssignableElementProps } from "@flows/shared";
 import type { ElementPart, Part } from "lit";
 import { nothing } from "lit/html.js";
 import { directive } from "lit/directive.js";
@@ -38,9 +39,10 @@ export class SpreadPropsDirective extends AsyncDirective {
       this.element = (part as ElementPart).element;
     }
     this.host = part.options?.host ?? this.element;
-    this.apply(spreadData);
-    this.groom(spreadData);
-    this.prevData = { ...spreadData };
+    const data = getAssignableElementProps(this.element, spreadData);
+    this.apply(data);
+    this.groom(data);
+    this.prevData = data;
   }
 
   apply(data?: Record<string, unknown>): void {

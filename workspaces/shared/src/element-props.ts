@@ -1,0 +1,85 @@
+import { log } from "./log";
+
+interface ReactiveElementConstructor {
+  // Lit's map of declared reactive properties, `state` marks `@state()` ones
+  elementProperties?: Map<PropertyKey, { state?: boolean } | undefined>;
+}
+
+// Setters of the browser's element classes that parse HTML or CSS, or put the element in reach of
+// the page's selectors and global names. Other built-in setters like `title` stay allowed: TypeScript
+// with `useDefineForClassFields: false` (common with Lit) compiles a `title = ""` field to a call
+// of the built-in setter, and components rely on reading the value back.
+const unsafeBuiltInProperties = new Set([
+  "innerHTML",
+  "outerHTML",
+  "style",
+  "className",
+  "classList",
+  "id",
+]);
+
+const findPropertyOwner = (element: Element, key: string): object | null => {
+  let target: object | null = element;
+  while (target) {
+    if (Object.prototype.hasOwnProperty.call(target, key)) return target;
+    target = Object.getPrototypeOf(target) as object | null;
+  }
+  return null;
+};
+
+const isBuiltInPrototype = (target: object): boolean =>
+  target === HTMLElement.prototype ||
+  Object.prototype.isPrototypeOf.call(target, HTMLElement.prototype);
+
+/**
+ * Whether block data may be assigned to `key` on a component's element.
+ *
+ * Block property keys are chosen by whoever edits components in Flows. Setting `innerHTML`,
+ * `outerHTML`, `style`, `className`, `classList` or `id` on the element would let them write HTML
+ * or CSS into the page, so those keys are only set when the component defines the property itself
+ * (an accessor, a Lit `@property()` or a field defined on the instance). Read-only built-ins like
+ * `dataset` throw when assigned and are never set, and neither are Lit `@state()` properties, which
+ * are internal to the component, or `constructor`, which Lit reads the component's properties from.
+ */
+export const isAssignableElementProperty = (element: Element, key: string): boolean => {
+  if (key === "constructor") return false;
+  const { elementProperties } = element.constructor as ReactiveElementConstructor;
+  if (elementProperties?.get(key)?.state) return false;
+
+  const owner = findPropertyOwner(element, key);
+  if (owner === null || !isBuiltInPrototype(owner)) return true;
+  // Members of Object.prototype, from any realm, like `__proto__`
+  if (Object.getPrototypeOf(owner) === null || unsafeBuiltInProperties.has(key)) return false;
+
+  const descriptor = Object.getOwnPropertyDescriptor(owner, key);
+  return descriptor?.writable === true || descriptor?.set !== undefined;
+};
+
+const warnedProperties = new Set<string>();
+
+/**
+ * Returns the props that {@link isAssignableElementProperty} allows on `element`, and warns once
+ * about each one left out.
+ */
+export const getAssignableElementProps = (
+  element: Element,
+  props: Record<string, unknown> | undefined,
+): Record<string, unknown> => {
+  // No prototype, so a `__proto__` key can't swap it for one with unfiltered keys
+  const result = Object.create(null) as Record<string, unknown>;
+  for (const [key, value] of Object.entries(props ?? {})) {
+    if (isAssignableElementProperty(element, key)) {
+      result[key] = value;
+      continue;
+    }
+
+    const tagName = element.tagName.toLowerCase();
+    const warningKey = `${tagName}.${key}`;
+    if (warnedProperties.has(warningKey)) continue;
+    warnedProperties.add(warningKey);
+    log.warn(
+      `Property "${key}" wasn't set on <${tagName}>: block properties can't set the element's HTML, styles, id, read-only properties or the component's internal state. Rename the property in Flows, or define it in your component.`,
+    );
+  }
+  return result;
+};
