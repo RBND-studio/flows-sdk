@@ -18,6 +18,11 @@ describe("parseWebsocketMessage", () => {
     { exitedBlockIds: [], updatedBlocks: {} },
     { exitedBlockIds: null, updatedBlocks: null },
     { exitedBlockIds: [] },
+    { exitedBlockIds: [], updatedBlocks: [null] },
+    { exitedBlockIds: [], updatedBlocks: [{}] },
+    { exitedBlockIds: [], updatedBlocks: [{ id: 1 }] },
+    { exitedBlockIds: [1], updatedBlocks: [] },
+    { exitedBlockIds: [null], updatedBlocks: [] },
     null,
     [],
   ])("should ignore payload %j", (data) => {
