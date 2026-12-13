@@ -45,10 +45,20 @@ describe("$regex", () => {
     ["/aa", "(?<x>a)\\k<x>"],
     ["a".repeat(30), "(a|a)".repeat(30)],
     ["a".repeat(30), "a?".repeat(30) + "a".repeat(30)],
-    ["/react.html", ".*".repeat(6) + "l"],
+    ["/react.html", "/" + ".*".repeat(6) + "l"],
     ["/react.html", "\\S*".repeat(6) + "l"],
     ["a".repeat(20) + "!", "\\x61*a".repeat(6) + "!"],
     ["a".repeat(20) + "!", "\\u0061*a".repeat(6) + "!"],
+    // Each attempt of a large fixed count scans that many characters
+    ["a".repeat(100), "a.*.{999}"],
+    ["a".repeat(100), "a.*\\w{999,}"],
+    // The estimate of the repeated group overflows, then `{0}` multiplies it by zero
+    [
+      "a".repeat(15),
+      `(?:(?:(?:.*){1${"0".repeat(300)}}){1${"0".repeat(300)}}){0}${".*".repeat(12)}!`,
+    ],
+    // A modifier changes what the characters match, like `A` matching `a`
+    ["/" + "a".repeat(40), `(?i:${"a+A".repeat(4)})!`],
   ])("should return false and warn for %j with the slow regex %j", (value, regex) => {
     const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
     expect(matchers.$regex(value, regex)).toBe(false);
@@ -77,6 +87,9 @@ describe("$regex", () => {
     ["/a/b/c", "^(?:/[a-z])(?:/[a-z])(?:/[a-z])$"],
     [`/docs/${"a".repeat(5000)}`, "^/docs/.*"],
     [`/org/1/project/2/settings/${"a".repeat(5000)}`, "^/org/[^/]+/project/[^/]+/settings/.*$"],
+    // A leading `.*` doesn't change whether an unanchored pattern matches
+    [`/projects/42/settings?${"utm_source=newsletter&".repeat(6)}`, ".*/projects/.*/settings.*"],
+    [`/settings?tab=billing&${"utm=x&".repeat(20)}`, ".*\\?.*tab=billing.*"],
   ])("should still match %j with the regex %j", (value, regex) => {
     const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
     expect(matchers.$regex(value, regex)).toBe(true);

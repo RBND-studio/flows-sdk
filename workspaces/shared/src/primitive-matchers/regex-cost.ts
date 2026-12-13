@@ -27,7 +27,9 @@ const add = (a: RegexCost, b: RegexCost): RegexCost => ({ c: a.c + b.c, d: Math.
 const isOne = (cost: RegexCost): boolean => cost.c === 1 && cost.d === 0;
 
 const QUANTIFIER = /\{(\d+)(,(\d*))?\}/y;
-const NAMED_GROUP = /\?<(?![=!])[^>]*>/y;
+// `(?:`, lookahead and lookbehind assertions, and named groups. Modifiers like `(?i:` change what
+// the characters match, so they're refused.
+const GROUP_PREFIX = /\?(?:[:=!]|<[=!]|<[^>]*>)/y;
 // Escapes longer than one character, like `\x61` for `a`, are one term
 const ESCAPE = /\\(?:x[\da-f]{2}|u[\da-f]{4}|c[a-z]|0[0-7]{0,2}|.)/iy;
 
@@ -83,9 +85,10 @@ export const getRegexCost = (pattern: string): RegexCost | null => {
     if (char === "(") {
       i++;
       if (pattern[i] === "?") {
-        NAMED_GROUP.lastIndex = i;
-        const named = NAMED_GROUP.exec(pattern);
-        i += named ? named[0].length : pattern.startsWith("?<", i) ? 3 : 2;
+        GROUP_PREFIX.lastIndex = i;
+        const prefix = GROUP_PREFIX.exec(pattern);
+        if (!prefix) throw new SlowPatternError();
+        i += prefix[0].length;
       }
       const inner = parseAlternation(false);
       i++;
@@ -118,7 +121,8 @@ export const getRegexCost = (pattern: string): RegexCost | null => {
    * Cost of a term followed by the `rest` of its sequence: each way the term can split the value
    * runs the rest again. A term that stops at one place runs the rest once, after backtracking over
    * up to `n` positions where nothing else matches. Reaching the last term of the pattern means the
-   * match succeeded, so it runs once in total.
+   * match succeeded, so it runs once in total. Each attempt of a count scans up to that many
+   * characters, `{999}` included.
    */
   const getTermCost = (
     term: Term,
@@ -128,6 +132,7 @@ export const getRegexCost = (pattern: string): RegexCost | null => {
   ): RegexCost => {
     const { quantifier } = term;
     if (!quantifier) return multiply(term.cost, rest);
+    if (quantifier.max === 0) return rest;
     if (!isOne(term.cost)) {
       if (quantifier.max === Infinity) throw new SlowPatternError();
       const repeated = {
@@ -136,10 +141,15 @@ export const getRegexCost = (pattern: string): RegexCost | null => {
       };
       return multiply(repeated, rest);
     }
-    if (quantifier.min === quantifier.max || atPatternEnd) return rest;
+    if (quantifier.min === quantifier.max) {
+      return quantifier.max === 1 ? rest : add({ c: quantifier.max, d: 0 }, rest);
+    }
+    if (atPatternEnd) return quantifier.min > 1 ? add({ c: quantifier.min, d: 0 }, rest) : rest;
+    if (stopsAtNext(term, next)) {
+      return add(quantifier.max === Infinity ? LINEAR : { c: quantifier.max, d: 0 }, rest);
+    }
     const splits =
       quantifier.max === Infinity ? LINEAR : { c: quantifier.max - quantifier.min + 1, d: 0 };
-    if (stopsAtNext(term, next)) return add(splits, rest);
     return multiply(splits, rest);
   };
 
@@ -188,5 +198,13 @@ export const getRegexCost = (pattern: string): RegexCost | null => {
  */
 export const MAX_REGEX_COST = 1_000_000;
 
+// Written as "not at most" so a cost that overflowed to NaN is refused too
 export const isRegexTooSlow = (cost: RegexCost | null, value: string): boolean =>
-  cost === null || cost.c * (value.length + 1) ** cost.d > MAX_REGEX_COST;
+  cost === null || !(cost.c * (value.length + 1) ** cost.d <= MAX_REGEX_COST);
+
+/**
+ * Removes a leading `.*` or `.*?` from a pattern. It doesn't change whether `test()` finds a match,
+ * since the pattern isn't anchored, but it makes the match and its estimate one degree cheaper.
+ */
+export const removeLeadingWildcards = (pattern: string): string =>
+  pattern.replace(/^(?:\.\*\??)+/, "");
