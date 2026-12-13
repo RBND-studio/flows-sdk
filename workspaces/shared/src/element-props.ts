@@ -37,9 +37,11 @@ const isBuiltInPrototype = (target: object): boolean =>
  * Block property keys are chosen by whoever edits components in Flows. Setting `innerHTML`,
  * `outerHTML`, `style`, `className`, `classList` or `id` on the element would let them write HTML
  * or CSS into the page, so those keys are only set when the component defines the property itself
- * (an accessor, a Lit `@property()` or a field defined on the instance). Read-only built-ins like
- * `dataset` throw when assigned and are never set, and neither are Lit `@state()` properties, which
- * are internal to the component, or `constructor`, which Lit reads the component's properties from.
+ * (an accessor, a Lit `@property()` or a field defined on the instance). Getters without a setter,
+ * like `dataset` or Lit's `updateComplete`, throw when assigned and are never set. Neither are
+ * methods of the component or of the browser's element classes, like `render` or `remove`, which
+ * Lit calls, Lit `@state()` properties, which are internal to the component, or `constructor`,
+ * which Lit reads the component's properties from.
  */
 export const isAssignableElementProperty = (element: Element, key: string): boolean => {
   if (key === "constructor") return false;
@@ -47,12 +49,37 @@ export const isAssignableElementProperty = (element: Element, key: string): bool
   if (elementProperties?.get(key)?.state) return false;
 
   const owner = findPropertyOwner(element, key);
-  if (owner === null || !isBuiltInPrototype(owner)) return true;
+  if (owner === null) return true;
   // Members of Object.prototype, from any realm, like `__proto__`
-  if (Object.getPrototypeOf(owner) === null || unsafeBuiltInProperties.has(key)) return false;
+  if (Object.getPrototypeOf(owner) === null) return false;
+  if (isBuiltInPrototype(owner) && unsafeBuiltInProperties.has(key)) return false;
 
   const descriptor = Object.getOwnPropertyDescriptor(owner, key);
-  return descriptor?.writable === true || descriptor?.set !== undefined;
+  if (descriptor?.set !== undefined) return true;
+  if (descriptor?.writable !== true) return false;
+  return owner === element || typeof descriptor.value !== "function";
+};
+
+const warnedRejectedProperties = new Set<string>();
+
+/**
+ * Assigns `value` to `key` on a component's element. A setter can still reject a value, like
+ * `contentEditable` for anything but its keywords, and then only that property is skipped, with a
+ * warning once.
+ */
+export const setElementProperty = (element: Element, key: string, value: unknown): void => {
+  try {
+    (element as unknown as Record<string, unknown>)[key] = value;
+  } catch (error) {
+    const tagName = element.tagName.toLowerCase();
+    const warningKey = `${tagName}.${key}`;
+    if (warnedRejectedProperties.has(warningKey)) return;
+    warnedRejectedProperties.add(warningKey);
+    log.warn(
+      `Property "${key}" wasn't set on <${tagName}>, the element rejected its value:`,
+      error,
+    );
+  }
 };
 
 const warnedProperties = new Set<string>();
