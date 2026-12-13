@@ -4,7 +4,6 @@ export default defineConfig((options) => {
   const isDevelopment = options.env?.NODE_ENV === "development";
 
   const base: Options = {
-    entry: ["src/index.ts"],
     platform: "browser",
     loader: {
       ".css": "text",
@@ -23,7 +22,10 @@ export default defineConfig((options) => {
   return [
     {
       ...base,
+      entry: ["src/index.ts", "src/sanitize.ts"],
       format: ["cjs", "esm"],
+      // Both entries share code, so the cjs build needs chunks too, not only the esm one
+      splitting: true,
       dts: {
         compilerOptions: {
           paths: {
@@ -34,6 +36,8 @@ export default defineConfig((options) => {
     },
     {
       ...base,
+      // One `flows_js` global for CDN users, `@flows/js/sanitize` included
+      entry: { index: "src/cdn.ts" },
       format: ["iife"],
       globalName: "flows_js",
       minify: true,

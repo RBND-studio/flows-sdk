@@ -39,7 +39,6 @@
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
     "clsx": "^2.1.1",
-    "dompurify": "^3.5.1",
     "es-toolkit": "^1.53.2",
     "lit": "^3.3.3"
   },
@@ -54,7 +53,7 @@
     "vitest": "^5.1.1"
   },
   "peerDependencies": {
-    "@flows/js": ">=1.18.0"
+    "@flows/js": ">=2.0.0"
   },
   "exports": {
     ".": {

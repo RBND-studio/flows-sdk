@@ -117,7 +117,7 @@ export interface FlowsOptions {
   /**
    * HTML allowed in content from Flows: the title, body and description fields rendered by the
    * built-in components from `@flows/js-components`. Everything else is removed before rendering.
-   * Your own components can apply the same rules with `sanitizeHtml` from `@flows/js-components`.
+   * Your own components can apply the same rules with `sanitizeHtml` from `@flows/js/sanitize`.
    *
    * Presets:
    * - `"none"`: no HTML. Tags are removed, line breaks are kept and the text is shown as it is.
@@ -187,7 +187,7 @@ export interface FlowsOptions {
    * Covers button and action URLs and survey link and end screen URLs in component props, and links
    * in HTML rendered by the built-in components from `@flows/js-components` of the same release.
    * Your own components must check URLs and HTML they render with `getSafeUrl` and `sanitizeHtml`
-   * from `@flows/js-components`. Images are not affected.
+   * from `@flows/js/sanitize`. Images are not affected.
    *
    * When not set, links can point to any domain. An empty array allows only relative links.
    *

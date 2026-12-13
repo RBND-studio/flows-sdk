@@ -1,37 +1,9 @@
-import {
-  createHtmlSanitizer,
-  markComponentsSanitizeHtml,
-  type SanitizeHtmlOptions,
-} from "@flows/shared";
-import DOMPurify from "dompurify";
-
-const sanitize = createHtmlSanitizer(DOMPurify);
+import { sanitizeHtml as sanitizeHtmlFromSdk } from "@flows/js/sanitize";
+import { markComponentsSanitizeHtml } from "@flows/shared";
 
 // Lets `@flows/js` know that this version applies `htmlAllowlist` and `allowedLinkDomains`
 markComponentsSanitizeHtml();
 
-/**
- * Sanitizes HTML from Flows with the same rules as the built-in components: the `htmlAllowlist` and
- * `allowedLinkDomains` options set in `init()`, unless `options` overrides them.
- *
- * Use it in your own components for every string from Flows that you render as HTML. Without it,
- * content from Flows can run scripts in your app.
- *
- * Returns an empty string where HTML can't be sanitized, for example during server rendering.
- *
- * @example
- * ```ts
- * import { sanitizeHtml } from "@flows/js-components";
- *
- * // Lit
- * html`<div>${unsafeHTML(sanitizeHtml(this.body))}</div>`;
- *
- * // DOM
- * element.innerHTML = sanitizeHtml(body);
- *
- * // Your own rules for this component
- * sanitizeHtml(body, { htmlAllowlist: "strict" });
- * ```
- */
-export const sanitizeHtml = (html: string, options?: SanitizeHtmlOptions): string =>
-  sanitize(html, options);
+// A local binding, not a re-export: the components import it from here, so bundlers keep this
+// module and the call above
+export const sanitizeHtml = sanitizeHtmlFromSdk;

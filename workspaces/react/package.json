@@ -53,10 +53,16 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
+    },
+    "./sanitize": {
+      "types": "./dist/sanitize.d.ts",
+      "import": "./dist/sanitize.mjs",
+      "require": "./dist/sanitize.js"
     }
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "dompurify": "^3.5.1",
     "es-toolkit": "^1.53.2"
   }
 }

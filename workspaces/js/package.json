@@ -35,6 +35,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
+    },
+    "./sanitize": {
+      "types": "./dist/sanitize.d.ts",
+      "import": "./dist/sanitize.mjs",
+      "require": "./dist/sanitize.js"
     }
   },
   "sideEffects": false,
@@ -59,6 +64,7 @@
     "@lit-labs/preact-signals": "^1.0.3",
     "@preact/signals-core": "^1.14.5",
     "clsx": "^2.1.1",
+    "dompurify": "^3.5.1",
     "es-toolkit": "^1.53.2",
     "lit": "^3.3.3"
   }

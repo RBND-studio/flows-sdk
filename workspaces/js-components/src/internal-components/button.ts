@@ -1,4 +1,5 @@
-import { getSafeUrl, isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
+import { getSafeUrl } from "@flows/js";
+import { isInternalLink, type ButtonSize, type ButtonVariant } from "@flows/shared";
 import { clsx } from "clsx";
 import { type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";

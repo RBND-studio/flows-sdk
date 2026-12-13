@@ -283,6 +283,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      dompurify:
+        specifier: ^3.5.1
+        version: 3.5.1
       es-toolkit:
         specifier: ^1.53.2
         version: 1.53.2
@@ -320,9 +323,6 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
-      dompurify:
-        specifier: ^3.5.1
-        version: 3.5.1
       es-toolkit:
         specifier: ^1.53.2
         version: 1.53.2
@@ -360,6 +360,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      dompurify:
+        specifier: ^3.5.1
+        version: 3.5.1
       es-toolkit:
         specifier: ^1.53.2
         version: 1.53.2
@@ -397,15 +400,9 @@ importers:
       '@floating-ui/react-dom':
         specifier: ^2.1.9
         version: 2.1.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@flows/react':
-        specifier: '>=1.18.0'
-        version: 1.18.0(react@19.3.1)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
-      dompurify:
-        specifier: ^3.5.1
-        version: 3.5.1
       es-toolkit:
         specifier: ^1.53.2
         version: 1.53.2
@@ -413,6 +410,9 @@ importers:
         specifier: '>=17.0.2'
         version: 19.3.1
     devDependencies:
+      '@flows/react':
+        specifier: workspace:*
+        version: link:../react
       '@flows/shared':
         specifier: workspace:*
         version: link:../shared
@@ -1005,11 +1005,6 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
-
-  '@flows/react@1.18.0':
-    resolution: {integrity: sha512-wiqTzaExWrafjXsn8SPeaveubXB0mrMKFf2ENKMQnl0m3O4D3MhLvp5VRrv3pG8WDMFDa0YwbJ4GaYR9swsdyg==}
-    peerDependencies:
-      react: '>=17.0.2'
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -3183,12 +3178,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
-
-  '@flows/react@1.18.0(react@19.3.1)':
-    dependencies:
-      clsx: 2.1.1
-      es-toolkit: 1.53.2
-      react: 19.3.1
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
