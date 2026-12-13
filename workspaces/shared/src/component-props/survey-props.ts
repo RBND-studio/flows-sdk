@@ -26,6 +26,21 @@ const getDisplayType = (displayType?: string): RatingDisplayType => {
   return displayType as RatingDisplayType;
 };
 
+// Rating scales have a few options, a huge range from Flows would render millions of buttons
+const MAX_RATING_OPTIONS = 100;
+
+/**
+ * Returns the bounds of a rating question, `1` to `5` by default, with at most 100 options.
+ */
+export const getRatingBounds = (
+  minValue: unknown,
+  maxValue: unknown,
+): { minValue: number; maxValue: number } => {
+  const min = typeof minValue === "number" && Number.isSafeInteger(minValue) ? minValue : 1;
+  const max = typeof maxValue === "number" && Number.isSafeInteger(maxValue) ? maxValue : 5;
+  return { minValue: min, maxValue: Math.min(max, min + MAX_RATING_OPTIONS - 1) };
+};
+
 export const createSurveyComponentProps = (props: {
   block: Block;
   removeBlock: (blockId: string) => void;
@@ -135,8 +150,7 @@ export const createSurveyComponentProps = (props: {
         ...questionBase,
         type: "rating",
         displayType: getDisplayType(question.displayType),
-        minValue: question.minValue ?? 1,
-        maxValue: question.maxValue ?? 5,
+        ...getRatingBounds(question.minValue, question.maxValue),
         lowerBoundLabel: template(question.lowerBoundLabel ?? "", props.userProperties),
         upperBoundLabel: template(question.upperBoundLabel ?? "", props.userProperties),
         setValue: (value) => surveyState?.updateQuestion(question.id, { textResponse: value }),
