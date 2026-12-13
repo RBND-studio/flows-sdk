@@ -103,7 +103,7 @@ const run = (packageName: string) => {
         componentType: "BasicsV2Modal",
         page_targeting_operator: "regex",
         // Backtracks for minutes on a short pathname that doesn't contain "x"
-        page_targeting_values: [".*".repeat(60) + "x"],
+        page_targeting_values: ["/" + ".*".repeat(60) + "x"],
       }),
       getCardBlock(),
     ]);

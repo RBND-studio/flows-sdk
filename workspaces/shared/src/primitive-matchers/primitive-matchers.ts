@@ -1,5 +1,5 @@
 import { log } from "../log";
-import { getRegexCost, isRegexTooSlow, type RegexCost } from "./regex-cost";
+import { getRegexCost, isRegexTooSlow, removeLeadingWildcards, type RegexCost } from "./regex-cost";
 
 export type PrimitiveValue = string | number | boolean | null;
 /**
@@ -26,11 +26,11 @@ const warnRegex = (message: string, pattern: string): void => {
   log.warn(message, pattern);
 };
 
-const compileRegex = (pattern: string): RegExp | null => {
+const compileRegex = (pattern: string, regex: string): RegExp | null => {
   try {
     return new RegExp(pattern);
   } catch {
-    warnRegex("Invalid regular expression, the condition doesn't match:", pattern);
+    warnRegex("Invalid regular expression, the condition doesn't match:", regex);
     return null;
   }
 };
@@ -51,9 +51,10 @@ export const $regex = (value?: unknown, regex?: string | string[]): boolean => {
   if (!regex) return true;
   if (Array.isArray(regex)) return regex.some((r) => $regex(value, r));
   if (typeof value !== "string") return false;
-  const compiled = compileRegex(regex);
+  const pattern = removeLeadingWildcards(regex);
+  const compiled = compileRegex(pattern, regex);
   if (!compiled) return false;
-  if (isRegexTooSlow(getCachedRegexCost(regex), value)) {
+  if (isRegexTooSlow(getCachedRegexCost(pattern), value)) {
     warnRegex("Regular expression could take too long to run, the condition doesn't match:", regex);
     return false;
   }
