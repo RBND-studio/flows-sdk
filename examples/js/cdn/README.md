@@ -1,3 +1,5 @@
+<!-- cspell:words dgst -->
+
 # Flows JavaScript CDN example
 
 An example project showcasing how to use Flows with JavaScript loaded from CDN to build product adoption experiences.
@@ -11,6 +13,21 @@ This example is basic HTML page extended with the [`@flows/js`](https://www.npmj
 ### Setup
 
 The Flows packages are linked from CDN in [`index.html`](./index.html) and subsequently initialized in [`flows.js`](./flows.js). At the top of `flows.js` we are destructuring `flows_js` and `flows_js_components` exactly like we would import from `@flows/js` and `@flows/js-component` while using NPM. For the components to show up `<flows-floating-blocks>` element is added in `index.html`.
+
+### Subresource Integrity
+
+Every file loaded from the CDN is pinned to an exact version and has an integrity hash, so the browser refuses to run a file that doesn't match, for example if the CDN serves something else:
+
+- The scripts and the stylesheet in [`index.html`](./index.html) have an `integrity` attribute with `crossorigin="anonymous"`.
+- The Lit module that [`banner.js`](./banner.js) and [`tour-banner.js`](./tour-banner.js) import gets its hash from the import map in `index.html`, because an `import` statement can't carry an `integrity` attribute.
+
+When you change a version, update its hash too:
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/npm/@flows/js@1.24.4/dist/index.global.js | openssl dgst -sha384 -binary | openssl base64 -A
+```
+
+Prefix the output with `sha384-`. If your page has a Content Security Policy, the inline import map needs to be allowed too, for example with its hash in `script-src`.
 
 ### Pre-built components
 
