@@ -46,9 +46,16 @@ jobs:
       - run: pnpm install
       - run: pnpm lint
 
-  playwright:
-    timeout-minutes: 60
+  playwright-browser:
+    name: playwright (${{ matrix.project }})
+    timeout-minutes: 30
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit]
+    env:
+      PROJECT: ${{ matrix.project }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,11 +65,24 @@ jobs:
           node-version: 26
       - run: corepack enable pnpm
       - run: pnpm install
-      - run: pnpm e2e playwright:install
-      - run: pnpm e2e playwright
+      - run: pnpm e2e playwright:install "$PROJECT"
+      - run: pnpm e2e playwright --project="$PROJECT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: test-results
-          path: workspaces/e2e/test-results/
+          name: playwright-${{ matrix.project }}
+          path: |
+            workspaces/e2e/playwright-report/
+            workspaces/e2e/test-results/
           retention-days: 30
+
+  # Required status check on main: keep this job name. It runs even when a browser job fails or
+  # is cancelled, because a skipped required check counts as passed.
+  playwright:
+    if: ${{ always() }}
+    needs: playwright-browser
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.playwright-browser.result }}

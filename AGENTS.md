@@ -27,10 +27,10 @@ How the pieces fit:
 
 ## Setup
 
-- Node `^26` (`.nvmrc`; `engineStrict` is on, so pnpm refuses other versions). Node 26 no longer bundles Corepack, so get pnpm with `npm install -g corepack && corepack enable pnpm` (the version comes from `packageManager`).
+- Node `^26` (`.nvmrc`; `engineStrict` is on, so pnpm refuses other versions). Node 26 no longer bundles Corepack, so get pnpm with `npm install -g corepack && corepack enable pnpm` (the version comes from `packageManager`). Check that `pnpm -v` prints that version: an older global pnpm earlier in `PATH` rewrites `pnpm-lock.yaml` on `pnpm install` and resolves other dependency versions.
 - `pnpm install` from the root. It also builds every published package (each package's `prepare` script runs its build).
 - **Build before `tsc` or e2e.** `js-components` and the e2e app resolve the other `@flows/*` packages through their built `dist/` folders, so after changing source or public types run `pnpm build`, or keep `pnpm -r --parallel dev` running (tsup watch for all four published packages, each also watching `shared` and `styles`).
-- First e2e run: `pnpm e2e playwright:install` downloads chromium, firefox and webkit plus their OS dependencies.
+- First e2e run: `pnpm e2e playwright:install` downloads chromium, firefox and webkit plus their OS dependencies (`pnpm e2e playwright:install firefox` installs one). Run it again whenever `@playwright/test` changes version: with older browsers every test fails on a missing executable.
 
 ## Commands
 
@@ -86,10 +86,10 @@ Every behavior change needs a test. Unit tests where the logic is pure, e2e for 
 - **E2E (Playwright)** in `workspaces/e2e/tests` (component specs in `tests/components/`). The pattern every spec follows:
   - Tests are defined inside `const run = (packageName: string) => { ... }` and executed with `run("js"); run("react");`. Test names look like `${packageName} - should render ...`; tests visit `/${packageName}.html`.
   - A `test.beforeEach` mocks the websocket: `page.routeWebSocket((url) => url.pathname === "/ws/sdk/block-updates", () => {})`. Without it, specs get flaky.
-  - Mock blocks with `mockBlocksEndpoint(page, blocks, options)` and build fixtures with `getBlock`, `getTour`, `getTourStep` from `tests/utils.ts`. Assert outgoing calls with `page.waitForRequest(...)` on the `/v2/sdk/*` URL and request body.
+  - Mock blocks with `mockBlocksEndpoint(page, blocks, options)` and build fixtures with `getBlock`, `getTour`, `getTourStep` from `tests/utils.ts`. Assert outgoing calls with `page.waitForRequest(...)` on the `/v2/sdk/*` URL and request body. Rendering a block sends a `block-activated` event at an unpredictable moment, so match events by body, never count every `/v2/sdk/events` request. To prove an action sends no event, trigger a later event and wait for it: the event queue sends events one at a time, in order. `toBeHidden()` right after `page.goto` passes before the SDK has loaded its blocks, so open the page with `gotoAndWaitForBlocks(page, url)` from `tests/utils.ts` before asserting that something stays hidden or clicking a tour trigger.
   - The test app in `workspaces/e2e/pages/` takes query parameters (`apiUrl`, `customFetch`, `language`, `organizationId`, `slotLimit`, `customNavigation`, `signature`, `noUserId` (React page only), ...). Add a parameter there rather than a new page when a test needs different init options, and wire it in both `js.ts` and `react.tsx`.
   - `tests/websocket.spec.ts` has one test that talks to the real API and needs network access.
-- CI runs e2e on chromium, firefox and webkit with retries. Locally, run your specs on chromium at least, and on all three for anything layout or event related.
+- CI (`.github/workflows/code-checks.yml`) runs e2e in one job per browser, with 4 workers and one retry. A test that passes only on retry is reported as flaky in the PR annotations, not hidden. Each job uploads its HTML report and the traces of failed attempts as the `playwright-<browser>` artifact. `playwright` is a required check on `main`: it is the final job that fails when any browser job fails, so keep its name. Locally, run your specs on chromium at least, and on all three for anything layout or event related.
 
 ## Definition of done
 
