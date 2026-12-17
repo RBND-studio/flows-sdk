@@ -62,7 +62,7 @@
   },
   "dependencies": {
     "@lit-labs/preact-signals": "^1.0.3",
-    "@preact/signals-core": "^1.14.5",
+    "@preact/signals-core": "^1.15.0",
     "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
     "es-toolkit": "^1.53.2",
