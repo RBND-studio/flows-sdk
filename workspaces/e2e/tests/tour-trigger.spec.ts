@@ -1,7 +1,7 @@
 import type { Block, TourTrigger, TourTriggerExpression, TourTriggerType } from "@flows/shared";
 import test, { expect } from "@playwright/test";
 import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "./utils";
+import { gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -149,7 +149,7 @@ const run = (packageName: string) => {
     test(`${packageName} - click`, async ({ page }) => {
       const tour = getTour({ tour_trigger: [{ type: "click", value: "h1" }] });
       await mockBlocksEndpoint(page, [tour]);
-      await page.goto(`/${packageName}.html`);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await page.locator("h1").click();
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
@@ -189,7 +189,7 @@ const run = (packageName: string) => {
           ],
         }),
       ]);
-      await page.goto(`/${packageName}.html`);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await page.locator("h1").click();
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
@@ -285,7 +285,7 @@ const run = (packageName: string) => {
     test(`${packageName} - click`, async ({ page }) => {
       const block = getSurvey([{ type: "click", value: "h1" }]);
       await mockBlocksEndpoint(page, [block]);
-      await page.goto(`/${packageName}.html`);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await page.locator("h1").click();
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
@@ -320,7 +320,7 @@ const run = (packageName: string) => {
           { type: "navigation", operator: "eq", values: [`/${packageName}.html`] },
         ]),
       ]);
-      await page.goto(`/${packageName}.html`);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await page.locator("h1").click();
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
@@ -376,7 +376,7 @@ const run = (packageName: string) => {
     test(`${packageName} - should save running surveys to sessionStorage`, async ({ page }) => {
       const block = getSurvey([{ type: "click", value: "h1" }]);
       await mockBlocksEndpoint(page, [block]);
-      await page.goto(`/${packageName}.html`);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await page.locator("h1").click();
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
@@ -389,7 +389,7 @@ const run = (packageName: string) => {
     test(`${packageName} - should be hidden with different block state ID`, async ({ page }) => {
       const block = getSurvey([{ type: "click", value: "h1" }]);
       await mockBlocksEndpoint(page, [block]);
-      await page.goto(`/${packageName}.html`);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await page.locator("h1").click();
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
