@@ -46,7 +46,7 @@ jobs:
       - run: pnpm install
       - run: pnpm lint
 
-  playwright-browser:
+  playwright:
     name: playwright (${{ matrix.project }})
     timeout-minutes: 30
     runs-on: ubuntu-latest
@@ -76,13 +76,13 @@ jobs:
             workspaces/e2e/test-results/
           retention-days: 30
 
-  # Required status check on main: keep this job name. It runs even when a browser job fails or
-  # is cancelled, because a skipped required check counts as passed.
-  playwright:
+  # The only required status check on main, so jobs can change without editing the ruleset. Every
+  # job goes in `needs`. `always()` keeps it from being skipped when a job fails, because a skipped
+  # required check counts as passed.
+  checks:
     if: ${{ always() }}
-    needs: playwright-browser
+    needs: [tsc, test, lint, playwright]
     runs-on: ubuntu-latest
     steps:
-      - run: test "$RESULT" = success
-        env:
-          RESULT: ${{ needs.playwright-browser.result }}
+      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
