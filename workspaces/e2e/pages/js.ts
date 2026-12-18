@@ -168,6 +168,13 @@ class SanitizedHtml extends LitElement {
   }
 }
 
+// Counterpart of the React SpreadProps component, block properties are set on this element
+class SpreadProps extends LitElement {
+  render() {
+    return html`<div class="spread-props"></div>`;
+  }
+}
+
 const onNavigate: OnNavigate = (href, event) => {
   event.preventDefault();
   const to = href.startsWith("/") ? href : `/${href}`;
@@ -198,6 +205,7 @@ const components = {
   StateMemory,
   Action,
   SanitizedHtml,
+  SpreadProps,
 };
 const tourComponents = {
   ..._tourComponents,

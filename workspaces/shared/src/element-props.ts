@@ -110,3 +110,31 @@ export const getAssignableElementProps = (
   }
   return result;
 };
+
+// React reads `key` and `ref` from props itself (a string `ref` throws in React 17 and 18), and a
+// component that passes its props to an element would render `dangerouslySetInnerHTML` as HTML
+const REACT_RESERVED_PROPS = ["key", "ref", "dangerouslySetInnerHTML"];
+
+const warnedReactProps = new Set<string>();
+
+/**
+ * Returns `props` without the properties React reserves: `key`, `ref` and `dangerouslySetInnerHTML`.
+ * Block property keys are chosen by whoever edits components in Flows, so they can't be used to pass
+ * these to React. Warns once about each one left out.
+ */
+export const omitReactReservedProps = <T extends object>(props: T): T => {
+  if (!REACT_RESERVED_PROPS.some((key) => Object.prototype.hasOwnProperty.call(props, key)))
+    return props;
+
+  const result = { ...props } as Record<string, unknown>;
+  for (const key of REACT_RESERVED_PROPS) {
+    if (!Object.prototype.hasOwnProperty.call(result, key)) continue;
+    delete result[key];
+    if (warnedReactProps.has(key)) continue;
+    warnedReactProps.add(key);
+    log.warn(
+      `Property "${key}" wasn't passed to the component: React reserves it. Rename the property in Flows.`,
+    );
+  }
+  return result as T;
+};

@@ -77,6 +77,19 @@ const run = (packageName: string) => {
     await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     await expect(page.getByText("World", { exact: true })).toBeHidden();
   });
+  test(`${packageName} - should keep the tour component mounted between steps`, async ({
+    page,
+  }) => {
+    await mockBlocksEndpoint(page, [getTour({ tourBlocks: tourSteps })]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    const modal = page.locator(".flows_basicsV2_modal_modal");
+    await modal.evaluate((element) => element.setAttribute("data-first-step", ""));
+    await page.getByText("Continue", { exact: true }).click();
+    await expect(page.getByText("World", { exact: true })).toBeVisible();
+    // A remounted component would render a new element without the attribute
+    await expect(modal).toHaveAttribute("data-first-step", "");
+  });
   test(`${packageName} - should be able to close the tour`, async ({ page }) => {
     await mockBlocksEndpoint(page, [getTour({ tourBlocks: tourSteps })]);
     await page.goto(`/${packageName}.html`);

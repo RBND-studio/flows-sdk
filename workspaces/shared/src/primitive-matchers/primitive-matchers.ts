@@ -1,3 +1,5 @@
+import { log } from "../log";
+
 export type PrimitiveValue = string | number | boolean | null;
 /**
  * Data types that can be compared.
@@ -15,11 +17,29 @@ const parseDate = (date: unknown): Date | null => {
   return new Date(parsed);
 };
 
+const warnedRegexes = new Set<string>();
+
+const compileRegex = (pattern: string): RegExp | null => {
+  try {
+    return new RegExp(pattern);
+  } catch {
+    if (!warnedRegexes.has(pattern)) {
+      warnedRegexes.add(pattern);
+      log.warn("Invalid regular expression, the condition doesn't match:", pattern);
+    }
+    return null;
+  }
+};
+
+/**
+ * An invalid pattern never matches. Patterns come from Flows, they must not throw where the SDK
+ * evaluates them (during React render, for example).
+ */
 export const $regex = (value?: unknown, regex?: string | string[]): boolean => {
   if (!regex) return true;
   if (Array.isArray(regex)) return regex.some((r) => $regex(value, r));
   if (typeof value !== "string") return false;
-  return new RegExp(regex).test(value);
+  return compileRegex(regex)?.test(value) ?? false;
 };
 export const $eq = (value?: unknown, expected?: PrimitiveValue | PrimitiveValue[]): boolean => {
   if (expected === undefined) return true;

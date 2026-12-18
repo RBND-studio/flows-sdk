@@ -1,9 +1,10 @@
+import { querySelectorSafe } from "@flows/shared";
 import { useState, useEffect } from "react";
 
 const querySelector = <E extends Element = Element>(selector: string): E | null => {
   if (typeof window === "undefined") return null;
 
-  return document.querySelector(selector);
+  return querySelectorSafe<E>(selector);
 };
 
 /**
@@ -28,7 +29,7 @@ export function useQuerySelector<T extends Element>(selector?: string | null): T
 
     // Function to update the element reference
     const updateElement = (): void => {
-      const foundElement = document.querySelector<T>(selector);
+      const foundElement = querySelectorSafe<T>(selector);
       setElement((prev) => (prev !== foundElement ? foundElement : prev));
     };
 
