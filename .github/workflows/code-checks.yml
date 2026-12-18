@@ -77,12 +77,14 @@ jobs:
           retention-days: 30
 
   # The only required status check on main, so jobs can change without editing the ruleset. Every
-  # job goes in `needs`. `always()` keeps it from being skipped when a job fails, because a skipped
-  # required check counts as passed.
+  # job goes in `needs`, and it fails unless all of them succeeded, skipped ones included. `always()`
+  # keeps it from being skipped when a job fails, because a skipped required check counts as passed.
   checks:
     if: ${{ always() }}
     needs: [tsc, test, lint, playwright]
     runs-on: ubuntu-latest
     steps:
-      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      - if: >-
+          ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') ||
+          contains(needs.*.result, 'skipped') }}
         run: exit 1
