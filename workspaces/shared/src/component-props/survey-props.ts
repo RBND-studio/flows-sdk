@@ -1,5 +1,6 @@
 import { createComponentProps } from "./component-props";
 import { template } from "../template";
+import { isHtmlProperty } from "../html-properties";
 import { getSafeUrl } from "../url";
 import type { Block, ComponentProps, SurveyComponentProps, UserProperties } from "../types";
 import type { QuestionState } from "./survey-state";
@@ -115,8 +116,12 @@ export const createSurveyComponentProps = (props: {
   const questions = survey.questions.map((question): SurveyQuestion | null => {
     const questionBase: QuestionBase<SurveyQuestionType> = {
       id: question.id,
-      title: template(question.title, props.userProperties),
-      description: template(question.description, props.userProperties),
+      title: template(question.title, props.userProperties, {
+        html: isHtmlProperty(block.componentType, "questions.title"),
+      }),
+      description: template(question.description, props.userProperties, {
+        html: isHtmlProperty(block.componentType, "questions.description"),
+      }),
       type: question.type as SurveyQuestionType,
       optional: question.optional,
     };
