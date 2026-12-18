@@ -121,7 +121,7 @@ Before you report a change as finished:
 - Commit messages and PR titles are checked by commitlint (Conventional Commits, header at most 100 characters). Allowed scopes: `js`, `js-components`, `react`, `react-components`. **The scope is the published packages whose bundle changes**, comma separated: a fix in `shared` that ships in both SDKs is `fix(js,react): jitter websocket reconnect delay`. Changes that ship nothing (e2e tests, examples, CI, docs) have no scope: `test: ...`, `chore: ...`, `docs: ...`. PRs target `main` and are squash merged.
 - Fill in the PR template: TSDoc and exported types, tests, manual check in each SDK for larger UI changes, security review, linked issue, docs.
 - **Never bump versions or edit changelogs in a PR.** Releases are a manual GitHub Actions run per package by a maintainer. The changelog lives on flows.sh/changelog.
-- After a release, example apps (and the pinned CDN versions in `examples/js/cdn`) are bumped by hand in a separate `chore:` PR.
+- After a release, example apps (and the pinned CDN versions in `examples/js/cdn`, together with their `integrity` hashes: see that example's README) are bumped by hand in a separate `chore:` PR.
 - The `pre-push` hook runs `pnpm pre-push`. Never bypass hooks with `--no-verify`.
 
 ## Keeping these guides current
