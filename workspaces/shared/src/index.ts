@@ -5,6 +5,7 @@ export * from "./component-props";
 export * from "./components-support";
 export * from "./components/tooltip";
 export * from "./debug";
+export * from "./element-props";
 export * from "./event-queue";
 export * from "./language";
 export * from "./link-domains";

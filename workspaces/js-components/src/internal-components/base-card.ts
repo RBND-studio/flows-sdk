@@ -1,6 +1,7 @@
 import { type Action } from "@flows/shared";
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { html, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../icons/close-16";
 import { ActionButton } from "./action-button";
@@ -39,7 +40,13 @@ export const BaseCard = (props: Props): TemplateResult => {
   })();
 
   return html`
-    <div class="flows_basicsV2_card" style="max-width: ${cardWidth}">
+    <div
+      class="flows_basicsV2_card"
+      ${ref((element) => {
+        // CSSOM drops invalid values, so extra declarations in the width are never applied
+        if (element instanceof HTMLElement) element.style.maxWidth = cardWidth ?? "";
+      })}
+    >
       ${Text({ variant: "title", className: "flows_basicsV2_card_title", children: props.title })}
       ${Text({
         variant: "body",
