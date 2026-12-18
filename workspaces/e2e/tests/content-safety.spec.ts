@@ -1,3 +1,4 @@
+// cspell:words avascript
 import type { Block } from "@flows/shared";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "crypto";
@@ -588,3 +589,207 @@ const runElementProperties = (packageName: string) => {
 
 runElementProperties("js");
 runElementProperties("react");
+
+// Known mutation XSS and parser differential payloads. Each one runs `alert` if it survives, or
+// leaves a `javascript:` URL that runs on click.
+const SCRIPT_PAYLOADS = [
+  `<noscript><p title="</noscript><img src=x onerror=alert('noscript')>">`,
+  `<math><mtext><table><mglyph><style><img src=x onerror=alert('mglyph')>`,
+  `<svg></p><style><a id="</style><img src=x onerror=alert('svg-style')>">`,
+  `<form><math><mtext></form><form><mglyph><style></math><img src=x onerror=alert('form')>`,
+  `<!--><img src=x onerror=alert('comment')>-->`,
+  `<!-- --!><img src=x onerror=alert('comment-bang')> -->`,
+  `<?xml-stylesheet ><img src=x onerror=alert('pi')>?>`,
+  `<![CDATA[ ><img src=x onerror=alert('cdata')> ]]>`,
+  `<svg><a><animate attributeName="href" values="javascript:alert('animate')"/><text y="20">x</text></a></svg>`,
+  `<svg><use href="data:image/svg+xml,<svg id='x' xmlns='http://www.w3.org/2000/svg'><image href='x' onerror='alert(1)'/></svg>#x"/></svg>`,
+  `<math href="javascript:alert('math')">x</math>`,
+  `<select><button><selectedcontent></selectedcontent></button><option><img src=x onerror=alert('selectedcontent')></option></select>`,
+  `<template><img src=x onerror=alert('template')></template>`,
+  `<a href="&#x6a;avascript&colon;alert('entities')">x</a>`,
+  `<a href="&#0000106avascript:alert('padded')">x</a>`,
+  `<details open ontoggle=alert('toggle')>x</details>`,
+  `<p tabindex=1 autofocus onfocus=alert('focus') style="transition:outline 1s" ontransitionend=alert('transition')>x</p>`,
+  `${"<div>".repeat(600)}<img src=x onerror=alert('depth')>`,
+];
+
+const runMutationXss = (packageName: string) => {
+  for (const htmlAllowlist of ["default", "strict", "relaxed", "deprecated"]) {
+    test(`${packageName} - ${htmlAllowlist} allowlist doesn't run scripts from mutation payloads`, async ({
+      page,
+    }) => {
+      const dialogs = collectDialogs(page);
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      // One card per payload: in a shared body, an unclosed payload would swallow the ones after it
+      await mockBlocksEndpoint(
+        page,
+        SCRIPT_PAYLOADS.map((payload) => getCardBlock({ body: `<p>Safe text</p>${payload}` })),
+      );
+      await page.goto(`/${packageName}.html?htmlAllowlist=${htmlAllowlist}`);
+
+      const cards = page.locator(".flows_basicsV2_card");
+      await expect(cards.filter({ hasText: "Safe text" })).toHaveCount(SCRIPT_PAYLOADS.length);
+      await expect(
+        cards.locator(
+          "[onerror], [onfocus], [ontoggle], [ontransitionend], script, iframe, animate, set",
+        ),
+      ).toHaveCount(0);
+      const javascriptUrls = await page.evaluate(() =>
+        Array.from(document.querySelectorAll(".flows_basicsV2_card *")).flatMap((element) =>
+          Array.from(element.attributes)
+            // Values are already entity decoded. The browser skips whitespace and control characters
+            // in a scheme, and CSS never runs `javascript:` URLs.
+            .filter(
+              (attribute) =>
+                attribute.name !== "style" &&
+                // oxlint-disable-next-line no-control-regex - the characters URL parsing strips
+                /javascript:/i.test(attribute.value.replace(/[\u0000-\u0020]/g, "")),
+            )
+            .map((attribute) => `${element.localName}[${attribute.name}=${attribute.value}]`),
+        ),
+      );
+      expect(javascriptUrls).toEqual([]);
+      await page.waitForTimeout(1500);
+      expect(dialogs).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+};
+
+runMutationXss("js");
+runMutationXss("react");
+
+// Wider than any component, one paints to the right of its container and one to the left unless the
+// container clips them
+const ESCAPE_PROBE =
+  '<div title="escape-right" style="width: 5000px; height: 40px; background-color: red">Right</div>' +
+  '<div title="escape-left" style="width: 3000px; height: 40px; margin-left: -3000px; background-color: red">Left</div>';
+
+const getComponentBlock = (
+  componentType: string,
+  data: Record<string, unknown>,
+  block: Partial<Block> = {},
+): Block => ({
+  id: randomUUID(),
+  workflowId: randomUUID(),
+  type: "component",
+  componentType,
+  componentLibraryName: "BasicsV2",
+  data,
+  exitNodes: [],
+  slottable: false,
+  ...block,
+});
+
+const runContainment = (packageName: string) => {
+  test(`${packageName} - content can't paint outside any built-in component`, async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await mockBlocksEndpoint(page, [
+      getComponentBlock(
+        "BasicsV2Card",
+        { title: "Card", body: ESCAPE_PROBE },
+        { slottable: true, slotId: "my-slot" },
+      ),
+      getComponentBlock("BasicsV2Tooltip", {
+        title: "Tooltip",
+        body: ESCAPE_PROBE,
+        targetElement: "h1",
+      }),
+      getComponentBlock("BasicsV2Hint", { title: "Hint", body: ESCAPE_PROBE, targetElement: "h2" }),
+      getComponentBlock(
+        "BasicsV2FloatingChecklist",
+        {
+          widgetTitle: "Checklist",
+          // On the left, so a point to the right of the item titles stays in the viewport
+          position: "bottom-left",
+          popupTitle: `Popup ${ESCAPE_PROBE}`,
+          popupDescription: ESCAPE_PROBE,
+          defaultOpen: true,
+          items: [{ title: `Item ${ESCAPE_PROBE}`, description: ESCAPE_PROBE }],
+        },
+        {
+          propertyMeta: [
+            {
+              type: "state-memory",
+              key: "items.0.completed",
+              value: false,
+              triggers: [{ type: "manual" }],
+            },
+          ],
+        },
+      ),
+      getComponentBlock(
+        "BasicsV2SurveyPopover",
+        {},
+        {
+          type: "survey",
+          blockStateId: randomUUID(),
+          survey: {
+            id: randomUUID(),
+            questions: [
+              {
+                id: randomUUID(),
+                type: "freeform",
+                title: `Question ${ESCAPE_PROBE}`,
+                description: ESCAPE_PROBE,
+                optional: false,
+              },
+            ],
+          },
+        },
+      ),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    // The components overlap, a pointer click could land on another one
+    await page.locator(".flows_basicsV2_hint_hotspot").dispatchEvent("click");
+    await page
+      .locator(".flows_basicsV2_floating_checklist_item_expand_button")
+      .dispatchEvent("click");
+    // Every place that renders HTML from Flows except the modal body, which the test above covers
+    await expect(page.locator("[title='escape-right']")).toHaveCount(9);
+    await page.waitForTimeout(500);
+
+    const { unchecked, escaped } = await page.evaluate(() => {
+      const unchecked: string[] = [];
+      const escaped: string[] = [];
+      for (const probe of document.querySelectorAll<HTMLElement>("[title^='escape-']")) {
+        const container = probe.parentElement!;
+        const side = `${container.className} ${probe.title}`;
+        const box = container.getBoundingClientRect();
+        const probeBox = probe.getBoundingClientRect();
+        const edge = probe.title === "escape-right" ? box.right : box.left;
+        // Nothing painted beyond an edge that is already off screen can be seen, like the right edge
+        // of a title that grows with its content inside a popover that clips it
+        if (edge <= 0 || edge >= window.innerWidth) continue;
+        const x = probe.title === "escape-right" ? box.right + 20 : box.left - 20;
+        const y = probeBox.top + probeBox.height / 2;
+        if (x <= 0 || x >= window.innerWidth || y <= 0 || y >= window.innerHeight) {
+          unchecked.push(side);
+          continue;
+        }
+        // Every element at the point, so a component on top can't hide a probe that escaped
+        const hits = document.elementsFromPoint(x, y);
+        if (hits.some((hit) => hit === probe || probe.contains(hit))) escaped.push(side);
+      }
+      return { unchecked, escaped };
+    });
+    expect(unchecked).toEqual([]);
+    expect(escaped).toEqual([]);
+    // Paint containment has no effect on inline boxes
+    const notContained = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>("[title='escape-right']")).flatMap(
+        (probe) => {
+          const style = getComputedStyle(probe.parentElement!);
+          return style.contain.includes("paint") && !["inline", "contents"].includes(style.display)
+            ? []
+            : [`${probe.parentElement!.className}: ${style.display} ${style.contain}`];
+        },
+      ),
+    );
+    expect(notContained).toEqual([]);
+  });
+};
+
+runContainment("js");
+runContainment("react");
