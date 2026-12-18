@@ -1,4 +1,5 @@
 import type { Config, DOMPurify, UponSanitizeAttributeHookEvent } from "dompurify";
+import { escapeHtml } from "./escape-html";
 import { log } from "./log";
 import {
   type AllowedLinkDomains,
@@ -300,14 +301,6 @@ const BLOCK_TEXT_TAGS: ReadonlySet<string> = new Set([
   "tr",
 ]);
 const NON_TEXT_TAGS: ReadonlySet<string> = new Set(["script", "style", "template", "noscript"]);
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 
 /**
  * The `none` preset: the text of the HTML, escaped, with `<br>` for line breaks and the ends of
