@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   getAssignableElementProps,
   isAssignableElementProperty,
+  omitReactReservedProps,
   setElementProperty,
 } from "./element-props";
 import { log } from "./log";
@@ -213,5 +214,26 @@ describe("getAssignableElementProps", () => {
     expect(warn.mock.calls[0]?.[0]).toContain('"innerHTML"');
     expect(warn.mock.calls[0]?.[0]).toContain("<test-plain-element>");
     expect(warn.mock.calls[1]?.[0]).toContain('"style"');
+  });
+});
+
+describe("omitReactReservedProps", () => {
+  it("should remove key, ref and dangerouslySetInnerHTML", () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    const props = {
+      title: "Title",
+      key: "key",
+      ref: "ref",
+      dangerouslySetInnerHTML: { __html: "<img src=x onerror=alert(1)>" },
+    };
+    expect(omitReactReservedProps(props)).toEqual({ title: "Title" });
+    expect(props.ref).toBe("ref");
+    expect(warn).toHaveBeenCalledTimes(3);
+    warn.mockRestore();
+  });
+
+  it("should return the same object when nothing is reserved", () => {
+    const props = { title: "Title", __flows: {} };
+    expect(omitReactReservedProps(props)).toBe(props);
   });
 });

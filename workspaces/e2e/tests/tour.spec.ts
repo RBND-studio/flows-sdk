@@ -77,6 +77,19 @@ const run = (packageName: string) => {
     await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     await expect(page.getByText("World", { exact: true })).toBeHidden();
   });
+  test(`${packageName} - should keep the tour component mounted between steps`, async ({
+    page,
+  }) => {
+    await mockBlocksEndpoint(page, [getTour({ tourBlocks: tourSteps })]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    const modal = page.locator(".flows_basicsV2_modal_modal");
+    await modal.evaluate((element) => element.setAttribute("data-first-step", ""));
+    await page.getByText("Continue", { exact: true }).click();
+    await expect(page.getByText("World", { exact: true })).toBeVisible();
+    // A remounted component would render a new element without the attribute
+    await expect(modal).toHaveAttribute("data-first-step", "");
+  });
   test(`${packageName} - should be able to close the tour`, async ({ page }) => {
     await mockBlocksEndpoint(page, [getTour({ tourBlocks: tourSteps })]);
     await page.goto(`/${packageName}.html`);
@@ -117,6 +130,7 @@ const run = (packageName: string) => {
     await eventReq2;
   });
   test(`${packageName} - should send tour heartbeat event`, async ({ page }) => {
+    await page.clock.install();
     const block = getTour({ tourBlocks: tourSteps, tourSessionEndAction: "cancel" });
     await mockBlocksEndpoint(page, [block]);
     await page.goto(`/${packageName}.html`);
@@ -131,6 +145,9 @@ const run = (packageName: string) => {
     });
     await page.getByText("Continue", { exact: true }).click();
     await expect(page.getByText("World", { exact: true })).toBeVisible();
+    // The first heartbeat goes out 1 second after load and only for a tour past its first step, so
+    // on a slow machine the click comes too late for it and the next one is a minute later
+    await page.clock.runFor(60_000);
     await eventReq;
   });
   test(`${packageName} - should send tour hint ending event on reload`, async ({

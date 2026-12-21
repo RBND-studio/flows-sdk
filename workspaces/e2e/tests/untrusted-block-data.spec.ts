@@ -1,0 +1,315 @@
+import type { Block, TourStep, TourTriggerExpression } from "@flows/shared";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { randomUUID } from "crypto";
+import { getTour, getTourStep, mockBlocksEndpoint } from "./utils";
+
+test.beforeEach(async ({ page }) => {
+  await page.routeWebSocket(
+    (url) => url.pathname === "/ws/sdk/block-updates",
+    () => {},
+  );
+});
+
+const getCardBlock = (): Block => ({
+  id: randomUUID(),
+  workflowId: randomUUID(),
+  type: "component",
+  componentType: "BasicsV2Card",
+  componentLibraryName: "BasicsV2",
+  slottable: true,
+  slotId: "my-slot",
+  data: { title: "Healthy card", body: "Card body" },
+  exitNodes: [],
+});
+
+const getComponentBlock = ({
+  componentType,
+  data = {},
+  page_targeting_operator,
+  page_targeting_values,
+}: {
+  componentType: string;
+  data?: Record<string, unknown>;
+  page_targeting_operator?: string;
+  page_targeting_values?: string[];
+}): Block => ({
+  id: randomUUID(),
+  workflowId: randomUUID(),
+  type: "component",
+  componentType,
+  data: { title: "Title", body: "Body", ...data },
+  exitNodes: [],
+  slottable: false,
+  page_targeting_operator,
+  page_targeting_values,
+});
+
+const getSurveyBlock = (tour_trigger: TourTriggerExpression[]): Block => ({
+  id: randomUUID(),
+  blockStateId: randomUUID(),
+  workflowId: randomUUID(),
+  type: "survey",
+  componentType: "BasicsV2SurveyPopover",
+  componentLibraryName: "BasicsV2",
+  data: {},
+  exitNodes: [],
+  slottable: false,
+  tour_trigger: { $and: tour_trigger },
+  survey: {
+    id: randomUUID(),
+    questions: [
+      { id: randomUUID(), type: "freeform", title: "Question", description: "", optional: false },
+    ],
+  },
+});
+
+const collectPageErrors = (page: Page): string[] => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+};
+
+// The host page keeps working and other blocks still render
+const expectHealthyPage = async (page: Page, errors: string[]): Promise<void> => {
+  await expect(page.getByRole("heading", { name: "heading 1" })).toBeVisible();
+  await expect(page.locator(".flows_basicsV2_card_title")).toHaveText("Healthy card");
+  // Clicking runs the click triggers of tours and surveys
+  await page.getByRole("heading", { name: "heading 1" }).click();
+  await page.waitForTimeout(250);
+  await expect(page.getByRole("heading", { name: "heading 1" })).toBeVisible();
+  expect(errors).toEqual([]);
+};
+
+const run = (packageName: string) => {
+  test(`${packageName} - invalid page targeting regex doesn't break the page`, async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({
+        componentType: "BasicsV2Modal",
+        page_targeting_operator: "regex",
+        page_targeting_values: ["("],
+      }),
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expectHealthyPage(page, errors);
+    await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveCount(0);
+  });
+
+  test(`${packageName} - invalid tour step page targeting regex doesn't break the page`, async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    const tourStep = getTourStep({});
+    tourStep.page_targeting_operator = "regex";
+    tourStep.page_targeting_values = ["[a-"];
+    await mockBlocksEndpoint(page, [getTour({ tourBlocks: [tourStep] }), getCardBlock()]);
+    await page.goto(`/${packageName}.html`);
+    await expectHealthyPage(page, errors);
+  });
+
+  for (const type of ["dom-element", "not-dom-element", "click"] as const) {
+    test(`${packageName} - invalid ${type} selector in a tour trigger doesn't break the page`, async ({
+      page,
+    }) => {
+      const errors = collectPageErrors(page);
+      await mockBlocksEndpoint(page, [
+        getTour({ tourBlocks: [getTourStep({})], tour_trigger: [{ type, value: "<invalid>" }] }),
+        getCardBlock(),
+      ]);
+      await page.goto(`/${packageName}.html`);
+      await expectHealthyPage(page, errors);
+      await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveCount(0);
+    });
+
+    test(`${packageName} - invalid ${type} selector in a survey trigger doesn't break the page`, async ({
+      page,
+    }) => {
+      const errors = collectPageErrors(page);
+      await mockBlocksEndpoint(page, [
+        getSurveyBlock([{ type, value: "<invalid>" }]),
+        getCardBlock(),
+      ]);
+      await page.goto(`/${packageName}.html`);
+      await expectHealthyPage(page, errors);
+      await expect(page.locator(".flows_basicsV2_survey_popover")).toHaveCount(0);
+    });
+  }
+
+  for (const interaction of ["dom-element", "not-dom-element", "click"] as const) {
+    test(`${packageName} - invalid selector in a tour ${interaction} wait doesn't break the page`, async ({
+      page,
+    }) => {
+      const errors = collectPageErrors(page);
+      const waitStep: TourStep = {
+        id: randomUUID(),
+        workflowId: randomUUID(),
+        type: "wait",
+        slottable: false,
+        data: {},
+        tourWait: { interaction, element: "<invalid>" },
+      };
+      await mockBlocksEndpoint(page, [
+        getTour({ tourBlocks: [waitStep, getTourStep({})] }),
+        getCardBlock(),
+      ]);
+      await page.goto(`/${packageName}.html`);
+      await expectHealthyPage(page, errors);
+    });
+  }
+
+  test(`${packageName} - invalid tooltip target doesn't break the page`, async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({
+        componentType: "BasicsV2Tooltip",
+        data: { targetElement: "<invalid>" },
+      }),
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expectHealthyPage(page, errors);
+    await expect(page.locator(".flows_basicsV2_tooltip_tooltip")).toHaveCount(0);
+  });
+
+  test(`${packageName} - invalid hint target doesn't break the page`, async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({
+        componentType: "BasicsV2Hint",
+        data: { targetElement: "h1:unknown-pseudo" },
+      }),
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expectHealthyPage(page, errors);
+    await expect(page.locator(".flows_basicsV2_hint_hotspot")).toHaveCount(0);
+  });
+
+  test(`${packageName} - component types named like object members don't break the page`, async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    await mockBlocksEndpoint(page, [
+      ...[
+        "constructor",
+        "valueOf",
+        "hasOwnProperty",
+        "toString",
+        "__proto__",
+        "__defineGetter__",
+      ].map((componentType) => getComponentBlock({ componentType })),
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expectHealthyPage(page, errors);
+  });
+
+  test(`${packageName} - block data can't pass React's reserved props`, async ({ page }) => {
+    const errors = collectPageErrors(page);
+    const dialogs: string[] = [];
+    page.on("dialog", (dialog) => {
+      dialogs.push(dialog.message());
+      void dialog.dismiss();
+    });
+    await mockBlocksEndpoint(page, [
+      {
+        ...getComponentBlock({
+          componentType: "SpreadProps",
+          data: {
+            key: "block-key",
+            ref: "block-ref",
+            dangerouslySetInnerHTML: {
+              __html: '<img id="injected" src="/missing.png" onerror="alert(1)">',
+            },
+          },
+        }),
+        slottable: true,
+        slotId: "my-slot",
+      },
+      // Checklist items are passed to an item component, after the SDK's own props
+      {
+        ...getComponentBlock({
+          componentType: "BasicsV2FloatingChecklist",
+          data: {
+            widgetTitle: "Checklist",
+            defaultOpen: true,
+            items: [
+              {
+                title: "Checklist item",
+                description: "Item description",
+                key: "item-key",
+                ref: "item-ref",
+                index: 5,
+                toggleExpanded: "not a function",
+              },
+            ],
+          },
+        }),
+        propertyMeta: [
+          {
+            type: "state-memory",
+            key: "items.0.completed",
+            value: false,
+            triggers: [{ type: "manual" }],
+          },
+        ],
+      } as Block,
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.locator(".spread-props")).toHaveCount(1);
+    await page
+      .locator(".flows_basicsV2_floating_checklist_item_expand_button")
+      .dispatchEvent("click");
+    await expect(page.getByText("Item description", { exact: true })).toBeVisible();
+    await expectHealthyPage(page, errors);
+    await expect(page.locator("#injected")).toHaveCount(0);
+    expect(dialogs).toEqual([]);
+  });
+
+  // A custom component can reuse the type name of a built-in one and send data of any shape
+  test(`${packageName} - malformed block data only breaks its own block`, async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({ componentType: "BasicsV2Modal", data: { title: { text: "Title" } } }),
+      getComponentBlock({ componentType: "BasicsV2Modal", data: { items: [null] } }),
+      getComponentBlock({ componentType: "BasicsV2Modal", data: { f__exit_nodes: "close" } }),
+      getComponentBlock({
+        componentType: "BasicsV2FloatingChecklist",
+        data: { widgetTitle: "Checklist", items: "not a list" },
+      }),
+      {
+        ...getComponentBlock({ componentType: "BasicsV2Modal" }),
+        propertyMeta: [{ key: "primaryButton", type: "action", value: { url: "/settings" } }],
+      } as Block,
+      getComponentBlock({ componentType: "BasicsV2Modal", data: { title: "Healthy modal" } }),
+      {
+        ...getComponentBlock({ componentType: "BasicsV2Modal" }),
+        type: undefined,
+      } as unknown as Block,
+      {
+        ...getCardBlock(),
+        data: { title: "Card without type" },
+        type: undefined,
+      } as unknown as Block,
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByRole("heading", { name: "heading 1" })).toBeVisible();
+    await expect(page.locator(".flows_basicsV2_card_title")).toHaveText("Healthy card");
+    await expect(
+      page.locator(".flows_basicsV2_modal_title", { hasText: "Healthy modal" }),
+    ).toBeVisible();
+    await page.getByRole("heading", { name: "heading 1" }).click();
+    await expect(page.getByRole("heading", { name: "heading 1" })).toBeVisible();
+    // React catches the errors of each block in its boundary. In @flows/js a built-in component that
+    // throws while rendering reports a page error, but each element renders on its own, so the other
+    // blocks still work.
+    if (packageName === "react") expect(errors).toEqual([]);
+  });
+};
+
+run("js");
+run("react");
