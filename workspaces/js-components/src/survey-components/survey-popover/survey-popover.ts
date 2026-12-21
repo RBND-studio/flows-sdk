@@ -129,10 +129,13 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
     }
   }
 
-  handleClose(callback: () => void) {
+  // `callback` comes from block data, and setTimeout runs a string as code
+  handleClose(callback: unknown) {
     clearTimeout(this.closeTimeout);
     this._isClosing = true;
-    this.closeTimeout = setTimeout(callback, SURVEY_POPOVER_CLOSE_ANIMATION_DURATION);
+    this.closeTimeout = setTimeout(() => {
+      if (typeof callback === "function") callback();
+    }, SURVEY_POPOVER_CLOSE_ANIMATION_DURATION);
   }
 
   navigateTo(nextIndex: number) {

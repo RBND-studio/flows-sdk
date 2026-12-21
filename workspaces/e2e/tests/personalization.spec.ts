@@ -1,4 +1,4 @@
-import test, { expect } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { getTour, gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
 import type {
   ApiSurveyQuestion,

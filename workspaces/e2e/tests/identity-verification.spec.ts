@@ -1,4 +1,4 @@
-import test, { expect } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { mockBlocksEndpoint } from "./utils";
 import { randomUUID } from "crypto";
 import type { Block } from "@flows/shared";

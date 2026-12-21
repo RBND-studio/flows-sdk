@@ -1,5 +1,6 @@
 import type { Block } from "@flows/shared";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { mockBlocksEndpoint } from "./utils";
 
@@ -127,8 +128,12 @@ const run = (packageName: string) => {
   });
 };
 
-run("js");
-run("react");
+// Rich text keeps the customer's inline styles, which a strict CSP blocks
+test.describe("without strict CSP", () => {
+  test.use({ bypassCSP: true });
+  run("js");
+  run("react");
+});
 
 // Shaped like content in production: inline flex layout, an icon, a table, headings and classes
 const PRESET_BODY =
@@ -329,8 +334,11 @@ const runAllowlist = (packageName: string) => {
   });
 };
 
-runAllowlist("js");
-runAllowlist("react");
+test.describe("without strict CSP", () => {
+  test.use({ bypassCSP: true });
+  runAllowlist("js");
+  runAllowlist("react");
+});
 
 const runAllowedLinkDomains = (packageName: string) => {
   const pageUrl = `/${packageName}.html?allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`;
@@ -500,3 +508,98 @@ const runAllowedLinkDomains = (packageName: string) => {
 
 runAllowedLinkDomains("js");
 runAllowedLinkDomains("react");
+
+const getCardBlock = (data: Record<string, unknown>, componentLibraryName?: string): Block => ({
+  id: randomUUID(),
+  workflowId: randomUUID(),
+  type: "component",
+  componentType: "BasicsV2Card",
+  componentLibraryName,
+  slottable: true,
+  slotId: "my-slot",
+  data: { title: "Card title", body: "Card body", ...data },
+  exitNodes: [],
+});
+
+const runElementProperties = (packageName: string) => {
+  // A custom component can reuse the type name of a built-in one
+  test(`${packageName} - block data can't set HTML, styles or id on the component element`, async ({
+    page,
+  }) => {
+    const dialogs = collectDialogs(page);
+    const block = getCardBlock({
+      innerHTML: '<p id="injected">Injected</p><img src="/missing.png" onerror="alert(1)">',
+      outerHTML: '<p id="injected-outer">Injected</p>',
+      style: "position: fixed; inset: 0; z-index: 2147483647",
+      className: "injected-class",
+      id: "injected-id",
+      // Assigning these would throw and stop every block from rendering: a read-only built-in, a
+      // getter without a setter on every Lit element, and a setter that rejects the value
+      dataset: "read-only",
+      updateComplete: "done",
+      contentEditable: "yes",
+      // Methods Lit calls to render and to remove the element
+      render: "Render",
+      remove: "Remove",
+      // Lit's own fields. Its first update assigns the instance properties to the element.
+      __instanceProperties: [["innerHTML", '<p id="injected-lit">Injected</p>']],
+      _$Ep: [["innerHTML", '<p id="injected-lit">Injected</p>']],
+      renderRoot: "Render root",
+      hasUpdated: true,
+    });
+    await mockBlocksEndpoint(page, [block]);
+    await page.goto(`/${packageName}.html`);
+
+    const card = page.locator(".flows_basicsV2_card");
+    await expect(card).toBeVisible();
+    await expect(card.locator(".flows_basicsV2_card_title")).toHaveText("Card title");
+    await expect(
+      page.locator("#injected, #injected-outer, #injected-id, #injected-lit"),
+    ).toHaveCount(0);
+    await expect(page.locator(".injected-class, [style*='2147483647']")).toHaveCount(0);
+    if (packageName === "js") {
+      const methods = await card.evaluate((element) => {
+        const component = element.closest("flows-slot > *");
+        return [
+          typeof (component as HTMLElement | null)?.remove,
+          typeof Reflect.get(component ?? {}, "render"),
+        ];
+      });
+      expect(methods).toEqual(["function", "function"]);
+    }
+    await page.waitForTimeout(250);
+    expect(dialogs).toEqual([]);
+  });
+
+  test(`${packageName} - card width can't add other styles`, async ({ page }) => {
+    const block = getCardBlock(
+      { width: "300px; position: fixed; top: 150px; z-index: 2147483647" },
+      "BasicsV2",
+    );
+    await mockBlocksEndpoint(page, [block]);
+    await page.goto(`/${packageName}.html`);
+
+    const card = page.locator(".flows_basicsV2_card");
+    await expect(card).toBeVisible();
+    await expect(card).toHaveCSS("position", "relative");
+    await expect(card).toHaveCSS("max-width", "none");
+    await expect(page.locator("[style*='2147483647']")).toHaveCount(0);
+  });
+
+  for (const [width, maxWidth] of [
+    ["320", "320px"],
+    ["20rem", "320px"],
+    ["min(320px, 100%)", "min(320px, 100%)"],
+  ] as const) {
+    test(`${packageName} - card width ${JSON.stringify(width)} sets max-width`, async ({
+      page,
+    }) => {
+      await mockBlocksEndpoint(page, [getCardBlock({ width }, "BasicsV2")]);
+      await page.goto(`/${packageName}.html`);
+      await expect(page.locator(".flows_basicsV2_card")).toHaveCSS("max-width", maxWidth);
+    });
+  }
+};
+
+runElementProperties("js");
+runElementProperties("react");
