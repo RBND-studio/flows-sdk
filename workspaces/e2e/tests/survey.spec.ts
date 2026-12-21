@@ -1,5 +1,6 @@
 import type { Block } from "@flows/shared";
-import test, { expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "crypto";
 import { mockBlocksEndpoint } from "./utils";

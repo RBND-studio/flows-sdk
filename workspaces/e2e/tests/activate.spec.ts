@@ -1,4 +1,4 @@
-import test, { expect } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { getBlock, getTour, getTourStep, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {

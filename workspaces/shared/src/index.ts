@@ -1,3 +1,4 @@
+export * from "./adopt-style-sheet";
 export * from "./api";
 export * from "./blocks";
 export * from "./closed-blocks";

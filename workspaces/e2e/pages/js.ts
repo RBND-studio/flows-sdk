@@ -1,3 +1,4 @@
+import "./report-csp-violations";
 import type {
   CustomFetch,
   HtmlAllowlist,

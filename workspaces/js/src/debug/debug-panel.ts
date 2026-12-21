@@ -2,6 +2,7 @@ import { html, LitElement, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import debugStyles from "@flows/styles/debug.css";
 import {
+  adoptStyleSheet,
   booleanToString,
   type DebugPanelPosition,
   debugPanelPositionLocalStorageKey,
@@ -53,10 +54,20 @@ export class DebugPanel extends SignalWatcher(LitElement) {
     this._page = page;
   }
 
+  private _removeStyles?: () => void;
+
   connectedCallback(): void {
     super.connectedCallback();
 
     this._open = this.forceOpen;
+    this._removeStyles = adoptStyleSheet(debugStyles, this);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+
+    this._removeStyles?.();
+    this._removeStyles = undefined;
   }
 
   // Disable shadow DOM to use global CSS
@@ -135,20 +146,19 @@ export class DebugPanel extends SignalWatcher(LitElement) {
           ${Logo()}
         </div>
       </button>
-      ${this._open
-        ? html`<div class="flows-debug-popover">
-            ${Layout({
-              children: content,
-              onClose: () => {
-                this._handlePageChange(undefined);
-              },
-              page: this._page,
-            })}
-          </div>`
-        : null}
-      <style>
-        ${debugStyles}
-      </style>
+      ${
+        this._open
+          ? html`<div class="flows-debug-popover">
+              ${Layout({
+                children: content,
+                onClose: () => {
+                  this._handlePageChange(undefined);
+                },
+                page: this._page,
+              })}
+            </div>`
+          : null
+      }
     </div> `;
   }
 }
