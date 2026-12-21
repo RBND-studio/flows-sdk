@@ -17,6 +17,7 @@
     "gordita",
     "hotspot",
     "iconify",
+    "importmap",
     "labelledby",
     "logomark",
     "longhands",
@@ -29,6 +30,7 @@
     "rbnd",
     "rowspan",
     "solidjs",
+    "subresource",
     "unstub",
     "valuenow",
     "Vidra",
@@ -44,6 +46,7 @@
     "node_modules",
     "out",
     "package.json",
+    "playwright-report",
     "pnpm-*.yaml",
     "test-results",
     "tsconfig.*"

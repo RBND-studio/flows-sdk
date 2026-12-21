@@ -1,3 +1,4 @@
+import { html, LitElement, type TemplateResult } from "lit";
 import { describe, expect, it, vi } from "vitest";
 import {
   getAssignableElementProps,
@@ -59,6 +60,20 @@ class ReactiveElement extends HTMLElement {
 }
 customElements.define("test-reactive-element", ReactiveElement);
 
+class LitCard extends LitElement {
+  static override properties = { heading: {}, _open: { state: true } };
+  declare heading: string;
+  declare _open: boolean;
+  declare __flows: unknown;
+  override createRenderRoot(): this {
+    return this;
+  }
+  override render(): TemplateResult {
+    return html`<p>${this.heading}</p>`;
+  }
+}
+customElements.define("test-lit-card", LitCard);
+
 describe("isAssignableElementProperty", () => {
   const plain = new PlainElement();
 
@@ -113,6 +128,35 @@ describe("isAssignableElementProperty", () => {
   it("should refuse constructor, which Lit reads its reactive properties from", () => {
     expect(isAssignableElementProperty(new ReactiveElement(), "constructor")).toBe(false);
     expect(isAssignableElementProperty(plain, "constructor")).toBe(false);
+  });
+
+  it.each([
+    "__instanceProperties",
+    "__childPart",
+    "_$Ep",
+    "_$changedProperties",
+    "_$litPart$",
+    "renderRoot",
+    "renderOptions",
+    "hasUpdated",
+    "isUpdatePending",
+    "enableUpdating",
+  ])("should refuse Lit's field %j", (key) => {
+    expect(isAssignableElementProperty(plain, key)).toBe(false);
+  });
+
+  it("should refuse every field Lit defines on the element", async () => {
+    const element = new LitCard();
+    element.__flows = {};
+    document.body.append(element);
+    await element.updateComplete;
+
+    const ownKeys = Object.getOwnPropertyNames(element).filter((key) => key !== "__flows");
+    expect(ownKeys).toContain("renderRoot");
+    expect(ownKeys.filter((key) => isAssignableElementProperty(element, key))).toEqual([]);
+    expect(isAssignableElementProperty(element, "heading")).toBe(true);
+    expect(isAssignableElementProperty(element, "__flows")).toBe(true);
+    element.remove();
   });
 });
 

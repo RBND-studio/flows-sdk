@@ -1,5 +1,5 @@
 import type { Block, PropertyMeta } from "@flows/shared";
-import { test, expect } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { mockBlocksEndpoint } from "./utils";
 

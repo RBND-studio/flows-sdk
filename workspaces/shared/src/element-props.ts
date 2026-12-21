@@ -18,6 +18,20 @@ const unsafeBuiltInProperties = new Set([
   "id",
 ]);
 
+// Lit's own fields on the element. Its private ones start with `__` in development builds and `_$`
+// in production builds, and its first update assigns `__instanceProperties` to the element without
+// this check.
+const litProperties = new Set([
+  "renderRoot",
+  "renderOptions",
+  "hasUpdated",
+  "isUpdatePending",
+  "enableUpdating",
+]);
+
+const isLitProperty = (key: string): boolean =>
+  litProperties.has(key) || key.startsWith("_$") || (key.startsWith("__") && key !== "__flows");
+
 const findPropertyOwner = (element: Element, key: string): object | null => {
   let target: object | null = element;
   while (target) {
@@ -40,11 +54,12 @@ const isBuiltInPrototype = (target: object): boolean =>
  * (an accessor, a Lit `@property()` or a field defined on the instance). Getters without a setter,
  * like `dataset` or Lit's `updateComplete`, throw when assigned and are never set. Neither are
  * methods of the component or of the browser's element classes, like `render` or `remove`, which
- * Lit calls, Lit `@state()` properties, which are internal to the component, or `constructor`,
- * which Lit reads the component's properties from.
+ * Lit calls, Lit `@state()` properties and Lit's own fields like `renderRoot`, which are internal
+ * to the component, or `constructor`, which Lit reads the component's properties from. Keys that
+ * start with `__` or `_$`, except `__flows`, are never set.
  */
 export const isAssignableElementProperty = (element: Element, key: string): boolean => {
-  if (key === "constructor") return false;
+  if (key === "constructor" || isLitProperty(key)) return false;
   const { elementProperties } = element.constructor as ReactiveElementConstructor;
   if (elementProperties?.get(key)?.state) return false;
 
