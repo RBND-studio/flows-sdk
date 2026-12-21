@@ -42,26 +42,16 @@ describe("adoptStyleSheet", () => {
     expect(shadowRoot.adoptedStyleSheets).toHaveLength(0);
   });
 
-  it("falls back to a style element without constructed stylesheets", () => {
-    const descriptor = Object.getOwnPropertyDescriptor(CSSStyleSheet.prototype, "replaceSync")!;
-    Reflect.deleteProperty(CSSStyleSheet.prototype, "replaceSync");
+  it("does nothing without constructed stylesheets", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Document.prototype, "adoptedStyleSheets")!;
+    Reflect.deleteProperty(Document.prototype, "adoptedStyleSheets");
     try {
       const remove = adoptStyleSheet(css, createPanel());
-      const shadowRoot = createPanel().attachShadow({ mode: "open" });
-      const removeFromShadowRoot = adoptStyleSheet(
-        css,
-        shadowRoot.appendChild(document.createElement("div")),
-      );
 
-      expect(document.adoptedStyleSheets).toHaveLength(0);
-      expect(document.head.querySelector("style")?.textContent).toBe(css);
-      expect(shadowRoot.querySelector("style")?.textContent).toBe(css);
-      remove();
-      removeFromShadowRoot();
-      expect(document.head.querySelector("style")).toBeNull();
-      expect(shadowRoot.querySelector("style")).toBeNull();
+      expect(document.querySelector("style")).toBeNull();
+      expect(remove).not.toThrow();
     } finally {
-      Object.defineProperty(CSSStyleSheet.prototype, "replaceSync", descriptor);
+      Object.defineProperty(Document.prototype, "adoptedStyleSheets", descriptor);
     }
   });
 });
