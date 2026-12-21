@@ -1,5 +1,5 @@
 import type { Block, TourTrigger, TourTriggerExpression, TourTriggerType } from "@flows/shared";
-import test, { expect } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
 
