@@ -77,8 +77,17 @@ describe("isSafeUrl", () => {
     "/%2f/evil.example",
     "/%5C/evil.example",
     "/%2e%2F/evil.example",
+    // The host that relative URLs are resolved against
+    "/.//flows-relative-url.invalid/login",
   ])("should block %j", (value) => {
     expect(isSafeUrl(value)).toBe(false);
+  });
+
+  it("should not take long for a path that repeats the host relative URLs are resolved against", () => {
+    const parse = vi.spyOn(globalThis, "URL");
+    expect(isSafeUrl(`/.${"//flows-relative-url.invalid".repeat(1000)}`)).toBe(false);
+    expect(parse.mock.calls.length).toBeLessThan(10);
+    parse.mockRestore();
   });
 });
 

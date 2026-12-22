@@ -529,9 +529,14 @@ export const createHtmlSanitizer = (createDOMPurify: DOMPurify): HtmlSanitizer =
     }
   };
 
+  // `<form><input name="getAttribute">` replaces the method of the form. DOMPurify removes forms that
+  // replace a method it uses itself, like `setAttribute`.
+  const getAttribute = (node: Element, name: string): string | null =>
+    Element.prototype.getAttribute.call(node, name);
+
   const checkLinkDomains = (node: Element): void => {
     for (const attribute of LINK_URL_ATTRIBUTES) {
-      const value = node.getAttribute(attribute);
+      const value = getAttribute(node, attribute);
       if (value === null || isAllowedLinkDomain(value, activeAllowedLinkDomains)) continue;
       // A link keeps its text, like a link with an unsafe URL
       node.removeAttribute(attribute);
@@ -542,25 +547,25 @@ export const createHtmlSanitizer = (createDOMPurify: DOMPurify): HtmlSanitizer =
   const checkUrls = (node: Element): void => {
     // Second check with the same URL parser the browser uses, ALLOWED_URI_REGEXP already removes most
     for (const attribute of LINK_URL_ATTRIBUTES) {
-      const value = node.getAttribute(attribute);
+      const value = getAttribute(node, attribute);
       if (value !== null && !isSafeUrl(value)) node.removeAttribute(attribute);
     }
     checkLinkDomains(node);
     // DOMPurify allows `data:` in `img src`, images can only use http, https and relative URLs
-    const src = node.getAttribute("src");
+    const src = getAttribute(node, "src");
     if (src !== null && !isSafeUrl(src, SAFE_IMAGE_URL_PROTOCOLS)) node.removeAttribute("src");
   };
 
   const checkLinkTargets = (node: Element): void => {
     for (const attribute of TARGET_ATTRIBUTES) {
-      const value = node.getAttribute(attribute);
+      const value = getAttribute(node, attribute);
       if (value !== null && !BROWSING_CONTEXT_KEYWORDS.includes(value.trim().toLowerCase())) {
         node.setAttribute(attribute, "_blank");
       }
     }
     // Prevent the opened page from accessing `window.opener`, keep the other `rel` values
-    if (node.hasAttribute("target")) {
-      const tokens = (node.getAttribute("rel") ?? "")
+    if (getAttribute(node, "target") !== null) {
+      const tokens = (getAttribute(node, "rel") ?? "")
         .toLowerCase()
         .split(/\s+/)
         .filter((token) => token && token !== "opener" && !REL_SECURITY_TOKENS.includes(token));
@@ -570,18 +575,19 @@ export const createHtmlSanitizer = (createDOMPurify: DOMPurify): HtmlSanitizer =
 
   const afterSanitizeAttributes = (node: Element): void => {
     if (!active) return;
-    checkLinkTargets(node);
     // DOMPurify's defaults as they are, plus `allowedLinkDomains`
     if (active.mode === "deprecated") {
       checkLinkDomains(node);
-      return;
+    } else {
+      // Your own rules are applied as written
+      if (active.mode === "preset") {
+        filterSvgAttributes(node);
+        filterInlineStyle(node);
+      }
+      checkUrls(node);
     }
-    // Your own rules are applied as written
-    if (active.mode === "preset") {
-      filterSvgAttributes(node);
-      filterInlineStyle(node);
-    }
-    checkUrls(node);
+    // Last, `filterSvgAttributes` can remove `rel`
+    checkLinkTargets(node);
   };
 
   const getPurify = (): DOMPurify | undefined => {

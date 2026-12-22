@@ -57,7 +57,8 @@ const RELATIVE_BASE_ORIGIN = "https://flows-relative-url.invalid";
 const reachesAnotherSite = (path: string): boolean => {
   const url = parseUrl(path, `${RELATIVE_BASE_ORIGIN}/`);
   if (!url) return false;
-  if (url.origin !== RELATIVE_BASE_ORIGIN) return /[.:[]/.test(url.host);
+  // A path that starts with `//` names its host, even when that is the host of the base
+  if (path.startsWith("//") || url.origin !== RELATIVE_BASE_ORIGIN) return /[.:[]/.test(url.host);
   return url.pathname.startsWith("//") && reachesAnotherSite(url.pathname);
 };
 

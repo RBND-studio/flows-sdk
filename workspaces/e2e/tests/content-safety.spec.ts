@@ -279,6 +279,27 @@ const runAllowlist = (packageName: string) => {
     await expect(help).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  test(`${packageName} - form fields named like element methods don't break the sanitizer`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    // A field named `getAttribute` replaces the method of its form
+    const body = ["getAttribute", "hasAttribute", "setAttribute", "removeAttribute"]
+      .map(
+        (name) =>
+          `<form action="https://evil.example" target="frame"><input name="${name}"></form>`,
+      )
+      .join("");
+    await mockBlocksEndpoint(page, [getBlock({ body: `<p>Safe text</p>${body}` })]);
+    await page.goto(
+      `/${packageName}.html?htmlAllowlist=deprecated&allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`,
+    );
+    await expect(page.locator(".flows_basicsV2_modal_modal").getByText("Safe text")).toBeVisible();
+    await expect(page.locator('form[action], form[target="frame"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test(`${packageName} - inline styles can't load resources or leave the component`, async ({
     page,
   }) => {

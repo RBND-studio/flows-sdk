@@ -541,6 +541,15 @@ describe("sanitizeHtml SVG", () => {
     '<set attributeName="href" to="https://evil.example"></set><animateMotion></animateMotion>' +
     "<animateTransform></animateTransform>link</a></svg>";
 
+  it("relaxed should set rel on SVG links whose own rel is removed", () => {
+    expect(
+      sanitizeWith(
+        '<svg><a href="https://flows.sh" target="_blank" rel="url("><text>Flows</text></a></svg>',
+        "relaxed",
+      ),
+    ).toContain('rel="noopener noreferrer"');
+  });
+
   it("relaxed should remove SVG that loads or shows other content", () => {
     expect(sanitizeWith(svgContent, "relaxed")).toBe(
       '<svg viewBox="0 0 10 10"><a href="/ok">link</a></svg>',
