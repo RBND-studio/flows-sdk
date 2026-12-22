@@ -25,5 +25,8 @@ export default defineConfig({
   preview: {
     host: "0.0.0.0",
     port: 3000,
+    // Blocks `style` attributes and `<style>` elements, as many customers do. The Playwright tests
+    // run against this server. The dev server injects CSS with `<style>` elements, so it has no CSP.
+    headers: { "Content-Security-Policy": "style-src 'self' 'report-sample'" },
   },
 });

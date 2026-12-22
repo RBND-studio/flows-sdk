@@ -29,10 +29,13 @@ export const useSurveyPopover = ({ survey, autoProceedAfterAnswer }: UseSurveyPo
 
   const isLastQuestion = questionIndex === survey.questions.length - 1;
 
-  const handleClose = useCallback((fn: () => void) => {
+  // `fn` comes from block data, and setTimeout runs a string as code
+  const handleClose = useCallback((fn: unknown) => {
     clearTimeout(closeTimeoutRef.current ?? undefined);
     setIsClosing(true);
-    closeTimeoutRef.current = window.setTimeout(fn, SURVEY_POPOVER_CLOSE_ANIMATION_DURATION);
+    closeTimeoutRef.current = window.setTimeout(() => {
+      if (typeof fn === "function") fn();
+    }, SURVEY_POPOVER_CLOSE_ANIMATION_DURATION);
   }, []);
 
   const navigateTo = useCallback((nextIndex: number) => {

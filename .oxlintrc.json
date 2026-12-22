@@ -3,8 +3,43 @@
   "ignorePatterns": ["examples", "dist", "node_modules", "coverage"],
   "rules": {
     "typescript/consistent-type-imports": "error",
-    "typescript/no-deprecated": "error"
+    "typescript/no-deprecated": "error",
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "lit/directives/style-map.js",
+            "message": "styleMap writes the style attribute as text on first render, which a strict CSP blocks. Set element.style in a ref instead."
+          },
+          {
+            "name": "lit",
+            "importNames": ["unsafeCSS"],
+            "message": "Don't build CSS from strings. Put static CSS in @flows/styles and set dynamic values on element.style in a ref."
+          }
+        ]
+      }
+    ]
   },
+  "overrides": [
+    {
+      "files": ["workspaces/e2e/tests/**/*.spec.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "importNames": ["test", "default"],
+                "message": "Import test from tests/fixtures.ts, which runs every test under a strict CSP."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
   "options": {
     "typeAware": true
   }
