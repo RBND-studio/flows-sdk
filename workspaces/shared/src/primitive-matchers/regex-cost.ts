@@ -17,6 +17,8 @@ interface Term {
   source?: string;
   char?: string;
   quantifier?: Quantifier;
+  /** Alternatives of a group or a lookaround assertion */
+  branches?: Term[][];
 }
 
 const ONE: RegexCost = { c: 1, d: 0 };
@@ -31,7 +33,25 @@ const QUANTIFIER = /\{(\d+)(,(\d*))?\}/y;
 // the characters match, so they're refused.
 const GROUP_PREFIX = /\?(?:[:=!]|<[=!]|<[^>]*>)/y;
 // Escapes longer than one character, like `\x61` for `a`, are one term
-const ESCAPE = /\\(?:x[\da-f]{2}|u[\da-f]{4}|c[a-z]|0[0-7]{0,2}|.)/iy;
+const ESCAPE = /\\(?:x[\da-fA-F]{2}|u[\da-fA-F]{4}|c[a-zA-Z]|0[0-7]{0,2}|.)/y;
+
+/**
+ * Each way to split a value can run every term of the pattern again. Patterns up to this many terms
+ * aren't charged for it, `MAX_REGEX_COST` leaves room for them.
+ */
+const FREE_TERMS = 50;
+
+/**
+ * Each `\b` or `\B` can double the code that Chrome and Firefox compile the pattern to, about 20 of
+ * them crash the page.
+ */
+const MAX_WORD_BOUNDARIES = 8;
+
+/**
+ * Compiling and running nested groups with empty alternatives, like `(|(|a))`, takes much longer
+ * than the estimate. Page targeting patterns only need a few groups.
+ */
+const MAX_GROUPS = 20;
 
 class SlowPatternError extends Error {}
 
@@ -52,13 +72,16 @@ const stopsAtNext = (term: Term, next?: Term): boolean => {
 
 /**
  * Estimates how much a pattern compiled without flags can backtrack, from the number of ways its
- * quantifiers and alternatives can split a value. Returns `null` for patterns whose work grows
- * exponentially: backreferences and quantified groups that themselves contain quantifiers or
- * alternatives. The estimate is an upper bound for the patterns it accepts, not a proof that they
- * run fast.
+ * quantifiers and alternatives can split a value and from the number of its terms. Returns `null`
+ * for patterns whose work grows exponentially: backreferences, many groups or word boundaries, and
+ * quantified groups that themselves contain quantifiers or alternatives. The estimate is an upper
+ * bound for the backtracking of the patterns it accepts, not a proof that they run fast.
  */
 export const getRegexCost = (pattern: string): RegexCost | null => {
   let i = 0;
+  let termCount = 0;
+  let wordBoundaryCount = 0;
+  let groupCount = 0;
 
   const parseQuantifier = (): Quantifier | undefined => {
     const char = pattern[i];
@@ -81,18 +104,22 @@ export const getRegexCost = (pattern: string): RegexCost | null => {
   };
 
   const parseTerm = (): Term => {
+    termCount++;
     const char = pattern[i] ?? "";
     if (char === "(") {
+      if (++groupCount > MAX_GROUPS) throw new SlowPatternError();
+      let kind: Term["kind"] = "group";
       i++;
       if (pattern[i] === "?") {
         GROUP_PREFIX.lastIndex = i;
         const prefix = GROUP_PREFIX.exec(pattern);
         if (!prefix) throw new SlowPatternError();
         i += prefix[0].length;
+        if (/[=!]$/.test(prefix[0])) kind = "assertion";
       }
-      const inner = parseAlternation(false);
+      const branches = parseAlternation();
       i++;
-      return { kind: "group", cost: inner.cost };
+      return { kind, cost: ONE, branches };
     }
     if (char === "[") {
       const start = i++;
@@ -108,6 +135,9 @@ export const getRegexCost = (pattern: string): RegexCost | null => {
       const source = ESCAPE.exec(pattern)?.[0] ?? pattern.slice(i, i + 2);
       i += source.length;
       const escaped = source.slice(1);
+      if (/^b$/i.test(escaped) && ++wordBoundaryCount > MAX_WORD_BOUNDARIES) {
+        throw new SlowPatternError();
+      }
       if (/^[a-z0-9]/i.test(escaped)) return { kind: "set", cost: ONE, source };
       return { kind: "literal", cost: ONE, source, char: escaped };
     }
@@ -148,45 +178,72 @@ export const getRegexCost = (pattern: string): RegexCost | null => {
     if (stopsAtNext(term, next)) {
       return add(quantifier.max === Infinity ? LINEAR : { c: quantifier.max, d: 0 }, rest);
     }
-    const splits =
-      quantifier.max === Infinity ? LINEAR : { c: quantifier.max - quantifier.min + 1, d: 0 };
-    return multiply(splits, rest);
+    if (quantifier.max === Infinity) return multiply(LINEAR, rest);
+    const splits = multiply({ c: quantifier.max - quantifier.min + 1, d: 0 }, rest);
+    return quantifier.min > 1 ? add({ c: quantifier.min, d: 0 }, splits) : splits;
   };
 
-  const parseSequence = (topLevel: boolean): { cost: RegexCost; anchored: boolean } => {
+  const getAlternationCost = (branches: Term[][], topLevel: boolean): RegexCost =>
+    branches
+      .map((terms) =>
+        terms.reduceRight(
+          (rest, term, index) =>
+            getTermCost(term, terms[index + 1], topLevel && index === terms.length - 1, rest),
+          ONE,
+        ),
+      )
+      .reduce(add);
+
+  /**
+   * How many times to write out the terms of a group in its place, so they cost the same as without
+   * the group: `(a+)b` is `a+b` and `(?:a+b){2}` is `a+ba+b`. Returns 0 for a term to keep as it is,
+   * like `(?:ab){2}`, which is charged for its count.
+   */
+  const getCopies = ({ kind, branches, quantifier }: Term, size: number): number => {
+    if (kind !== "group" || branches?.length !== 1) return 0;
+    if (!quantifier) return 1;
+    const { min, max } = quantifier;
+    if (min !== max || size * max > FREE_TERMS) return 0;
+    return branches[0]?.some((term) => term.quantifier ?? !isOne(term.cost)) ? max : 0;
+  };
+
+  const parseSequence = (): Term[] => {
     const terms: Term[] = [];
     while (i < pattern.length && pattern[i] !== "|" && pattern[i] !== ")") {
+      const start = termCount;
       const term = parseTerm();
       term.quantifier = parseQuantifier();
-      terms.push(term);
+      const size = termCount - start;
+      const copies = getCopies(term, size);
+      if (copies === 0) {
+        if (term.branches) term.cost = getAlternationCost(term.branches, false);
+        terms.push(term);
+        continue;
+      }
+      for (let copy = 0; copy < copies; copy++) {
+        for (const inner of term.branches?.[0] ?? []) terms.push(inner);
+      }
+      termCount += size * (copies - 1);
     }
-    const cost = terms.reduceRight(
-      (rest, term, index) =>
-        getTermCost(term, terms[index + 1], topLevel && index === terms.length - 1, rest),
-      ONE,
-    );
-    const first = terms[0];
-    return {
-      cost,
-      anchored: first?.kind === "assertion" && first.char === "^" && !first.quantifier,
-    };
+    return terms;
   };
 
-  const parseAlternation = (topLevel: boolean): { cost: RegexCost; anchored: boolean } => {
-    let { cost, anchored } = parseSequence(topLevel);
+  const parseAlternation = (): Term[][] => {
+    const branches = [parseSequence()];
     while (pattern[i] === "|") {
       i++;
-      const branch = parseSequence(topLevel);
-      cost = add(cost, branch.cost);
-      anchored &&= branch.anchored;
+      branches.push(parseSequence());
     }
-    return { cost, anchored };
+    return branches;
   };
 
   try {
-    const { cost, anchored } = parseAlternation(true);
+    const branches = parseAlternation();
     if (i < pattern.length) return null;
-    return anchored ? cost : multiply(cost, LINEAR);
+    const cost = getAlternationCost(branches, true);
+    const anchored = branches.every(([first]) => first?.kind === "assertion" && first.char === "^");
+    const length = { c: Math.max(1, termCount / FREE_TERMS), d: 0 };
+    return multiply(length, anchored ? cost : multiply(cost, LINEAR));
   } catch {
     return null;
   }

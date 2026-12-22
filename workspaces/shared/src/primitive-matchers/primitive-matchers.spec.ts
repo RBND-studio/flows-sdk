@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { log } from "../log";
 import * as matchers from "./primitive-matchers";
 
@@ -49,19 +49,36 @@ describe("$regex", () => {
     ["/react.html", "\\S*".repeat(6) + "l"],
     ["a".repeat(20) + "!", "\\x61*a".repeat(6) + "!"],
     ["a".repeat(20) + "!", "\\u0061*a".repeat(6) + "!"],
-    // Each attempt of a large fixed count scans that many characters
+    // Each attempt runs every term of a long sequence
+    ["a".repeat(999), "a.*" + `(?=${"[ab]".repeat(50)})`.repeat(100) + "[ab]"],
+    ["a".repeat(999), "a.*" + "([ab])".repeat(400) + "[ab]"],
+    // Each attempt of a large count scans that many characters
+    ["a".repeat(705), "a.*.{400,401}a"],
     ["a".repeat(100), "a.*.{999}"],
     ["a".repeat(100), "a.*\\w{999,}"],
     // The estimate of the repeated group overflows, then `{0}` multiplies it by zero
     [
       "a".repeat(15),
-      `(?:(?:(?:.*){1${"0".repeat(300)}}){1${"0".repeat(300)}}){0}${".*".repeat(12)}!`,
+      `(?:${"(?:".repeat(4)}.*${`){1${"0".repeat(100)}}`.repeat(4)}){0}${".*".repeat(12)}!`,
     ],
     // A modifier changes what the characters match, like `A` matching `a`
     ["/" + "a".repeat(40), `(?i:${"a+A".repeat(4)})!`],
   ])("should return false and warn for %j with the slow regex %j", (value, regex) => {
     const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
     expect(matchers.$regex(value, regex)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  // Each of these takes seconds to compile, crashes the page or throws when it first runs
+  it.each([
+    ["many word boundaries", "^" + "\\B(?:)".repeat(24)],
+    ["nested groups", "^" + ("(|".repeat(200) + "a" + ")".repeat(200)).repeat(2) + "!"],
+    ["a long literal", "^" + "ab".repeat(20_000)],
+    ["many groups", "^" + "()".repeat(11_000)],
+  ])("should return false and warn for a regex with %s", (_name, regex) => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    expect(matchers.$regex("/projects/42/settings", regex)).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
@@ -73,6 +90,55 @@ describe("$regex", () => {
     expect(matchers.$regex(`/projects/${"a".repeat(300)}/settings/2/edit`, regex)).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+
+  describe("time limit for all patterns together", () => {
+    let now = 0;
+    let $regex = matchers.$regex;
+    let warn = vi.fn<typeof log.warn>();
+
+    // Every pattern takes 30 ms on a fresh module, which starts with no used time
+    beforeEach(async () => {
+      now = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => (now += 30));
+      vi.resetModules();
+      ({ $regex } = await import("./primitive-matchers"));
+      warn = vi.spyOn((await import("../log")).log, "warn").mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const useUpTime = (value: string): boolean[] =>
+      Array.from({ length: 10 }, (_, i) => $regex(value, `^${value}|${i}`));
+
+    it("should stop matching new patterns after the limit and warn", () => {
+      expect(useUpTime("/page").filter(Boolean)).toHaveLength(4);
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
+    it("should apply the limit within one array", () => {
+      const regexes = Array.from({ length: 10 }, (_, i) => `^/other${i}`);
+      expect($regex("/page", [...regexes, "^/page"])).toBe(false);
+    });
+    it("should not start over for another value", () => {
+      useUpTime("/page");
+      expect($regex("/other", "^/other")).toBe(false);
+    });
+    it("should match new patterns again after some time", () => {
+      useUpTime("/page");
+      expect($regex("/page", "^/page$")).toBe(false);
+      now += 10_000;
+      expect($regex("/page", "^/page$")).toBe(true);
+    });
+    it("should not use up time for a pattern that already ran on the value", () => {
+      for (let i = 0; i < 100; i++) expect($regex("/page", "^/page")).toBe(true);
+      expect($regex("/page", "page$")).toBe(true);
+    });
+    it("should keep the results from before the limit", () => {
+      expect($regex("/page", "^/page")).toBe(true);
+      useUpTime("/page");
+      expect($regex("/page", "^/page")).toBe(true);
+    });
   });
 
   it.each([
@@ -87,6 +153,14 @@ describe("$regex", () => {
     ["/a/b/c", "^(?:/[a-z])(?:/[a-z])(?:/[a-z])$"],
     [`/docs/${"a".repeat(5000)}`, "^/docs/.*"],
     [`/org/1/project/2/settings/${"a".repeat(5000)}`, "^/org/[^/]+/project/[^/]+/settings/.*$"],
+    // A group costs the same as its contents without the parentheses
+    [
+      `/org/${"a".repeat(36)}/project/${"b".repeat(36)}/task/${"c".repeat(36)}`,
+      "^/org/([^/]+)/project/([^/]+)/task/([^/]+)$",
+    ],
+    [`/users/1/orders/2/edit?${"utm=x&".repeat(20)}`, "/users/([^/]+)/orders/([^/]+)/edit"],
+    [`/projects/1/settings?${"utm=x&".repeat(20)}`, "/projects/(.*)/settings(.*)"],
+    [`/${"a".repeat(36)}/${"b".repeat(36)}/${"c".repeat(36)}`, "^(?:/[^/]+){3}$"],
     // A leading `.*` doesn't change whether an unanchored pattern matches
     [`/projects/42/settings?${"utm_source=newsletter&".repeat(6)}`, ".*/projects/.*/settings.*"],
     [`/settings?tab=billing&${"utm=x&".repeat(20)}`, ".*\\?.*tab=billing.*"],
