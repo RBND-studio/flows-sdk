@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import type { Block, TourStep } from "@flows/shared";
 import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "./utils";
+import { gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -194,6 +194,21 @@ const run = (packageName: string) => {
     };
     await mockBlocksEndpoint(page, [getTour([block])]);
     await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Tour block", { exact: true })).toBeVisible();
+  });
+
+  test(`${packageName} - should show tour block after navigating to the targeted page`, async ({
+    page,
+  }) => {
+    const block: TourStep = {
+      ...floatingTourBlock,
+      page_targeting_operator: "contains",
+      page_targeting_values: ["?v=1"],
+    };
+    await mockBlocksEndpoint(page, [getTour([block])]);
+    await gotoAndWaitForBlocks(page, `/${packageName}.html`);
+    await expect(page.getByText("Tour block", { exact: true })).toBeHidden();
+    await page.getByText("changeLocation", { exact: true }).click();
     await expect(page.getByText("Tour block", { exact: true })).toBeVisible();
   });
 
