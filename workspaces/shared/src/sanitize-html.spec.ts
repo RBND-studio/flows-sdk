@@ -407,6 +407,11 @@ describe("sanitizeHtml none preset", () => {
     expect(result).toBe("link math<br>&lt;img src=x onerror=alert(1)&gt;<br><br><br>bold");
   });
 
+  it("should not take long for many line breaks", () => {
+    const html = `<pre>\n\na${"\n".repeat(100_000)}b\n\n</pre>`;
+    expect(sanitizeWith(html, "none")).toBe(`a${"<br>".repeat(100_000)}b`);
+  });
+
   it("should render nothing for a missing field", () => {
     for (const value of [undefined, null, 1, ""]) {
       expect(sanitizeWith(value as unknown as string, "none")).toBe("");

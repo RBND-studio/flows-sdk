@@ -191,7 +191,8 @@ export interface FlowsProviderProps {
    *
    * With every preset and your own rules, links with a `target` get `rel="noopener noreferrer"`, and
    * a `target` that names a frame or window (anything but `_blank`, `_self`, `_parent`, `_top` or
-   * empty) opens a new tab instead of the frame or window of your page with that name.
+   * empty) opens a new tab instead of the frame or window of your page with that name. Except with
+   * `"deprecated"`, links and images lose a URL of more than 2000 characters.
    *
    * You can also pass your own rules: the allowed tags, each with its allowed attributes. Attributes
    * listed under `"*"` are allowed on every tag. `"aria-*"` and `"data-*"` allow every attribute with

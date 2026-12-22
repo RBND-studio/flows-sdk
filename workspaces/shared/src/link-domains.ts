@@ -48,6 +48,20 @@ const parseUrl = (value: string, base?: string): URL | null => {
   }
 };
 
+/**
+ * Longer URLs are refused without parsing them. Safari takes over a second to parse some host names
+ * of 40,000 characters, and browsers have no useful limit of their own (Chrome allows 2 MB).
+ */
+export const MAX_URL_LENGTH = 2000;
+
+/**
+ * Whether a value from Flows can be checked as a URL. Data from the API can hold any type: `new URL()`
+ * reads an object as the relative URL `[object Object]`, but a router link like `next/link` builds a
+ * URL from the properties of the object.
+ */
+export const isUrlString = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= MAX_URL_LENGTH;
+
 // Reserved top level domain (RFC 2606), only used to resolve relative URLs
 const RELATIVE_BASE_ORIGIN = "https://flows-relative-url.invalid";
 
@@ -199,6 +213,7 @@ export const isAllowedLinkDomain = (
   currentHost: string = typeof window === "undefined" ? "" : window.location.hostname,
 ): boolean => {
   if (allowedLinkDomains === undefined || allowedLinkDomains === null) return true;
+  if (!isUrlString(value)) return false;
 
   let url = parseUrl(value);
   if (!url) {

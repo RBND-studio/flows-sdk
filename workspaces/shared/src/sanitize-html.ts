@@ -318,6 +318,22 @@ const escapeHtml = (value: string): string =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
+// Elements in the HTML can replace properties: `<img name="body">` the `body` of the document, and a
+// field named `childNodes` the property of its form (DOM clobbering). The getters of the prototypes
+// return the real values.
+const getOriginalProperty = (prototype: Node, name: string, node: Node): unknown =>
+  Object.getOwnPropertyDescriptor(prototype, name)?.get?.call(node);
+const getBody = (doc: Document): HTMLElement | null =>
+  getOriginalProperty(Document.prototype, "body", doc) as HTMLElement | null;
+const getChildNodes = (node: Node): Node[] =>
+  Array.from(getOriginalProperty(Node.prototype, "childNodes", node) as NodeListOf<ChildNode>);
+
+/**
+ * Browsers limit nesting to about 512 levels, but some HTML gets past the limit of Chrome and would
+ * overflow the stack
+ */
+const MAX_TEXT_DEPTH = 1000;
+
 /**
  * The `none` preset: the text of the HTML, escaped, with `<br>` for line breaks and the ends of
  * paragraphs, blocks, list items, headings and table rows.
@@ -325,20 +341,22 @@ const escapeHtml = (value: string): string =>
 const htmlToText = (html: string): string => {
   // Block data isn't validated at runtime, `parseFromString(undefined)` would show "undefined"
   if (typeof html !== "string" || !html || typeof DOMParser === "undefined") return "";
-  let body: HTMLElement;
+  let body: HTMLElement | null;
   try {
     // DOMParser documents are inert: no scripts run and no images load
-    body = new DOMParser().parseFromString(html, "text/html").body;
+    body = getBody(new DOMParser().parseFromString(html, "text/html"));
   } catch {
     return "";
   }
+  if (!body) return "";
 
   let text = "";
   const lineBreak = (): void => {
     text += "\n";
   };
-  const walk = (parent: Node, preformatted: boolean): void => {
-    for (const node of Array.from(parent.childNodes)) {
+  const walk = (parent: Node, preformatted: boolean, depth: number): void => {
+    if (depth > MAX_TEXT_DEPTH) return;
+    for (const node of getChildNodes(parent)) {
       if (node.nodeType === Node.TEXT_NODE) {
         const value = node.nodeValue ?? "";
         text += preformatted ? value : value.replace(/[\t\n\f\r ]+/g, " ");
@@ -354,21 +372,18 @@ const htmlToText = (html: string): string => {
       // Blocks start and end on their own line, nested blocks don't add empty lines
       const isBlock = BLOCK_TEXT_TAGS.has(tag);
       if (isBlock && text && !text.endsWith("\n")) lineBreak();
-      walk(node, preformatted || tag === "pre");
+      walk(node, preformatted || tag === "pre", depth + 1);
       if (isBlock && !text.endsWith("\n")) lineBreak();
       // Keep table cells apart: `<td>Plan</td><td>$10</td>` reads "Plan $10"
       if ((tag === "td" || tag === "th") && !/\s$/.test(text)) text += " ";
     }
   };
-  walk(body, false);
+  walk(body, false, 0);
 
   return text
+    .trim()
     .split("\n")
-    .map((line) => line.trim())
-    .join("\n")
-    .replace(/^\n+|\n+$/g, "")
-    .split("\n")
-    .map(escapeHtml)
+    .map((line) => escapeHtml(line.trim()))
     .join("<br>");
 };
 

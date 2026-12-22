@@ -85,13 +85,47 @@ describe("isSafeUrl", () => {
 
   it("should not take long for a path that repeats the host relative URLs are resolved against", () => {
     const parse = vi.spyOn(globalThis, "URL");
-    expect(isSafeUrl(`/.${"//flows-relative-url.invalid".repeat(1000)}`)).toBe(false);
+    expect(isSafeUrl(`/.${"//flows-relative-url.invalid".repeat(60)}`)).toBe(false);
     expect(parse.mock.calls.length).toBeLessThan(10);
+    parse.mockRestore();
+  });
+
+  it("should block a URL over 2000 characters without parsing it", () => {
+    const parse = vi.spyOn(globalThis, "URL");
+    for (const start of ["https://example.com/", "/", "mailto:hello@flows.sh?body="]) {
+      expect(isSafeUrl(start.padEnd(2000, "a"))).toBe(true);
+      parse.mockClear();
+      expect(isSafeUrl(start.padEnd(2001, "a"))).toBe(false);
+      expect(parse).not.toHaveBeenCalled();
+    }
     parse.mockRestore();
   });
 });
 
 describe("getSafeUrl", () => {
+  // `new URL()` reads an object as "[object Object]", a relative URL, but a router link like
+  // `next/link` builds a URL from its properties
+  it.each<unknown>([
+    { protocol: "https", host: "evil.example", pathname: "/login" },
+    { protocol: "javascript:", pathname: "alert(1)" },
+    { toString: null, valueOf: null },
+    ["https://example.com"],
+    5,
+    true,
+  ])("should block %j, which isn't a string", (value) => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    expect(isSafeUrl(value as unknown as string)).toBe(false);
+    expect(getSafeUrl(value as unknown as string)).toBeUndefined();
+    warn.mockRestore();
+  });
+  it("should not throw for deeply nested data", () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    const depth = 200_000;
+    const value: unknown = JSON.parse(`${"[".repeat(depth)}${"]".repeat(depth)}`);
+    expect(getSafeUrl(value as string)).toBeUndefined();
+    warn.mockRestore();
+  });
+
   it("should return safe urls unchanged", () => {
     expect(getSafeUrl("https://example.com")).toBe("https://example.com");
     expect(getSafeUrl("/about")).toBe("/about");

@@ -300,6 +300,28 @@ const runAllowlist = (packageName: string) => {
     expect(errors).toEqual([]);
   });
 
+  test(`${packageName} - crafted HTML doesn't break the none allowlist`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const bodies = [
+      // Replaces `document.body` with a collection
+      '<p>Safe text</p><img name="body"><img name="body">',
+      // Replaces `childNodes` of the form with a list that holds the parent of the form
+      '<p>Safe text</p><fieldset name="childNodes" form="f"><fieldset name="childNodes" form="f"></fieldset><form id="f">Form</form></fieldset>',
+      // Chrome doesn't limit the depth of this nesting
+      `<p>Safe text</p>${"<a><div>".repeat(10_000)}`,
+    ];
+    await mockBlocksEndpoint(
+      page,
+      bodies.map((body) => getBlock({ body })),
+    );
+    await page.goto(`/${packageName}.html?htmlAllowlist=none`);
+    await expect(page.locator(".flows_basicsV2_modal_modal").getByText("Safe text")).toHaveCount(
+      bodies.length,
+    );
+    expect(errors).toEqual([]);
+  });
+
   test(`${packageName} - inline styles can't load resources or leave the component`, async ({
     page,
   }) => {
