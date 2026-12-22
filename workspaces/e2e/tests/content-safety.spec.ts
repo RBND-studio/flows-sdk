@@ -1,5 +1,6 @@
 import type { Block } from "@flows/shared";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { mockBlocksEndpoint } from "./utils";
 
@@ -137,8 +138,12 @@ const run = (packageName: string) => {
   });
 };
 
-run("js");
-run("react");
+// Rich text keeps the customer's inline styles, which a strict CSP blocks
+test.describe("without strict CSP", () => {
+  test.use({ bypassCSP: true });
+  run("js");
+  run("react");
+});
 
 // Shaped like content in production: inline flex layout, an icon, a table, headings and classes
 const PRESET_BODY =
@@ -339,8 +344,11 @@ const runAllowlist = (packageName: string) => {
   });
 };
 
-runAllowlist("js");
-runAllowlist("react");
+test.describe("without strict CSP", () => {
+  test.use({ bypassCSP: true });
+  runAllowlist("js");
+  runAllowlist("react");
+});
 
 const runAllowedLinkDomains = (packageName: string) => {
   const pageUrl = `/${packageName}.html?allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`;
@@ -543,6 +551,11 @@ const runElementProperties = (packageName: string) => {
       // Methods Lit calls to render and to remove the element
       render: "Render",
       remove: "Remove",
+      // Lit's own fields. Its first update assigns the instance properties to the element.
+      __instanceProperties: [["innerHTML", '<p id="injected-lit">Injected</p>']],
+      _$Ep: [["innerHTML", '<p id="injected-lit">Injected</p>']],
+      renderRoot: "Render root",
+      hasUpdated: true,
     });
     await mockBlocksEndpoint(page, [block]);
     await page.goto(`/${packageName}.html`);
@@ -550,7 +563,9 @@ const runElementProperties = (packageName: string) => {
     const card = page.locator(".flows_basicsV2_card");
     await expect(card).toBeVisible();
     await expect(card.locator(".flows_basicsV2_card_title")).toHaveText("Card title");
-    await expect(page.locator("#injected, #injected-outer, #injected-id")).toHaveCount(0);
+    await expect(
+      page.locator("#injected, #injected-outer, #injected-id, #injected-lit"),
+    ).toHaveCount(0);
     await expect(page.locator(".injected-class, [style*='2147483647']")).toHaveCount(0);
     if (packageName === "js") {
       const methods = await card.evaluate((element) => {

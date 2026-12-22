@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test } from "./fixtures";
 import { mockBlocksEndpoint } from "./utils";
 import { randomUUID } from "crypto";
 import type { Block } from "@flows/shared";

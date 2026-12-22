@@ -1,4 +1,4 @@
-import test, { expect } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { mockBlocksEndpoint } from "./utils";
 import { randomUUID } from "node:crypto";
 
@@ -20,6 +20,8 @@ const run = (packageName: string) => {
     await page.goto(currentUrl);
 
     await expect(page.locator(".flows-debug-menu")).toBeVisible();
+    // debug.css applies under the strict CSP
+    await expect(page.locator(".flows-debug")).toHaveCSS("position", "fixed");
     await page.locator(".flows-debug-menu").click();
 
     await expect(page.locator(".flows-debug-popover")).toBeVisible();

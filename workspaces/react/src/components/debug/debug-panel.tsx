@@ -1,6 +1,7 @@
-import { useState, type FC, type ReactNode, useCallback } from "react";
+import { useState, type FC, type ReactNode, useCallback, useEffect, useRef } from "react";
 import type { LanguageOption } from "@flows/shared";
 import {
+  adoptStyleSheet,
   booleanToString,
   type DebugPanelPosition,
   debugPanelPositionLocalStorageKey,
@@ -54,6 +55,11 @@ const DebugPanel: FC<DebugPanelProps> = ({
   language,
 }) => {
   const [open, setOpen] = useState(forceOpen);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = panelRef.current;
+    return panel ? adoptStyleSheet(debugStyles, panel) : undefined;
+  }, []);
   const toggleOpen = (): void => {
     setOpen((p) => !p);
   };
@@ -128,7 +134,7 @@ const DebugPanel: FC<DebugPanelProps> = ({
   })();
 
   return (
-    <div className={clsx("flows-debug", `flows-debug-${position}`)}>
+    <div ref={panelRef} className={clsx("flows-debug", `flows-debug-${position}`)}>
       <button
         className={clsx(
           "flows-debug-btn",
@@ -154,8 +160,6 @@ const DebugPanel: FC<DebugPanelProps> = ({
           </Layout>
         </div>
       ) : null}
-
-      <style>{debugStyles}</style>
     </div>
   );
 };

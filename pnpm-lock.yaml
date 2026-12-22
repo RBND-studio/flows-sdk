@@ -462,6 +462,9 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
+      lit:
+        specifier: ^3.3.3
+        version: 3.3.3
       typescript:
         specifier: npm:@typescript/typescript6@^6.0.2
         version: '@typescript/typescript6@6.0.2'

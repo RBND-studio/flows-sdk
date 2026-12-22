@@ -5,32 +5,58 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Flows JavaScript CDN example</title>
 
-    <!-- @flows/js - use the latest version -->
-    <!-- https://www.npmjs.com/package/@flows/js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@flows/js@1.24.2/dist/index.global.js"></script>
+    <!-- Pin an exact version and keep its integrity hash, so the browser refuses a changed file. See README.md. -->
 
-    <!-- @flows/js-components - use the latest version -->
+    <!-- @flows/js - pin the latest version and update its integrity hash (see README.md) -->
+    <!-- https://www.npmjs.com/package/@flows/js -->
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/@flows/js@1.24.4/dist/index.global.js"
+      integrity="sha384-pH+Ymzu3He4/jucgm5wxzUS6jMeaFwzRVR1ensaU9LYYL3J5aPYPHVsIwT2K733u"
+      crossorigin="anonymous"
+    ></script>
+
+    <!-- @flows/js-components - pin the latest version and update the integrity hashes (see README.md) -->
     <!-- https://www.npmjs.com/package/@flows/js-components -->
     <script
       defer
-      src="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.6/dist/index.global.js"
+      src="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.7/dist/index.global.js"
+      integrity="sha384-KQugOn3ePduHIlIvO66d953Aj5rBAIEMvtUAoaVgzQeTfWwqlQtyubno3+werHIV"
+      crossorigin="anonymous"
     ></script>
     <script
       defer
-      src="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.6/dist/components.global.js"
+      src="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.7/dist/components.global.js"
+      integrity="sha384-LVozqfJRRhyxW675N9jKin3pD9rBczmVfFtm2lWqD7Q0QInCU/9pm57961IAMFn0"
+      crossorigin="anonymous"
     ></script>
     <script
       defer
-      src="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.6/dist/tour-components.global.js"
+      src="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.7/dist/tour-components.global.js"
+      integrity="sha384-vZL7I9oT4yrstBB9MSFUb9ygVKFtT+l05+aKbsfqF6v2Kacuc+tYXxM0IhO5/HJK"
+      crossorigin="anonymous"
     ></script>
     <script
       defer
-      src="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.6/dist/survey-components.global.js"
+      src="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.7/dist/survey-components.global.js"
+      integrity="sha384-LmBaHnxM0r2+khTuGMuYdy4JDtMIVQ3VQnBOdg0vnE2T4FZjVCnsX/PGIHdlAQ4a"
+      crossorigin="anonymous"
     ></script>
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.6/dist/index.css"
+      href="https://cdn.jsdelivr.net/npm/@flows/js-components@2.10.7/dist/index.css"
+      integrity="sha384-+eyobtwPFUsHrCDRdrMn4/pPh67m0q27HilGqRJxRZWAvj8vQzLx2HNlN8dIaIHJ"
+      crossorigin="anonymous"
     />
+
+    <!-- Integrity hash of the Lit module that banner.js and tour-banner.js import, before any module script -->
+    <script type="importmap">
+      {
+        "integrity": {
+          "https://cdn.jsdelivr.net/gh/lit/dist@3.3.3/core/lit-core.min.js": "sha384-6A4uZfZxp36RJyHsFhTJ++NUHJBQ1qWUPQ3D4CR0TGbJCngyNo/c9Kg5kUJYRydk"
+        }
+      }
+    </script>
 
     <!-- Setup script -->
     <script type="module" src="./flows.js"></script>
