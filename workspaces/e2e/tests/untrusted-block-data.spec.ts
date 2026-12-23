@@ -315,6 +315,21 @@ const run = (packageName: string) => {
     expect(dialogs).toEqual([]);
   });
 
+  test(`${packageName} - block data can't replace the properties set by Flows`, async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    const tourStep = getTourStep({ data: { title: "Tour step", body: "", __flows: null } });
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({ componentType: "BasicsV2Modal", data: { __flows: null } }),
+      getTour({ tourBlocks: [tourStep] }),
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveCount(2);
+    await expectHealthyPage(page, errors);
+  });
+
   // A custom component can reuse the type name of a built-in one and send data of any shape
   test(`${packageName} - malformed block data only breaks its own block`, async ({ page }) => {
     const errors = collectPageErrors(page);
