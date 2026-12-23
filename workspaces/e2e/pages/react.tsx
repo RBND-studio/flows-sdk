@@ -205,7 +205,6 @@ const App: FC = () => {
         userProperties={{
           email: "test@flows.sh",
           age: 10,
-          company: '<a href="/injected">Acme</a> & Co',
           count,
         }}
         apiUrl={apiUrl}

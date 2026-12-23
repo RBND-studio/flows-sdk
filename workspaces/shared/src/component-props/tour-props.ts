@@ -1,6 +1,5 @@
 import { mapValues } from "es-toolkit";
 import { template } from "../template";
-import { isHtmlProperty } from "../html-properties";
 import type { TourComponentProps, TourStep, UserProperties } from "../types";
 import { checkActionUrls, createActionBase, setBlockProperty } from "./component-props-shared";
 
@@ -25,18 +24,14 @@ export const createTourComponentProps = ({
 }): TourComponentProps<object> => {
   const isFirstStep = currentIndex === 0;
 
-  const processData = (value: unknown, path: string): unknown => {
+  const processData = (value: unknown): unknown => {
     if (typeof value === "string") {
-      return template(value, userProperties, {
-        html: isHtmlProperty(tourStep.componentType, path),
-      });
+      return template(value, userProperties);
     }
     if (Array.isArray(value)) {
       return value.map((item: unknown) => {
         if (item && typeof item === "object") {
-          return mapValues(item as Record<string, unknown>, (v, key) =>
-            processData(v, `${path}.${key}`),
-          );
+          return mapValues(item, processData);
         }
 
         return item;

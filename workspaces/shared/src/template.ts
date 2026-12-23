@@ -1,18 +1,10 @@
-import { escapeHtml } from "./escape-html";
-
 /**
  * Process a string template with given template properties
  * @param value - e.g. `"Hello {{ name | John }}!"`
  * @param templateProperties - properties to replace in the template
- * @param options - `html`: `value` is HTML, so property values are escaped and show as text. The
- * default value after `|` is written by the workflow author and stays HTML.
  * @returns `"Hello John!"` if `templateProperties` does not have `name` key, otherwise replaces with the value from `templateProperties`
  */
-export const template = (
-  value: string,
-  templateProperties: Record<string, unknown>,
-  options?: { html?: boolean },
-): string => {
+export const template = (value: string, templateProperties: Record<string, unknown>): string => {
   let result = "";
   let cursor = 0;
 
@@ -51,8 +43,7 @@ export const template = (
       typeof replacementValue === "number" ||
       typeof replacementValue === "boolean"
     ) {
-      const text = replacementValue.toString();
-      result += options?.html ? escapeHtml(text) : text;
+      result += replacementValue.toString();
       cursor = end + 2;
       continue;
     }
