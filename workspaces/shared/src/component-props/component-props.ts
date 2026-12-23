@@ -2,16 +2,21 @@ import { mapValues } from "es-toolkit";
 import { type ComponentProps, type Block, type StateMemory, type UserProperties } from "../types";
 import { template } from "../template";
 import type { ExitNodeCb, SetStateMemory } from "./component-props-types";
-import { createActionBase, setBlockProperty } from "./component-props-shared";
+import { checkActionUrls, createActionBase, setBlockProperty } from "./component-props-shared";
 
-export const createComponentProps = (props: {
+interface CreateComponentProps {
   block: Block;
   removeBlock: (blockId: string) => void;
   exitNodeCb: ExitNodeCb;
   setStateMemory: SetStateMemory;
   userProperties: UserProperties;
   freeOrg: boolean;
-}): ComponentProps<object> => {
+}
+
+export const createComponentProps = (props: CreateComponentProps): ComponentProps<object> =>
+  checkActionUrls(createUncheckedProps(props));
+
+const createUncheckedProps = (props: CreateComponentProps): ComponentProps<object> => {
   const { block, exitNodeCb, removeBlock, setStateMemory } = props;
 
   // TODO: remove this function when backend stops sending f__exit_nodes in favor of propertyMeta
@@ -95,7 +100,7 @@ export const createComponentProps = (props: {
       setBlockProperty(data, propMeta.key, stateMemoryValue);
     }
     if (propMeta.type === "block-state") {
-      const blockStateProps = createComponentProps({
+      const blockStateProps = createUncheckedProps({
         ...props,
         block: propMeta.value,
       });

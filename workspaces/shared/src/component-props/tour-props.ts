@@ -1,7 +1,7 @@
 import { mapValues } from "es-toolkit";
 import { template } from "../template";
 import type { TourComponentProps, TourStep, UserProperties } from "../types";
-import { createActionBase, setBlockProperty } from "./component-props-shared";
+import { checkActionUrls, createActionBase, setBlockProperty } from "./component-props-shared";
 
 export const createTourComponentProps = ({
   tourSteps,
@@ -81,5 +81,5 @@ export const createTourComponentProps = ({
   };
   // Block data can't replace it, and it stays the first key
   componentProps.__flows = flowsProperties;
-  return componentProps;
+  return checkActionUrls(componentProps);
 };

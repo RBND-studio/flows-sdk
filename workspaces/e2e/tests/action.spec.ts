@@ -42,6 +42,22 @@ const getTourStep = (actionValue: (PropertyMeta & { type: "action" })["value"]):
 });
 
 const run = (packageName: string) => {
+  // The custom `Action` component uses the URL from its props as it is
+  test(`${packageName} - unsafe url in data without property meta`, async ({ page }) => {
+    const action = { label: "Unsafe", url: "javascript:alert(1)" };
+    const block = getBlock({ label: "" });
+    const tourStep = getTourStep({ label: "" });
+    await mockBlocksEndpoint(page, [
+      { ...block, data: { ...block.data, action }, propertyMeta: [] },
+      getTour({
+        tourBlocks: [{ ...tourStep, data: { ...tourStep.data, action }, propertyMeta: [] }],
+      }),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByRole("button", { name: "Unsafe", exact: true })).toHaveCount(2);
+    await expect(page.locator("a", { hasText: "Unsafe" })).toHaveCount(0);
+  });
+
   test.describe("workflow block", () => {
     test(`${packageName} - url`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
