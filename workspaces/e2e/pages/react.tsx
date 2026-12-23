@@ -1,3 +1,4 @@
+import "./report-csp-violations";
 import type {
   ComponentProps,
   StateMemory as IStateMemory,
@@ -18,7 +19,7 @@ import {
   fetchWorkflows,
 } from "@flows/react";
 import { sanitizeHtml } from "@flows/react/sanitize";
-import type { FC } from "react";
+import type { FC, HTMLAttributes } from "react";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -139,6 +140,12 @@ const SanitizedHtml: FC<ComponentProps<{ body: string; link?: string }>> = (prop
   </div>
 );
 
+// Custom component that passes its properties to an element, like `<div {...props} />`
+const SpreadProps: FC<ComponentProps<Record<string, unknown>>> = ({
+  __flows: _flows,
+  ...props
+}) => <div className="spread-props" {...(props as HTMLAttributes<HTMLDivElement>)} />;
+
 const Home: FC = () => {
   const floatingBlocks = useCurrentFloatingBlocks();
 
@@ -203,7 +210,15 @@ const App: FC = () => {
         }}
         apiUrl={apiUrl}
         customFetch={customFetch}
-        components={{ ...components, Card, BlockTrigger, StateMemory, Action, SanitizedHtml }}
+        components={{
+          ...components,
+          Card,
+          BlockTrigger,
+          StateMemory,
+          Action,
+          SanitizedHtml,
+          SpreadProps,
+        }}
         tourComponents={{ ...tourComponents, Card, Action }}
         surveyComponents={{ ...surveyComponents }}
         LinkComponent={enableLinkComponent ? LinkComponent : undefined}

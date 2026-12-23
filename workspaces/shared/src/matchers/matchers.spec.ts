@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { log } from "../log";
 import * as matchers from "./matchers";
 
 describe("pathnameMatch", () => {
@@ -112,5 +113,42 @@ describe("elementNotExists", () => {
     el.classList.add("existent");
     document.body.appendChild(el);
     expect(matchers.elementNotExists(".existent")).toBe(false);
+  });
+});
+
+describe("invalid selectors", () => {
+  const INVALID_SELECTORS = ["<invalid>", "h1:unknown-pseudo", "a[]", "div,", "]"];
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(INVALID_SELECTORS)("should treat %j as invalid without throwing", (selector) => {
+    vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+
+    expect(matchers.isValidSelector(selector)).toBe(false);
+    expect(matchers.querySelectorSafe(selector)).toBeNull();
+    expect(matchers.elementExists(selector)).toBe(false);
+    // An invalid selector doesn't match either condition
+    expect(matchers.elementNotExists(selector)).toBe(false);
+    expect(matchers.elementContains({ eventTarget: el, value: selector })).toBe(false);
+  });
+
+  it("should warn once per invalid selector", () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    matchers.isValidSelector("<warn-once>");
+    matchers.isValidSelector("<warn-once>");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[1]).toBe("<warn-once>");
+  });
+
+  it("should query valid selectors", () => {
+    const el = document.createElement("section");
+    el.classList.add("valid-selector");
+    document.body.appendChild(el);
+    expect(matchers.isValidSelector(".valid-selector")).toBe(true);
+    expect(matchers.querySelectorSafe(".valid-selector")).toBe(el);
   });
 });

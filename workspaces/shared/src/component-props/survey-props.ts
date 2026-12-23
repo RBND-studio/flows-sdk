@@ -27,6 +27,29 @@ const getDisplayType = (displayType?: string): RatingDisplayType => {
   return displayType as RatingDisplayType;
 };
 
+// Rating scales have a few options, a huge range from Flows would render millions of buttons
+const MAX_RATING_OPTIONS = 100;
+
+const getRatingBound = (value: unknown, fallback: number): number | undefined => {
+  if (value === undefined || value === null) return fallback;
+  return typeof value === "number" && Number.isSafeInteger(value) ? value : undefined;
+};
+
+/**
+ * Returns the bounds of a rating question, `1` to `5` by default, with at most 100 options. A
+ * missing bound gets its default. When a bound is invalid or the bounds are reversed, both get
+ * their defaults, so the question always has options.
+ */
+export const getRatingBounds = (
+  minValue: unknown,
+  maxValue: unknown,
+): { minValue: number; maxValue: number } => {
+  const min = getRatingBound(minValue, 1);
+  const max = getRatingBound(maxValue, 5);
+  if (min === undefined || max === undefined || max < min) return { minValue: 1, maxValue: 5 };
+  return { minValue: min, maxValue: Math.min(max, min + MAX_RATING_OPTIONS - 1) };
+};
+
 export const createSurveyComponentProps = (props: {
   block: Block;
   removeBlock: (blockId: string) => void;
@@ -140,8 +163,7 @@ export const createSurveyComponentProps = (props: {
         ...questionBase,
         type: "rating",
         displayType: getDisplayType(question.displayType),
-        minValue: question.minValue ?? 1,
-        maxValue: question.maxValue ?? 5,
+        ...getRatingBounds(question.minValue, question.maxValue),
         lowerBoundLabel: template(question.lowerBoundLabel ?? "", props.userProperties),
         upperBoundLabel: template(question.upperBoundLabel ?? "", props.userProperties),
         setValue: (value) => surveyState?.updateQuestion(question.id, { textResponse: value }),

@@ -1,5 +1,5 @@
-import test, { expect } from "@playwright/test";
-import { getTour, mockBlocksEndpoint } from "./utils";
+import { expect, test } from "./fixtures";
+import { getTour, gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
 import type {
   ApiSurveyQuestion,
   Block,
@@ -258,7 +258,7 @@ const run = (packageName: string) => {
             {
               type: "navigation",
               operator: "endsWith",
-              value: "?age={{age}}",
+              values: ["?age={{age}}"],
             },
           ],
           questions: [
@@ -300,7 +300,7 @@ const run = (packageName: string) => {
           ],
         }),
       ]);
-      await page.goto(`/${packageName}.html`);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("My question", { exact: true })).toBeHidden();
       await page.locator(".age-10").click();
       await expect(page.getByText("My question", { exact: true })).toBeVisible();
@@ -468,7 +468,7 @@ const run = (packageName: string) => {
             {
               type: "navigation",
               operator: "endsWith",
-              value: "?age={{age}}",
+              values: ["?age={{age}}"],
             },
           ],
           tourBlocks: [
@@ -499,7 +499,7 @@ const run = (packageName: string) => {
           ],
         }),
       ]);
-      await page.goto(`/${packageName}.html`);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello World!", { exact: true })).toBeHidden();
       await page.locator(".age-10").click();
       await expect(page.getByText("Hello World!", { exact: true })).toBeVisible();

@@ -14,6 +14,16 @@ export const mockBlocksEndpoint = async (
   });
 };
 
+/**
+ * Opens the page and waits until the SDK has received its blocks. A click trigger fired before
+ * that starts nothing, and `toBeHidden()` passes whether or not the blocks have loaded.
+ */
+export const gotoAndWaitForBlocks = async (page: Page, url: string): Promise<void> => {
+  const blocksResponse = page.waitForResponse("**/v2/sdk/blocks");
+  await page.goto(url);
+  await blocksResponse;
+};
+
 export const getBlock = ({
   componentType = "BasicsV2Modal",
 }: {

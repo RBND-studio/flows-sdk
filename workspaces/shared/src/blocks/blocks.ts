@@ -96,6 +96,44 @@ export const logMissingComponentError = ({
   if (type === "survey") log.error(`Component not found for survey block "${component}"`);
 };
 
+const loggedBlockErrors = new Set<string>();
+
+/**
+ * Returns `fn()`, or `fallback` when it throws. The shape of block data isn't validated, and one
+ * block that doesn't match its component must not stop the others, or the page, from rendering.
+ * Logs once per block.
+ */
+export const catchBlockError = <T>(blockId: string, fn: () => T, fallback: T): T => {
+  try {
+    return fn();
+  } catch (error) {
+    if (!loggedBlockErrors.has(blockId)) {
+      loggedBlockErrors.add(blockId);
+      log.error(
+        `Block "${blockId}" was not rendered, its data doesn't match its component:`,
+        error,
+      );
+    }
+    return fallback;
+  }
+};
+
+/**
+ * Returns the component registered for a block's component type. A component type like `constructor`
+ * or `__proto__` doesn't resolve to a member of `Object.prototype` unless the map has its own entry.
+ */
+export const getBlockComponent = <T>(
+  components: Readonly<Record<string, T>>,
+  componentType: string,
+): T | undefined => {
+  if (
+    componentType in Object.prototype &&
+    !Object.prototype.hasOwnProperty.call(components, componentType)
+  )
+    return undefined;
+  return components[componentType];
+};
+
 export const getBlockRenderKey = (block: ActiveBlock): string => {
   if (block.type === "tour-component" && block.tourBlockId) return block.tourBlockId;
   return block.id;

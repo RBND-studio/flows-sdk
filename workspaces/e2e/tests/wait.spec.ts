@@ -1,5 +1,5 @@
 import type { TourStep } from "@flows/shared";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { getTour, mockBlocksEndpoint } from "./utils";
 

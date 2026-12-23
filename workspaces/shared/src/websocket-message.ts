@@ -27,8 +27,19 @@ export const parseWebsocketMessage = (event: MessageEvent<unknown>): FlowsWsMess
   return null;
 };
 
+const isBlockId = (value: unknown): boolean => typeof value === "string";
+const isBlock = (value: unknown): boolean =>
+  typeof value === "object" && value !== null && "id" in value && isBlockId(value.id);
+
 function isBlockUpdatesPayload(data: unknown): data is BlockUpdatesPayload {
   return (
-    typeof data === "object" && data !== null && "exitedBlockIds" in data && "updatedBlocks" in data
+    typeof data === "object" &&
+    data !== null &&
+    "exitedBlockIds" in data &&
+    "updatedBlocks" in data &&
+    Array.isArray(data.exitedBlockIds) &&
+    Array.isArray(data.updatedBlocks) &&
+    data.exitedBlockIds.every(isBlockId) &&
+    data.updatedBlocks.every(isBlock)
   );
 }

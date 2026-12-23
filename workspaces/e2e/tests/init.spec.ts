@@ -1,6 +1,6 @@
 import type { Block, BlockUpdatesPayload } from "@flows/shared";
 import type { Route, WebSocketRoute } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { mockBlocksEndpoint } from "./utils";
 

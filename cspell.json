@@ -14,6 +14,7 @@
     "evenodd",
     "fontsource",
     "formaction",
+    "formtarget",
     "gordita",
     "hotspot",
     "iconify",
@@ -29,6 +30,7 @@
     "oxlint",
     "rbnd",
     "rowspan",
+    "selectedcontent",
     "solidjs",
     "subresource",
     "unstub",
@@ -46,6 +48,7 @@
     "node_modules",
     "out",
     "package.json",
+    "playwright-report",
     "pnpm-*.yaml",
     "test-results",
     "tsconfig.*"
