@@ -1,3 +1,4 @@
+// cspell:words Fevil
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getConfiguredAllowedLinkDomains, isAllowedLinkDomain } from "./link-domains";
 import { log } from "./log";
@@ -17,6 +18,21 @@ describe("isAllowedLinkDomain", () => {
       expect(isAllowed(value, undefined)).toBe(true);
       expect(isAllowed(value, null)).toBe(true);
     });
+  });
+
+  it("should block values that aren't strings", () => {
+    for (const value of [{ host: "evil.example" }, ["/about"], 5]) {
+      expect(isAllowed(value as unknown as string, ["customer.com"])).toBe(false);
+    }
+  });
+
+  it("should block a URL over 2000 characters without parsing it", () => {
+    expect(isAllowedLinkDomain("/".padEnd(2000, "a"), ["customer.com"])).toBe(true);
+    const parse = vi.spyOn(globalThis, "URL");
+    expect(isAllowedLinkDomain("/".padEnd(2001, "a"), ["customer.com"])).toBe(false);
+    expect(parse).not.toHaveBeenCalled();
+    parse.mockRestore();
+    expect(isAllowedLinkDomain("/".padEnd(2001, "a"), undefined)).toBe(true);
   });
 
   describe("exact domain", () => {
@@ -60,6 +76,10 @@ describe("isAllowedLinkDomain", () => {
       "http:evil.com",
       "https:/evil.com",
       "https:\\\\evil.com",
+      // Paths that become a link to another host where a router or server reuses them
+      "https://customer.com//evil.example/login",
+      "/.//evil.example/login",
+      "/%2F%2Fevil.example/login",
     ])("should block %j", (value) => {
       expect(isAllowed(value, domains)).toBe(false);
     });

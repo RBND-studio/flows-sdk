@@ -18,6 +18,20 @@ const unsafeBuiltInProperties = new Set([
   "id",
 ]);
 
+// Lit's own fields on the element. Its private ones start with `__` in development builds and `_$`
+// in production builds, and its first update assigns `__instanceProperties` to the element without
+// this check.
+const litProperties = new Set([
+  "renderRoot",
+  "renderOptions",
+  "hasUpdated",
+  "isUpdatePending",
+  "enableUpdating",
+]);
+
+const isLitProperty = (key: string): boolean =>
+  litProperties.has(key) || key.startsWith("_$") || (key.startsWith("__") && key !== "__flows");
+
 const findPropertyOwner = (element: Element, key: string): object | null => {
   let target: object | null = element;
   while (target) {
@@ -40,11 +54,12 @@ const isBuiltInPrototype = (target: object): boolean =>
  * (an accessor, a Lit `@property()` or a field defined on the instance). Getters without a setter,
  * like `dataset` or Lit's `updateComplete`, throw when assigned and are never set. Neither are
  * methods of the component or of the browser's element classes, like `render` or `remove`, which
- * Lit calls, Lit `@state()` properties, which are internal to the component, or `constructor`,
- * which Lit reads the component's properties from.
+ * Lit calls, Lit `@state()` properties and Lit's own fields like `renderRoot`, which are internal
+ * to the component, or `constructor`, which Lit reads the component's properties from. Keys that
+ * start with `__` or `_$`, except `__flows`, are never set.
  */
 export const isAssignableElementProperty = (element: Element, key: string): boolean => {
-  if (key === "constructor") return false;
+  if (key === "constructor" || isLitProperty(key)) return false;
   const { elementProperties } = element.constructor as ReactiveElementConstructor;
   if (elementProperties?.get(key)?.state) return false;
 
@@ -109,4 +124,32 @@ export const getAssignableElementProps = (
     );
   }
   return result;
+};
+
+// React reads `key` and `ref` from props itself (a string `ref` throws in React 17 and 18), and a
+// component that passes its props to an element would render `dangerouslySetInnerHTML` as HTML
+const REACT_RESERVED_PROPS = ["key", "ref", "dangerouslySetInnerHTML"];
+
+const warnedReactProps = new Set<string>();
+
+/**
+ * Returns `props` without the properties React reserves: `key`, `ref` and `dangerouslySetInnerHTML`.
+ * Block property keys are chosen by whoever edits components in Flows, so they can't be used to pass
+ * these to React. Warns once about each one left out.
+ */
+export const omitReactReservedProps = <T extends object>(props: T): T => {
+  if (!REACT_RESERVED_PROPS.some((key) => Object.prototype.hasOwnProperty.call(props, key)))
+    return props;
+
+  const result = { ...props } as Record<string, unknown>;
+  for (const key of REACT_RESERVED_PROPS) {
+    if (!Object.prototype.hasOwnProperty.call(result, key)) continue;
+    delete result[key];
+    if (warnedReactProps.has(key)) continue;
+    warnedReactProps.add(key);
+    log.warn(
+      `Property "${key}" wasn't passed to the component: React reserves it. Rename the property in Flows.`,
+    );
+  }
+  return result as T;
 };

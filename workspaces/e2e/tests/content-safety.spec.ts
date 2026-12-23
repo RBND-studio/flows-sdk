@@ -1,6 +1,7 @@
 // cspell:words avascript
 import type { Block } from "@flows/shared";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { mockBlocksEndpoint } from "./utils";
 
@@ -55,7 +56,12 @@ const collectBlockedLinkUrls = (page: Page): string[] => {
   return urls;
 };
 
-const UNSAFE_URLS = ["javascript:alert(document.domain)", " JaVa\tScRiPt:alert(document.domain)"];
+const UNSAFE_URLS = [
+  "javascript:alert(document.domain)",
+  " JaVa\tScRiPt:alert(document.domain)",
+  // Normalizes to the path `//evil.example/login`, which routers and servers can turn into a redirect
+  "/.//evil.example/login",
+];
 
 const run = (packageName: string) => {
   for (const url of UNSAFE_URLS) {
@@ -99,6 +105,7 @@ const run = (packageName: string) => {
       '<img src="x" onerror="alert(1)">',
       '<a href="javascript:alert(1)">Unsafe link</a>',
       '<a href="https://example.com" target="_blank">Safe link</a>',
+      '<a href="https://example.com" target="app-frame">Named target</a>',
       "<strong>Bold text</strong>",
     ].join("");
     await mockBlocksEndpoint(page, [getBlock({ body })]);
@@ -121,6 +128,10 @@ const run = (packageName: string) => {
     const safeLink = modalBody.getByRole("link", { name: "Safe link" });
     await expect(safeLink).toHaveAttribute("href", "https://example.com");
     await expect(safeLink).toHaveAttribute("rel", "noopener noreferrer");
+    // A named target would navigate a frame or window of the page, it opens a new tab instead
+    const namedTarget = modalBody.getByRole("link", { name: "Named target" });
+    await expect(namedTarget).toHaveAttribute("target", "_blank");
+    await expect(namedTarget).toHaveAttribute("rel", "noopener noreferrer");
 
     // The <style> tag didn't hide the page
     await expect(page.locator("body")).toBeVisible();
@@ -128,8 +139,12 @@ const run = (packageName: string) => {
   });
 };
 
-run("js");
-run("react");
+// Rich text keeps the customer's inline styles, which a strict CSP blocks
+test.describe("without strict CSP", () => {
+  test.use({ bypassCSP: true });
+  run("js");
+  run("react");
+});
 
 // Shaped like content in production: inline flex layout, an icon, a table, headings and classes
 const PRESET_BODY =
@@ -258,11 +273,54 @@ const runAllowlist = (packageName: string) => {
     await expect(modalBody.locator("form input[name='email']")).toHaveCount(1);
     // Content stays inside the component with every preset
     await expect(modalBody).toHaveCSS("contain", "paint");
-    // allowedLinkDomains still applies, rel is left as written
+    // allowedLinkDomains and the protection of opened pages still apply
     await expect(modalBody.getByText("Other site")).not.toHaveAttribute("href");
     const help = modalBody.getByRole("link", { name: "Help center" });
     await expect(help).toHaveAttribute("href", "https://docs.customer.example/help");
-    await expect(help).not.toHaveAttribute("rel");
+    await expect(help).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  test(`${packageName} - form fields named like element methods don't break the sanitizer`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    // A field named `getAttribute` replaces the method of its form
+    const body = ["getAttribute", "hasAttribute", "setAttribute", "removeAttribute"]
+      .map(
+        (name) =>
+          `<form action="https://evil.example" target="frame"><input name="${name}"></form>`,
+      )
+      .join("");
+    await mockBlocksEndpoint(page, [getBlock({ body: `<p>Safe text</p>${body}` })]);
+    await page.goto(
+      `/${packageName}.html?htmlAllowlist=deprecated&allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`,
+    );
+    await expect(page.locator(".flows_basicsV2_modal_modal").getByText("Safe text")).toBeVisible();
+    await expect(page.locator('form[action], form[target="frame"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test(`${packageName} - crafted HTML doesn't break the none allowlist`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const bodies = [
+      // Replaces `document.body` with a collection
+      '<p>Safe text</p><img name="body"><img name="body">',
+      // Replaces `childNodes` of the form with a list that holds the parent of the form
+      '<p>Safe text</p><fieldset name="childNodes" form="f"><fieldset name="childNodes" form="f"></fieldset><form id="f">Form</form></fieldset>',
+      // Chrome doesn't limit the depth of this nesting
+      `<p>Safe text</p>${"<a><div>".repeat(10_000)}`,
+    ];
+    await mockBlocksEndpoint(
+      page,
+      bodies.map((body) => getBlock({ body })),
+    );
+    await page.goto(`/${packageName}.html?htmlAllowlist=none`);
+    await expect(page.locator(".flows_basicsV2_modal_modal").getByText("Safe text")).toHaveCount(
+      bodies.length,
+    );
+    expect(errors).toEqual([]);
   });
 
   test(`${packageName} - inline styles can't load resources or leave the component`, async ({
@@ -330,8 +388,11 @@ const runAllowlist = (packageName: string) => {
   });
 };
 
-runAllowlist("js");
-runAllowlist("react");
+test.describe("without strict CSP", () => {
+  test.use({ bypassCSP: true });
+  runAllowlist("js");
+  runAllowlist("react");
+});
 
 const runAllowedLinkDomains = (packageName: string) => {
   const pageUrl = `/${packageName}.html?allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`;
@@ -534,6 +595,11 @@ const runElementProperties = (packageName: string) => {
       // Methods Lit calls to render and to remove the element
       render: "Render",
       remove: "Remove",
+      // Lit's own fields. Its first update assigns the instance properties to the element.
+      __instanceProperties: [["innerHTML", '<p id="injected-lit">Injected</p>']],
+      _$Ep: [["innerHTML", '<p id="injected-lit">Injected</p>']],
+      renderRoot: "Render root",
+      hasUpdated: true,
     });
     await mockBlocksEndpoint(page, [block]);
     await page.goto(`/${packageName}.html`);
@@ -541,7 +607,9 @@ const runElementProperties = (packageName: string) => {
     const card = page.locator(".flows_basicsV2_card");
     await expect(card).toBeVisible();
     await expect(card.locator(".flows_basicsV2_card_title")).toHaveText("Card title");
-    await expect(page.locator("#injected, #injected-outer, #injected-id")).toHaveCount(0);
+    await expect(
+      page.locator("#injected, #injected-outer, #injected-id, #injected-lit"),
+    ).toHaveCount(0);
     await expect(page.locator(".injected-class, [style*='2147483647']")).toHaveCount(0);
     if (packageName === "js") {
       const methods = await card.evaluate((element) => {
@@ -621,6 +689,8 @@ const runMutationXss = (packageName: string) => {
       const dialogs = collectDialogs(page);
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      // Every card sends an event, and WebKit reports a request that the API rejects as a page error
+      await page.route("**/v2/sdk/events", (route) => route.fulfill({ json: {} }));
       // One card per payload: in a shared body, an unclosed payload would swallow the ones after it
       await mockBlocksEndpoint(
         page,
@@ -657,8 +727,11 @@ const runMutationXss = (packageName: string) => {
   }
 };
 
-runMutationXss("js");
-runMutationXss("react");
+test.describe("without strict CSP", () => {
+  test.use({ bypassCSP: true });
+  runMutationXss("js");
+  runMutationXss("react");
+});
 
 // Wider than any component, one paints to the right of its container and one to the left unless the
 // container clips them
@@ -791,5 +864,8 @@ const runContainment = (packageName: string) => {
   });
 };
 
-runContainment("js");
-runContainment("react");
+test.describe("without strict CSP", () => {
+  test.use({ bypassCSP: true });
+  runContainment("js");
+  runContainment("react");
+});

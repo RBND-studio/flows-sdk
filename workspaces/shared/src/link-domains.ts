@@ -48,8 +48,43 @@ const parseUrl = (value: string, base?: string): URL | null => {
   }
 };
 
+/**
+ * Longer URLs are refused without parsing them. Safari takes over a second to parse some host names
+ * of 40,000 characters, and browsers have no useful limit of their own (Chrome allows 2 MB).
+ */
+export const MAX_URL_LENGTH = 2000;
+
+/**
+ * Whether a value from Flows can be checked as a URL. Data from the API can hold any type: `new URL()`
+ * reads an object as the relative URL `[object Object]`, but a router link like `next/link` builds a
+ * URL from the properties of the object.
+ */
+export const isUrlString = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= MAX_URL_LENGTH;
+
 // Reserved top level domain (RFC 2606), only used to resolve relative URLs
 const RELATIVE_BASE_ORIGIN = "https://flows-relative-url.invalid";
+
+// Only a host with a dot, colon or bracket after parsing, a domain or an IP address, is another
+// site. `https://customer.com//profile`, which `/{{ user.team }}/profile` gives without the user
+// property, keeps working.
+const reachesAnotherSite = (path: string): boolean => {
+  const url = parseUrl(path, `${RELATIVE_BASE_ORIGIN}/`);
+  if (!url) return false;
+  // A path that starts with `//` names its host, even when that is the host of the base
+  if (path.startsWith("//") || url.origin !== RELATIVE_BASE_ORIGIN) return /[.:[]/.test(url.host);
+  return url.pathname.startsWith("//") && reachesAnotherSite(url.pathname);
+};
+
+/**
+ * Whether a URL path can turn into a link to another site: a path that normalizes to `//host`, like
+ * `/.//evil.example`, or does once `%2F` and `%5C` are decoded, like `/%2F/evil.example`. The
+ * browser keeps such a path on the page's host, but a router or server that decodes the path or
+ * reuses it as a URL, for example in a trailing slash redirect, sends the user to that host.
+ */
+export const isHostLeavingPath = (pathname: string): boolean =>
+  reachesAnotherSite(pathname) ||
+  reachesAnotherSite(pathname.replace(/%2f/gi, "/").replace(/%5c/gi, "\\"));
 
 /**
  * Normalizes a host name the way the browser does before it connects: lowercase, international domain
@@ -161,8 +196,9 @@ const getMailtoDomains = (url: URL): string[] | null => {
  * Returns `true` if a link may point to `value` with the `allowedLinkDomains` option.
  *
  * - Without the option (`undefined` or `null`) every URL is allowed.
- * - Relative URLs and absolute URLs to the host of the current page are always allowed, they can't
- *   leave the site. Protocol relative URLs (`//host`, `\\host`) are checked by the host they reach.
+ * - Relative URLs and absolute URLs to the host of the current page are allowed, they can't leave
+ *   the site. Protocol relative URLs (`//host`, `\\host`) are checked by the host they reach, and
+ *   paths that can turn into a link to another host (see `isHostLeavingPath`) are blocked.
  * - `http:` and `https:` URLs need their host to match the option, ports are ignored.
  * - `mailto:` URLs need the domain of every recipient (including `cc` and `bcc`) to match the option.
  * - `tel:` and `sms:` URLs have no domain and are always allowed.
@@ -177,12 +213,13 @@ export const isAllowedLinkDomain = (
   currentHost: string = typeof window === "undefined" ? "" : window.location.hostname,
 ): boolean => {
   if (allowedLinkDomains === undefined || allowedLinkDomains === null) return true;
+  if (!isUrlString(value)) return false;
 
   let url = parseUrl(value);
   if (!url) {
     const resolved = parseUrl(value, `${RELATIVE_BASE_ORIGIN}/`);
     if (!resolved) return false;
-    if (resolved.origin === RELATIVE_BASE_ORIGIN) return true;
+    if (resolved.origin === RELATIVE_BASE_ORIGIN) return !isHostLeavingPath(resolved.pathname);
     // `//host`, `\\host` and `/\host` go to another host
     url = resolved;
   }
@@ -191,7 +228,7 @@ export const isAllowedLinkDomain = (
 
   if (url.protocol === "http:" || url.protocol === "https:") {
     const host = url.hostname.replace(/\.$/, "");
-    if (!host) return false;
+    if (!host || isHostLeavingPath(url.pathname)) return false;
     // Same host as a relative URL would reach
     if (currentHost && host === currentHost.toLowerCase().replace(/\.$/, "")) return true;
     return matchesRules(host, rules);

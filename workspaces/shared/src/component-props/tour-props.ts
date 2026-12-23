@@ -1,8 +1,7 @@
 import { mapValues } from "es-toolkit";
 import { template } from "../template";
 import type { TourComponentProps, TourStep, UserProperties } from "../types";
-import { createActionBase } from "./component-props-shared";
-import { set } from "es-toolkit/compat";
+import { checkActionUrls, createActionBase, setBlockProperty } from "./component-props-shared";
 
 export const createTourComponentProps = ({
   tourSteps,
@@ -57,26 +56,30 @@ export const createTourComponentProps = ({
         };
       }
 
-      set(data, propMeta.key, propValue);
+      setBlockProperty(data, propMeta.key, propValue);
     }
   }
 
   const visibleTourSteps = tourSteps.filter((s) => s.type === "tour-component");
   const tourVisibleStepIndex = visibleTourSteps.findIndex((s) => s.id === tourStep.id);
 
-  return {
-    __flows: {
-      id: tourStep.id,
-      key: tourStep.key,
-      workflowId: tourStep.workflowId,
-      componentLibraryName: tourStep.componentLibraryName,
-      tourVisibleStepCount: visibleTourSteps.length,
-      tourVisibleStepIndex,
-      freeOrg,
-    },
+  const flowsProperties = {
+    id: tourStep.id,
+    key: tourStep.key,
+    workflowId: tourStep.workflowId,
+    componentLibraryName: tourStep.componentLibraryName,
+    tourVisibleStepCount: visibleTourSteps.length,
+    tourVisibleStepIndex,
+    freeOrg,
+  };
+  const componentProps = {
+    __flows: flowsProperties,
     ...data,
     continue: handleContinue,
     previous: !isFirstStep ? handlePrevious : undefined,
     cancel: handleCancel,
   };
+  // Block data can't replace it, and it stays the first key
+  componentProps.__flows = flowsProperties;
+  return checkActionUrls(componentProps);
 };

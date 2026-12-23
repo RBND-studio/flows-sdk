@@ -1,18 +1,22 @@
-import { set } from "es-toolkit/compat";
 import { mapValues } from "es-toolkit";
 import { type ComponentProps, type Block, type StateMemory, type UserProperties } from "../types";
 import { template } from "../template";
 import type { ExitNodeCb, SetStateMemory } from "./component-props-types";
-import { createActionBase } from "./component-props-shared";
+import { checkActionUrls, createActionBase, setBlockProperty } from "./component-props-shared";
 
-export const createComponentProps = (props: {
+interface CreateComponentProps {
   block: Block;
   removeBlock: (blockId: string) => void;
   exitNodeCb: ExitNodeCb;
   setStateMemory: SetStateMemory;
   userProperties: UserProperties;
   freeOrg: boolean;
-}): ComponentProps<object> => {
+}
+
+export const createComponentProps = (props: CreateComponentProps): ComponentProps<object> =>
+  checkActionUrls(createUncheckedProps(props));
+
+const createUncheckedProps = (props: CreateComponentProps): ComponentProps<object> => {
   const { block, exitNodeCb, removeBlock, setStateMemory } = props;
 
   // TODO: remove this function when backend stops sending f__exit_nodes in favor of propertyMeta
@@ -93,14 +97,14 @@ export const createComponentProps = (props: {
         },
         triggers: propMeta.triggers ?? [],
       };
-      set(data, propMeta.key, stateMemoryValue);
+      setBlockProperty(data, propMeta.key, stateMemoryValue);
     }
     if (propMeta.type === "block-state") {
-      const blockStateProps = createComponentProps({
+      const blockStateProps = createUncheckedProps({
         ...props,
         block: propMeta.value,
       });
-      set(data, propMeta.key, blockStateProps);
+      setBlockProperty(data, propMeta.key, blockStateProps);
     }
     if (propMeta.type === "action") {
       const propValue = createActionBase({ propMeta, userProperties: props.userProperties });
@@ -114,7 +118,7 @@ export const createComponentProps = (props: {
         };
       }
 
-      set(data, propMeta.key, propValue);
+      setBlockProperty(data, propMeta.key, propValue);
     }
   }
 
@@ -127,15 +131,15 @@ export const createComponentProps = (props: {
     return acc;
   }, {});
 
-  return {
-    __flows: {
-      id: block.id,
-      key: block.key,
-      workflowId: block.workflowId,
-      componentLibraryName: block.componentLibraryName,
-      freeOrg: props.freeOrg,
-    },
-    ...data,
-    ...methods,
+  const flowsProperties = {
+    id: block.id,
+    key: block.key,
+    workflowId: block.workflowId,
+    componentLibraryName: block.componentLibraryName,
+    freeOrg: props.freeOrg,
   };
+  const componentProps = { __flows: flowsProperties, ...data, ...methods };
+  // Block data can't replace it, and it stays the first key
+  componentProps.__flows = flowsProperties;
+  return componentProps;
 };
