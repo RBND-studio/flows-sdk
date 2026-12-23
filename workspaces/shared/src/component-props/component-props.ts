@@ -1,6 +1,7 @@
 import { mapValues } from "es-toolkit";
 import { type ComponentProps, type Block, type StateMemory, type UserProperties } from "../types";
 import { template } from "../template";
+import { isHtmlProperty } from "../html-properties";
 import type { ExitNodeCb, SetStateMemory } from "./component-props-types";
 import { checkActionUrls, createActionBase, setBlockProperty } from "./component-props-shared";
 
@@ -61,21 +62,19 @@ const createUncheckedProps = (props: CreateComponentProps): ComponentProps<objec
 
   const dataWithExitNodes = processExitNodes({ properties: block.data });
 
-  const processData = ({ value, parentKey }: { value: unknown; parentKey: string }): unknown => {
+  const processData = ({ value, path }: { value: unknown; path: string }): unknown => {
     if (typeof value === "string") {
-      return template(value, props.userProperties);
+      return template(value, props.userProperties, {
+        html: isHtmlProperty(block.componentType, path),
+      });
     }
 
     if (Array.isArray(value)) {
-      return value.map((item: unknown, index) => {
+      return value.map((item: unknown) => {
         if (item && typeof item === "object") {
-          return mapValues(item as Record<string, unknown>, (v, key) => {
-            const childParentKey = [parentKey, index, key].join(".");
-            return processData({
-              value: v,
-              parentKey: childParentKey,
-            });
-          });
+          return mapValues(item as Record<string, unknown>, (v, key) =>
+            processData({ value: v, path: `${path}.${key}` }),
+          );
         }
         return item;
       });
@@ -84,9 +83,7 @@ const createUncheckedProps = (props: CreateComponentProps): ComponentProps<objec
     return value;
   };
 
-  const data = mapValues(dataWithExitNodes, (value, key) => {
-    return processData({ value, parentKey: key });
-  });
+  const data = mapValues(dataWithExitNodes, (value, key) => processData({ value, path: key }));
 
   for (const propMeta of block.propertyMeta ?? []) {
     if (propMeta.type === "state-memory") {

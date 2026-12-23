@@ -99,7 +99,73 @@ const getTourStep = ({
   ],
 });
 
+const company = '<a href="/injected">Acme</a> & Co';
+
 const run = (packageName: string) => {
+  test.describe("html properties", () => {
+    test(`${packageName} - should show user properties as text in modal body`, async ({ page }) => {
+      await mockBlocksEndpoint(page, [
+        {
+          ...getBlock({ title: "Hi {{ company }}" }),
+          data: { title: "Hi {{ company }}", body: "<p>Welcome to <b>{{ company }}</b>!</p>" },
+        },
+      ]);
+      await page.goto(`/${packageName}.html`);
+      await expect(page.getByText(`Hi ${company}`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`Welcome to ${company}!`, { exact: true })).toBeVisible();
+      await expect(page.locator(".flows_basicsV2_modal_body b")).toHaveText(company);
+      await expect(page.locator('a[href="/injected"]')).toHaveCount(0);
+    });
+    test(`${packageName} - should show user properties as text in checklist`, async ({ page }) => {
+      await mockBlocksEndpoint(page, [
+        {
+          ...getBlock({ title: "", componentType: "BasicsV2FloatingChecklist" }),
+          data: {
+            widgetTitle: "Checklist",
+            popupTitle: "Popup {{ company }}",
+            popupDescription: "Description {{ company }}",
+            defaultOpen: true,
+            items: [{ title: "Item {{ company }}", description: "Item description {{ company }}" }],
+          },
+          propertyMeta: [
+            { type: "state-memory", key: "items.0.completed", value: false, triggers: [] },
+          ],
+        },
+      ]);
+      await page.goto(`/${packageName}.html`);
+      await expect(page.getByText(`Popup ${company}`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`Description ${company}`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`Item ${company}`, { exact: true })).toBeVisible();
+      await page.getByText(`Item ${company}`, { exact: true }).click();
+      await expect(page.getByText(`Item description ${company}`, { exact: true })).toBeVisible();
+      await expect(page.locator('a[href="/injected"]')).toHaveCount(0);
+    });
+    test(`${packageName} - should show user properties as text in survey questions`, async ({
+      page,
+    }) => {
+      await mockBlocksEndpoint(page, [
+        getBlock({
+          title: "",
+          type: "survey",
+          componentType: "BasicsV2SurveyPopover",
+          questions: [
+            {
+              id: "1",
+              type: "freeform",
+              title: "Question {{ company }}",
+              description: "Description {{ company }}",
+              optional: true,
+            },
+          ],
+        }),
+      ]);
+      await page.goto(`/${packageName}.html`);
+      await expect(page.getByText(`Question ${company}`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`Description ${company}`, { exact: true })).toBeVisible();
+      await expect(page.locator('a[href="/injected"]')).toHaveCount(0);
+    });
+  });
+
   test.describe("workflow", () => {
     test(`${packageName} - should replace with empty strings`, async ({ page }) => {
       await mockBlocksEndpoint(page, [

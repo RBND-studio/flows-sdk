@@ -1,4 +1,5 @@
 import type { Config, DOMPurify, UponSanitizeAttributeHookEvent } from "dompurify";
+import { escapeHtml } from "./escape-html";
 import { log } from "./log";
 import {
   type AllowedLinkDomains,
@@ -309,14 +310,6 @@ const BLOCK_TEXT_TAGS: ReadonlySet<string> = new Set([
   "tr",
 ]);
 const NON_TEXT_TAGS: ReadonlySet<string> = new Set(["script", "style", "template", "noscript"]);
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 
 // Elements in the HTML can replace properties: `<img name="body">` the `body` of the document, and a
 // field named `childNodes` the property of its form (DOM clobbering). The getters of the prototypes
