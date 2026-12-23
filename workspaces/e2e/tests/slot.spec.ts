@@ -1,7 +1,7 @@
 import type { Block } from "@flows/shared";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "./utils";
+import { getSlotTour, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,9 +10,10 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getCard = (props: { slotIndex?: number; text: string }): Block => ({
+const getCard = (props: { key?: string; slotIndex?: number; text: string }): Block => ({
   id: randomUUID(),
   workflowId: randomUUID(),
+  key: props.key,
   type: "component",
   componentType: "Card",
   data: { text: props.text },
@@ -88,6 +89,62 @@ const run = (packageName: string) => {
     await page.goto(`/${packageName}.html?slotLimit=2`);
     await expect(page.getByText("block number one", { exact: true })).toBeVisible();
     await expect(page.getByText("block number two", { exact: true })).toBeVisible();
+  });
+  test(`${packageName} - should return slot blocks with their keys`, async ({ page }) => {
+    const cardWithKey = getCard({ key: "my-block-key", text: "Card with key" });
+    const cardWithoutKey = getCard({ text: "Card without key" });
+    const tour = getSlotTour({ key: "my-step-key", text: "Tour step" });
+    const step = tour.tourBlocks?.[0];
+    await mockBlocksEndpoint(page, [cardWithKey, cardWithoutKey, tour]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.locator(".current-slot-blocks")).toHaveText(
+      JSON.stringify([
+        {
+          id: cardWithKey.id,
+          type: "component",
+          component: "Card",
+          props: {
+            __flows: {
+              id: cardWithKey.id,
+              key: "my-block-key",
+              workflowId: cardWithKey.workflowId,
+              freeOrg: false,
+            },
+            text: "Card with key",
+          },
+        },
+        {
+          id: cardWithoutKey.id,
+          type: "component",
+          component: "Card",
+          props: {
+            __flows: {
+              id: cardWithoutKey.id,
+              workflowId: cardWithoutKey.workflowId,
+              freeOrg: false,
+            },
+            text: "Card without key",
+          },
+        },
+        {
+          id: step?.id,
+          tourBlockId: tour.id,
+          type: "tour-component",
+          component: "Card",
+          props: {
+            __flows: {
+              id: step?.id,
+              key: "my-step-key",
+              workflowId: step?.workflowId,
+              tourVisibleStepCount: 1,
+              tourVisibleStepIndex: 0,
+              freeOrg: false,
+            },
+            text: "Tour step",
+          },
+        },
+      ]),
+    );
   });
 };
 

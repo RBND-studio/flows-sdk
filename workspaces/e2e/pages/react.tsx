@@ -16,6 +16,7 @@ import {
   resetWorkflowProgress,
   startWorkflow,
   useCurrentFloatingBlocks,
+  useCurrentSlotBlocks,
   fetchWorkflows,
 } from "@flows/react";
 import { sanitizeHtml } from "@flows/react/sanitize";
@@ -148,6 +149,7 @@ const SpreadProps: FC<ComponentProps<Record<string, unknown>>> = ({
 
 const Home: FC = () => {
   const floatingBlocks = useCurrentFloatingBlocks();
+  const slotBlocks = useCurrentSlotBlocks("my-slot");
 
   const handleChangeLocation = () => {
     window.history.pushState({}, "", window.location.pathname + "?v=1");
@@ -165,6 +167,7 @@ const Home: FC = () => {
       />
 
       {!noCurrentBlocks && <p className="current-blocks">{JSON.stringify(floatingBlocks)}</p>}
+      {!noCurrentBlocks && <p className="current-slot-blocks">{JSON.stringify(slotBlocks)}</p>}
 
       <button onClick={() => resetAllWorkflowsProgress()}>resetAllWorkflowsProgress</button>
       <button onClick={() => resetWorkflowProgress("my-workflow-id")}>resetWorkflowProgress</button>

@@ -12,7 +12,9 @@ import {
   resetAllWorkflowsProgress,
   resetWorkflowProgress,
   addFloatingBlocksChangeListener,
+  addSlotBlocksChangeListener,
   fetchWorkflows,
+  getCurrentSlotBlocks,
 } from "@flows/js";
 import { sanitizeHtml } from "@flows/js/sanitize";
 import type { FlowsSlot } from "@flows/js-components";
@@ -222,6 +224,12 @@ setupJsComponents({ components, tourComponents, surveyComponents });
 addFloatingBlocksChangeListener((blocks) => {
   if (!noCurrentBlocks)
     document.querySelector(".current-blocks")!.textContent = JSON.stringify(blocks);
+});
+addSlotBlocksChangeListener("my-slot", () => {
+  if (!noCurrentBlocks)
+    document.querySelector(".current-slot-blocks")!.textContent = JSON.stringify(
+      getCurrentSlotBlocks("my-slot"),
+    );
 });
 
 (document.querySelector("#resetAllWorkflowsProgress") as HTMLButtonElement).addEventListener(

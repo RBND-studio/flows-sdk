@@ -80,10 +80,6 @@ const run = (packageName: string) => {
   test(`${packageName} - should go back over a wait step to the step before it`, async ({
     page,
   }) => {
-    test.fail(
-      packageName === "js",
-      "previousTourStep in js/src/lib/tour.ts goes back to the wait step instead of skipping it",
-    );
     await mockBlocksEndpoint(page, [
       getTour({
         tourBlocks: [
@@ -99,6 +95,10 @@ const run = (packageName: string) => {
     await page.locator("h1").click();
     await expect(page.getByText("World", { exact: true })).toBeVisible();
     await page.getByText("Previous", { exact: true }).click();
+    test.fail(
+      packageName === "js",
+      "previousTourStep in js/src/lib/tour.ts goes back to the wait step instead of skipping it",
+    );
     await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     await expect(page.getByText("World", { exact: true })).toBeHidden();
   });
