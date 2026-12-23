@@ -4,6 +4,7 @@ export * from "./blocks";
 export * from "./closed-blocks";
 export * from "./component-props";
 export * from "./components-support";
+export * from "./components/modal";
 export * from "./components/tooltip";
 export * from "./debug";
 export * from "./element-props";

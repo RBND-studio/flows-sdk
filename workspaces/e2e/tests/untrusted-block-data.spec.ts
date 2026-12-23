@@ -97,6 +97,52 @@ const run = (packageName: string) => {
     await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveCount(0);
   });
 
+  test(`${packageName} - slow page targeting regex doesn't freeze the page`, async ({ page }) => {
+    const errors = collectPageErrors(page);
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({
+        componentType: "BasicsV2Modal",
+        page_targeting_operator: "regex",
+        page_targeting_values: [
+          // Backtracks for minutes on a short pathname that doesn't contain "x"
+          "/" + ".*".repeat(60) + "x",
+          // Takes seconds to compile or crashes the page
+          "^" + "\\B(?:)".repeat(24),
+          "^" + ("(|".repeat(200) + "a" + ")".repeat(200)).repeat(2) + "!",
+          // Throws when it first runs
+          "^" + "ab".repeat(20_000),
+        ],
+      }),
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expectHealthyPage(page, errors);
+    await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveCount(0);
+  });
+
+  test(`${packageName} - many slow page targeting regexes don't freeze the page together`, async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    await mockBlocksEndpoint(page, [
+      // Each regex alone takes a few milliseconds, all of them take many seconds
+      ...Array.from({ length: 50 }, (_, block) =>
+        getComponentBlock({
+          componentType: "BasicsV2Modal",
+          page_targeting_operator: "regex",
+          page_targeting_values: Array.from(
+            { length: 100 },
+            (_value, i) => `(a{0,3}){5}[yz${String.fromCharCode(0x4e00 + block * 100 + i)}]`,
+          ),
+        }),
+      ),
+      getCardBlock(),
+    ]);
+    await page.goto(`/${packageName}.html?value=${"a".repeat(900)}`);
+    await expectHealthyPage(page, errors);
+    await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveCount(0);
+  });
+
   test(`${packageName} - invalid tour step page targeting regex doesn't break the page`, async ({
     page,
   }) => {
@@ -323,6 +369,61 @@ const run = (packageName: string) => {
     // throws while rendering reports a page error, but each element renders on its own, so the other
     // blocks still work.
     if (packageName === "react") expect(errors).toEqual([]);
+  });
+
+  test(`${packageName} - modal position and size can't add classes`, async ({ page }) => {
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({
+        componentType: "BasicsV2Modal",
+        data: {
+          position: "center injected-position",
+          size: "auto injected-size",
+          overlay: true,
+        },
+      }),
+    ]);
+    await page.goto(`/${packageName}.html`);
+
+    const modal = page.locator(".flows_basicsV2_modal_modal");
+    await expect(modal).toBeVisible();
+    await expect(page.locator(".injected-position, .injected-size")).toHaveCount(0);
+    await expect(modal).toHaveClass(
+      "flows_basicsV2_modal_modal flows_basicsV2_modal_center flows_basicsV2_modal_width_small",
+    );
+  });
+
+  test(`${packageName} - known modal position and size set their classes`, async ({ page }) => {
+    await mockBlocksEndpoint(page, [
+      getComponentBlock({
+        componentType: "BasicsV2Modal",
+        data: { position: "bottom-right", size: "medium" },
+      }),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveClass(
+      "flows_basicsV2_modal_modal flows_basicsV2_modal_bottom-right flows_basicsV2_modal_width_medium",
+    );
+  });
+
+  test(`${packageName} - buttons that open a new tab don't give it access to the page`, async ({
+    page,
+  }) => {
+    await mockBlocksEndpoint(page, [
+      {
+        ...getComponentBlock({ componentType: "BasicsV2Modal" }),
+        propertyMeta: [
+          {
+            key: "primaryButton",
+            type: "action",
+            value: { label: "Open docs", url: "https://example.com/docs", openInNew: true },
+          },
+        ],
+      },
+    ]);
+    await page.goto(`/${packageName}.html`);
+    const link = page.getByRole("link", { name: "Open docs" });
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 };
 
