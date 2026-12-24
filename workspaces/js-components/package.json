@@ -29,8 +29,8 @@
   "license": "MIT",
   "sideEffects": false,
   "scripts": {
-    "dev": "tsup --env.NODE_ENV development",
-    "build": "tsup --env.NODE_ENV production && node scripts/rename-global-modules.js",
+    "dev": "tsdown --watch --no-clean",
+    "build": "tsdown",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "tsc": "tsc -p tsconfig.json",
@@ -47,9 +47,9 @@
     "@flows/shared": "workspace:*",
     "@flows/styles": "workspace:*",
     "@types/node": "^26.6.11",
-    "@typescript/native": "npm:typescript@^7.1.2",
-    "tsup": "^9.0.0",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "@tsdown/css": "^0.23.11",
+    "tsdown": "^0.23.11",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.1"
   },
   "peerDependencies": {

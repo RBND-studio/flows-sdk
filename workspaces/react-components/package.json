@@ -21,8 +21,8 @@
     "product-tours"
   ],
   "scripts": {
-    "dev": "tsup --env.NODE_ENV development",
-    "build": "tsup --env.NODE_ENV production",
+    "dev": "tsdown --watch --no-clean",
+    "build": "tsdown",
     "tsc": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
@@ -41,9 +41,9 @@
     "@flows/styles": "workspace:*",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.0",
-    "@typescript/native": "npm:typescript@^7.1.2",
-    "tsup": "^9.0.0",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "@tsdown/css": "^0.23.11",
+    "tsdown": "^0.23.11",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.1"
   },
   "dependencies": {
