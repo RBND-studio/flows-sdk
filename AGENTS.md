@@ -30,6 +30,7 @@ How the pieces fit:
 - Node `^26` (`.nvmrc`; `engineStrict` is on, so pnpm refuses other versions). Node 26 no longer bundles Corepack, so get pnpm with `npm install -g corepack && corepack enable pnpm` (the version comes from `packageManager`). Check that `pnpm -v` prints that version: an older global pnpm earlier in `PATH` rewrites `pnpm-lock.yaml` on `pnpm install` and resolves other dependency versions.
 - `pnpm install` from the root. It also builds every published package (each package's `prepare` script runs its build).
 - **Build before `tsc` or e2e.** `js-components` and the e2e app resolve the other `@flows/*` packages through their built `dist/` folders, so after changing source or public types run `pnpm build`, or keep `pnpm -r --parallel dev` running (tsup watch for all four published packages, each also watching `shared` and `styles`).
+- In the SDK packages and `shared`, `tsc` is TypeScript 7 (`@typescript/native`), but `typescript` itself is an alias of `@typescript/typescript6`: tsup builds the `.d.ts` files with the compiler's JS API, which TypeScript 7 doesn't ship. Upgrade `tsc` through `@typescript/native`, and drop the alias once tsup supports TypeScript 7.
 - First e2e run: `pnpm e2e playwright:install` downloads chromium, firefox and webkit plus their OS dependencies (`pnpm e2e playwright:install firefox` installs one). Run it again whenever `@playwright/test` changes version: with older browsers every test fails on a missing executable.
 
 ## Commands
