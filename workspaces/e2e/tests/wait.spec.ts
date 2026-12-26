@@ -1,4 +1,5 @@
 import type { TourStep } from "@flows/shared";
+import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { getTour, mockBlocksEndpoint } from "./utils";
@@ -52,6 +53,13 @@ const getWaitStep = (tourWait: TourStep["tourWait"]): TourStep => ({
   tourWait,
 });
 
+const waitForTourUpdate = (page: Page, currentTourIndex: number): Promise<Request> =>
+  page.waitForRequest((req) => {
+    if (!req.url().includes("/v2/sdk/events")) return false;
+    const body = req.postDataJSON();
+    return body.name === "tour-update" && body.properties.currentTourIndex === currentTourIndex;
+  });
+
 const run = (packageName: string) => {
   test(`${packageName} - should wait for next step`, async ({ page }) => {
     await mockBlocksEndpoint(page, [
@@ -95,12 +103,50 @@ const run = (packageName: string) => {
     await page.locator("h1").click();
     await expect(page.getByText("World", { exact: true })).toBeVisible();
     await page.getByText("Previous", { exact: true }).click();
-    test.fail(
-      packageName === "js",
-      "previousTourStep in js/src/lib/tour.ts goes back to the wait step instead of skipping it",
-    );
     await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     await expect(page.getByText("World", { exact: true })).toBeHidden();
+  });
+  test(`${packageName} - should go back over several wait steps in a row`, async ({ page }) => {
+    const tour = getTour({
+      tourBlocks: [
+        getModalStep({ title: "Step 1" }),
+        getModalStep({ title: "Step 2" }),
+        getWaitStep({ interaction: "click", element: "h1" }),
+        getWaitStep({ interaction: "click", element: "h2" }),
+        getModalStep({ title: "Step 3" }),
+      ],
+    });
+    await mockBlocksEndpoint(page, [{ ...tour, currentTourIndex: 4 }]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Step 3", { exact: true })).toBeVisible();
+    const tourUpdate = waitForTourUpdate(page, 1);
+    await page.getByText("Previous", { exact: true }).click();
+    await tourUpdate;
+    await expect(page.getByText("Step 2", { exact: true })).toBeVisible();
+    await expect(page.getByText("Step 3", { exact: true })).toBeHidden();
+  });
+  test(`${packageName} - should go back to the first wait step when only wait steps come before`, async ({
+    page,
+  }) => {
+    const tour = getTour({
+      tourBlocks: [
+        getWaitStep({ interaction: "click", element: "h1" }),
+        getWaitStep({ interaction: "click", element: "h2" }),
+        getModalStep({ title: "Hello" }),
+      ],
+    });
+    await mockBlocksEndpoint(page, [{ ...tour, currentTourIndex: 2 }]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    const backToFirstWait = waitForTourUpdate(page, 0);
+    await page.getByText("Previous", { exact: true }).click();
+    await backToFirstWait;
+    await expect(page.getByText("Hello", { exact: true })).toBeHidden();
+    const firstWaitDone = waitForTourUpdate(page, 1);
+    await page.locator("h1").click();
+    await firstWaitDone;
+    await page.locator("h2").click();
+    await expect(page.getByText("Hello", { exact: true })).toBeVisible();
   });
   test(`${packageName} - should not trigger wait on incorrect page`, async ({ page }) => {
     await mockBlocksEndpoint(page, [

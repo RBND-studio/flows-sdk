@@ -2,6 +2,7 @@ import type { BlockTriggerContext, UserProperties } from "@flows/shared";
 import {
   getHighestPriorityRunningTour,
   getPathname,
+  getPreviousTourStepIndex,
   getRunningToursFromSessionStorage,
   hasActiveTourSession,
   setRunningToursToSessionStorage,
@@ -290,9 +291,8 @@ export const useRunningTours = ({
           }
         };
         const handlePrevious = (): void => {
-          let newIndex = currentBlockIndex === 0 ? currentBlockIndex : currentBlockIndex - 1;
-          while (newIndex > 0 && block.tourBlocks && !block.tourBlocks.at(newIndex)?.componentType)
-            newIndex -= 1;
+          if (currentBlockIndex === 0) return;
+          const newIndex = getPreviousTourStepIndex(block, currentBlockIndex);
           sendTourUpdate(newIndex);
 
           // Update the step with a timeout to avoid navigation with href from the previous step
