@@ -77,6 +77,31 @@ const run = (packageName: string) => {
     await expect(page.getByText("Hello", { exact: true })).toBeHidden();
     await expect(page.getByText("World", { exact: true })).toBeVisible();
   });
+  test(`${packageName} - should go back over a wait step to the step before it`, async ({
+    page,
+  }) => {
+    await mockBlocksEndpoint(page, [
+      getTour({
+        tourBlocks: [
+          getModalStep({ title: "Hello" }),
+          getWaitStep({ interaction: "click", element: "h1" }),
+          getModalStep({ title: "World" }),
+        ],
+      }),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await page.getByText("Continue", { exact: true }).click();
+    await expect(page.getByText("Hello", { exact: true })).toBeHidden();
+    await page.locator("h1").click();
+    await expect(page.getByText("World", { exact: true })).toBeVisible();
+    await page.getByText("Previous", { exact: true }).click();
+    test.fail(
+      packageName === "js",
+      "previousTourStep in js/src/lib/tour.ts goes back to the wait step instead of skipping it",
+    );
+    await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    await expect(page.getByText("World", { exact: true })).toBeHidden();
+  });
   test(`${packageName} - should not trigger wait on incorrect page`, async ({ page }) => {
     await mockBlocksEndpoint(page, [
       getTour({

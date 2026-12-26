@@ -1,7 +1,7 @@
 import type { Block, TourTrigger, TourTriggerExpression, TourTriggerType } from "@flows/shared";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
+import { getSlotTour, gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -176,6 +176,65 @@ const run = (packageName: string) => {
         getTour({ tour_trigger: [{ type: "not-dom-element", value: "h5" }] }),
       ]);
       await page.goto(`/${packageName}.html`);
+      await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    });
+    test(`${packageName} - should start tour after navigating to the matching page`, async ({
+      page,
+    }) => {
+      await mockBlocksEndpoint(
+        page,
+        [
+          getTour({
+            tour_trigger: [{ type: "navigation", operator: "contains", values: ["?v=1"] }],
+          }),
+          getSlotTour({ text: "Loaded" }),
+        ],
+        { tour_concurrency: true },
+      );
+      await page.goto(`/${packageName}.html`);
+      await expect(page.getByText("Loaded", { exact: true })).toBeVisible();
+      await expect(page.getByText("Hello", { exact: true })).toBeHidden();
+      await page.getByText("changeLocation", { exact: true }).click();
+      await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    });
+    test(`${packageName} - should start tour once the element is added to the page`, async ({
+      page,
+    }) => {
+      await mockBlocksEndpoint(
+        page,
+        [
+          getTour({ tour_trigger: [{ type: "dom-element", value: "h5" }] }),
+          getSlotTour({ text: "Loaded" }),
+        ],
+        { tour_concurrency: true },
+      );
+      await page.goto(`/${packageName}.html`);
+      await expect(page.getByText("Loaded", { exact: true })).toBeVisible();
+      await expect(page.getByText("Hello", { exact: true })).toBeHidden();
+      await page.evaluate(() => document.body.append(document.createElement("h5")));
+      await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    });
+    test(`${packageName} - should start tour once the element is removed from the page`, async ({
+      page,
+    }) => {
+      await page.addInitScript(() =>
+        addEventListener("DOMContentLoaded", () =>
+          document.body.append(document.createElement("h5")),
+        ),
+      );
+      await mockBlocksEndpoint(
+        page,
+        [
+          getTour({ tour_trigger: [{ type: "not-dom-element", value: "h5" }] }),
+          getSlotTour({ text: "Loaded" }),
+        ],
+        { tour_concurrency: true },
+      );
+      await page.goto(`/${packageName}.html`);
+      await expect(page.getByText("Loaded", { exact: true })).toBeVisible();
+      await expect(page.locator("h5")).toBeAttached();
+      await expect(page.getByText("Hello", { exact: true })).toBeHidden();
+      await page.locator("h5").evaluate((el) => el.remove());
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     });
     test(`${packageName} - multiple expressions`, async ({ page }) => {

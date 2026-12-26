@@ -206,6 +206,50 @@ const run = (packageName: string) => {
       await page.locator(".flows_basicsV2_survey_popover_submit").click();
       await submitReq;
     });
+    test(`${packageName} - goes on to the next question by itself with autoProceedAfterAnswer`, async ({
+      page,
+    }) => {
+      const block = getBlock({
+        autoProceedAfterAnswer: true,
+        questions: [
+          {
+            id: "question-1",
+            title: "How satisfied are you?",
+            description: "",
+            type: "rating",
+            optional: false,
+            minValue: 1,
+            maxValue: 5,
+            displayType: "numbers",
+          },
+          {
+            id: "question-2",
+            title: "Why?",
+            description: "",
+            type: "freeform",
+            optional: false,
+          },
+        ],
+      });
+      await mockBlocksEndpoint(page, [block]);
+      await page.goto(`/${packageName}.html`);
+      await expect(page.getByText("How satisfied are you?", { exact: true })).toBeVisible();
+      await expect(page.locator(".flows_basicsV2_survey_popover_submit")).toHaveCount(0);
+      await page.getByRole("radio", { name: "4 out of 5" }).click();
+      await expect(page.getByText("Why?", { exact: true })).toBeVisible();
+      await expect(page.getByText("How satisfied are you?", { exact: true })).toBeHidden();
+      await page.getByRole("textbox").fill("Because");
+      const submitReq = waitForSurveySubmit({
+        page,
+        block,
+        questions: [
+          { questionId: "question-1", textResponse: "4" },
+          { questionId: "question-2", textResponse: "Because" },
+        ],
+      });
+      await page.locator(".flows_basicsV2_survey_popover_submit").click();
+      await submitReq;
+    });
     test(`${packageName} - shouldn't send unanswered optional rating`, async ({ page }) => {
       const block = getBlock({
         questions: [

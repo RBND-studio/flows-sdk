@@ -242,6 +242,53 @@ const run = (packageName: string) => {
     await expect(page.getByText("Expected tour", { exact: true })).toBeVisible();
     await expect(page.getByText("Hidden tour", { exact: true })).toBeHidden();
   });
+  test(`${packageName} - should run the tour with more trigger conditions first and the other one after it`, async ({
+    page,
+  }) => {
+    await mockBlocksEndpoint(page, [
+      getTour({
+        tourBlocks: [getTourStep({ data: { title: "One condition" } })],
+        tour_trigger: [{ type: "navigation", operator: "contains", values: [".html"] }],
+      }),
+      getTour({
+        tourBlocks: [getTourStep({ data: { title: "Two conditions" } })],
+        tour_trigger: [
+          { type: "navigation", operator: "contains", values: [".html"] },
+          { type: "navigation", operator: "contains", values: [packageName] },
+        ],
+      }),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Two conditions", { exact: true })).toBeVisible();
+    await expect(page.getByText("One condition", { exact: true })).toBeHidden();
+    await page.getByText("Continue", { exact: true }).click();
+    await expect(page.getByText("One condition", { exact: true })).toBeVisible();
+    await expect(page.getByText("Two conditions", { exact: true })).toBeHidden();
+  });
+  test(`${packageName} - should keep the running tour after a reload that brings one with a higher priority`, async ({
+    page,
+  }) => {
+    const runningTour = getTour({
+      tourBlocks: [getTourStep({ data: { title: "Running" } })],
+      tour_trigger: [{ type: "navigation", operator: "contains", values: [".html"] }],
+    });
+    const higherPriorityTour = getTour({
+      tourBlocks: [getTourStep({ data: { title: "Higher priority" } })],
+      tour_trigger: [
+        { type: "navigation", operator: "contains", values: [".html"] },
+        { type: "navigation", operator: "contains", values: [packageName] },
+      ],
+    });
+    await mockBlocksEndpoint(page, [runningTour]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Running", { exact: true })).toBeVisible();
+    await mockBlocksEndpoint(page, [higherPriorityTour, runningTour]);
+    await page.reload();
+    await expect(page.getByText("Running", { exact: true })).toBeVisible();
+    await expect(page.getByText("Higher priority", { exact: true })).toBeHidden();
+    await page.getByText("Continue", { exact: true }).click();
+    await expect(page.getByText("Higher priority", { exact: true })).toBeVisible();
+  });
   test(`${packageName} - should show two tours with concurrency enabled`, async ({ page }) => {
     await mockBlocksEndpoint(
       page,

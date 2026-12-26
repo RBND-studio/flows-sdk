@@ -91,3 +91,20 @@ export const getTourStep = ({
     },
   ],
 });
+
+/**
+ * A tour that shows a card in the slot of the test page as soon as the SDK evaluates tour triggers.
+ * To check that another tour doesn't start, mock both with `tour_concurrency` and wait for the
+ * card first: the blocks response arrives before the SDK decides which tours to start.
+ */
+export const getSlotTour = ({ key, text }: { key?: string; text: string }): Block =>
+  getTour({
+    tour_trigger: [{ type: "dom-element", value: "h1" }],
+    tourBlocks: [
+      {
+        ...getTourStep({ componentType: "Card", key, data: { text }, propertyMeta: [] }),
+        slottable: true,
+        slotId: "my-slot",
+      },
+    ],
+  });
