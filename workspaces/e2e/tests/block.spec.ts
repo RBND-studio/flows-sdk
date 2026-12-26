@@ -1,40 +1,25 @@
 import type { Block } from "@flows/shared";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { getTour, getTourStep, mockBlocksEndpoint } from "./utils";
+import { getBlock, getTour, getTourStep, mockBlocksEndpoint } from "./utils";
 
-const getWorkflowBlock = (blockStateId = randomUUID()): Block => ({
-  id: randomUUID(),
-  blockStateId,
-  workflowId: randomUUID(),
-  key: "my-key",
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: {
-    title: "Hello World!",
-  },
-  exitNodes: ["continue"],
-  slottable: false,
-  propertyMeta: [
-    {
-      type: "action",
-      key: "primaryButton",
-      value: { label: "Continue", exitNode: "continue" },
-    },
-  ],
-});
+const getWorkflowBlock = (): Block =>
+  getBlock({
+    blockStateId: randomUUID(),
+    key: "my-key",
+    data: { title: "Hello World!" },
+    exitNodes: ["continue"],
+    propertyMeta: [
+      {
+        type: "action",
+        key: "primaryButton",
+        value: { label: "Continue", exitNode: "continue" },
+      },
+    ],
+  });
 
-const getUnknownComponentBlock = (): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "UnknownComponent",
-  data: {},
-  exitNodes: [],
-  slottable: false,
-  propertyMeta: [],
-});
+const getUnknownComponentBlock = (): Block =>
+  getBlock({ blockStateId: randomUUID(), componentType: "UnknownComponent" });
 
 const getBlocks = (): Block[] =>
   [

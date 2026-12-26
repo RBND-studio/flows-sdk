@@ -34,6 +34,13 @@ export const test = base.extend<Fixtures>({
           mismatches.set(`${source}: ${path} ${message}`, path);
       });
 
+      // Keeps the requests of tests that don't mock these endpoints away from the real API. Mocks that
+      // a test adds take precedence.
+      await context.route("**/v2/sdk/{events,survey}", (route) => route.fulfill({ status: 201 }));
+      await context.route("**/v2/sdk/workflows", (route) =>
+        route.fulfill({ json: { workflows: [] } }),
+      );
+
       const allowedPaths = new Set<string>();
       await use((reason, paths) => {
         for (const path of paths) allowedPaths.add(path);

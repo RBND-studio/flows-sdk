@@ -1,7 +1,6 @@
 import { expect, test } from "./fixtures";
-import { mockBlocksEndpoint } from "./utils";
+import { getBlock, mockBlocksEndpoint } from "./utils";
 import type { Block } from "@flows/shared";
-import { randomUUID } from "crypto";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,30 +9,21 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = ({ url, openInNew }: { url: string; openInNew?: boolean }): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: { title: "My modal" },
-  exitNodes: [],
-  slottable: false,
-  propertyMeta: [
-    {
-      key: "primaryButton",
-      type: "action",
-      value: {
-        label: "Go to another page",
-        url,
-        openInNew,
+const getLinkModal = (link: { url: string; openInNew?: boolean }): Block =>
+  getBlock({
+    data: { title: "My modal" },
+    propertyMeta: [
+      {
+        key: "primaryButton",
+        type: "action",
+        value: { label: "Go to another page", ...link },
       },
-    },
-  ],
-});
+    ],
+  });
 
 const run = (packageName: string) => {
   test(`${packageName} link component navigation`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ url: "/another-page" })]);
+    await mockBlocksEndpoint(page, [getLinkModal({ url: "/another-page" })]);
     await page.goto(`/${packageName}.html?customNavigation=true`);
     await expect(page.getByText("My modal", { exact: true })).toBeVisible();
     await page.getByText("Go to another page", { exact: true }).click();
@@ -41,14 +31,14 @@ const run = (packageName: string) => {
     await expect(page).toHaveURL(`/${packageName}.html?customNavigation=true#/another-page`);
   });
   test(`${packageName} should use link with relative urls`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ url: "?search=test" })]);
+    await mockBlocksEndpoint(page, [getLinkModal({ url: "?search=test" })]);
     await page.goto(`/${packageName}.html?customNavigation=true`);
     await expect(page.getByText("My modal", { exact: true })).toBeVisible();
     await page.getByText("Go to another page", { exact: true }).click();
     await expect(page).toHaveURL(`/${packageName}.html?customNavigation=true#/?search=test`);
   });
   test(`${packageName} should support personalization`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ url: "/{{ email }}" })]);
+    await mockBlocksEndpoint(page, [getLinkModal({ url: "/{{ email }}" })]);
     await page.goto(`/${packageName}.html?customNavigation=true`);
     await expect(page.getByText("My modal", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Go to another page" })).toHaveAttribute(
@@ -57,14 +47,14 @@ const run = (packageName: string) => {
     );
   });
   test(`${packageName} should fallback to <a> without link component`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ url: "/another-page" })]);
+    await mockBlocksEndpoint(page, [getLinkModal({ url: "/another-page" })]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("My modal", { exact: true })).toBeVisible();
     await page.getByText("Go to another page", { exact: true }).click();
     await expect(page).toHaveURL(`/another-page`);
   });
   test(`${packageName} shouldn't use link component with target blank`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ url: "/another-page", openInNew: true })]);
+    await mockBlocksEndpoint(page, [getLinkModal({ url: "/another-page", openInNew: true })]);
     await page.goto(`/${packageName}.html?customNavigation=true`);
     await expect(page.getByText("My modal", { exact: true })).toBeVisible();
     await page.getByText("Go to another page", { exact: true }).click();
@@ -74,7 +64,7 @@ const run = (packageName: string) => {
     await expect(newTab).toHaveURL("/another-page");
   });
   test(`${packageName} shouldn't use link component for external links`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ url: "https://example.com" })]);
+    await mockBlocksEndpoint(page, [getLinkModal({ url: "https://example.com" })]);
     await page.goto(`/${packageName}.html?customNavigation=true`);
     await expect(page.getByText("My modal", { exact: true })).toBeVisible();
     await page.getByText("Go to another page", { exact: true }).click();
