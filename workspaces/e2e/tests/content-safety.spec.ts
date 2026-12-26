@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { mockBlocksEndpoint } from "./utils";
+import { getApiSurvey, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -470,6 +470,7 @@ const runAllowedLinkDomains = (packageName: string) => {
     type: "component",
     componentType: "SanitizedHtml",
     data: { body, link },
+    propertyMeta: [],
     exitNodes: [],
     slottable: false,
   });
@@ -574,6 +575,7 @@ const getCardBlock = (data: Record<string, unknown>, componentLibraryName?: stri
   slottable: true,
   slotId: "my-slot",
   data: { title: "Card title", body: "Card body", ...data },
+  propertyMeta: [],
   exitNodes: [],
 });
 
@@ -671,6 +673,7 @@ const getComponentBlock = (
   componentType,
   componentLibraryName: "BasicsV2",
   data,
+  propertyMeta: [],
   exitNodes: [],
   slottable: false,
   ...block,
@@ -685,19 +688,16 @@ const getSurveyBlock = (
   getComponentBlock("BasicsV2SurveyPopover", data, {
     type: "survey",
     blockStateId: randomUUID(),
-    survey: {
-      id: randomUUID(),
-      questions: [
-        {
-          id: randomUUID(),
-          type: "freeform",
-          title: "Question",
-          description: "",
-          optional: false,
-          ...question,
-        },
-      ],
-    },
+    survey: getApiSurvey([
+      {
+        id: randomUUID(),
+        type: "freeform",
+        title: "Question",
+        description: "",
+        optional: false,
+        ...question,
+      },
+    ]),
   });
 
 const getItemCompleted = (value: boolean): PropertyMeta => ({
@@ -877,7 +877,7 @@ const runMutationXss = (packageName: string) => {
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
         // Every block sends an event, and WebKit reports a request that the API rejects as a page error
-        await page.route("**/v2/sdk/events", (route) => route.fulfill({ json: {} }));
+        await page.route("**/v2/sdk/events", (route) => route.fulfill({ status: 200 }));
         // One block per payload: in shared HTML, an unclosed payload would swallow the ones after it
         await mockBlocksEndpoint(
           page,
@@ -971,7 +971,7 @@ const TEXT_PAYLOAD = `"><img src=x onerror=alert('text')>`;
 
 const runComponentData = (packageName: string) => {
   test.beforeEach(async ({ page }) => {
-    await page.route(/\/v2\/sdk\/(events|survey)$/, (route) => route.fulfill({ json: {} }));
+    await page.route(/\/v2\/sdk\/(events|survey)$/, (route) => route.fulfill({ status: 200 }));
   });
 
   test(`${packageName} - no built-in component renders an unsafe url`, async ({ page }) => {

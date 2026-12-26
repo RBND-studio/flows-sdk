@@ -1,4 +1,11 @@
-import type { Block, PropertyMeta, TourStep, TourTriggerExpression } from "@flows/shared";
+import type {
+  ApiSurvey,
+  ApiSurveyQuestion,
+  Block,
+  PropertyMeta,
+  TourStep,
+  TourTriggerExpression,
+} from "@flows/shared";
 import type { Page } from "@playwright/test";
 import { randomUUID } from "crypto";
 
@@ -34,8 +41,16 @@ export const getBlock = ({
   type: "component",
   componentType,
   data: {},
+  propertyMeta: [],
   exitNodes: [],
   slottable: false,
+});
+
+export const getApiSurvey = (questions: ApiSurveyQuestion[]): ApiSurvey => ({
+  id: randomUUID(),
+  // oxlint-disable-next-line typescript/no-deprecated - the API still sends it in every survey
+  blockStateId: randomUUID(),
+  questions,
 });
 
 export const getTour = ({

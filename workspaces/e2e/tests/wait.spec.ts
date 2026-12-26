@@ -50,6 +50,7 @@ const getWaitStep = (tourWait: TourStep["tourWait"]): TourStep => ({
   type: "wait",
   slottable: false,
   data: {},
+  propertyMeta: [],
   tourWait,
 });
 

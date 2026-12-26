@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "./utils";
+import { getApiSurvey, mockBlocksEndpoint } from "./utils";
 import type { ApiSurveyQuestion, ApiSurveyQuestionAnswer } from "@flows/shared";
 
 test.beforeEach(async ({ page }) => {
@@ -40,9 +40,10 @@ const getBlock = ({
     nextButtonLabel,
     submitButtonLabel,
   },
+  propertyMeta: [],
   exitNodes: ["complete", "cancel"],
   slottable: false,
-  survey: { id: randomUUID(), questions },
+  survey: getApiSurvey(questions),
 });
 
 const run = (packageName: string) => {
