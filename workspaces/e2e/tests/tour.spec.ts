@@ -1,6 +1,4 @@
-import type { TourStep } from "@flows/shared";
 import { expect, test } from "./fixtures";
-import { randomUUID } from "crypto";
 import { getTour, getTourStep, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
@@ -10,55 +8,9 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const tourSteps: TourStep[] = [
-  {
-    id: randomUUID(),
-    workflowId: randomUUID(),
-    type: "tour-component",
-    componentType: "BasicsV2Modal",
-    data: {
-      title: "Hello",
-      body: "",
-      dismissible: true,
-    },
-    slottable: false,
-    propertyMeta: [
-      {
-        type: "action",
-        key: "primaryButton",
-        value: { label: "Continue", exitNode: "continue" },
-      },
-      {
-        type: "action",
-        key: "secondaryButton",
-        value: { label: "Previous", exitNode: "previous" },
-      },
-    ],
-  },
-  {
-    id: randomUUID(),
-    workflowId: randomUUID(),
-    type: "tour-component",
-    componentType: "BasicsV2Modal",
-    data: {
-      title: "World",
-      body: "",
-      dismissible: false,
-    },
-    slottable: false,
-    propertyMeta: [
-      {
-        type: "action",
-        key: "primaryButton",
-        value: { label: "Continue", exitNode: "continue" },
-      },
-      {
-        type: "action",
-        key: "secondaryButton",
-        value: { label: "Previous", exitNode: "previous" },
-      },
-    ],
-  },
+const tourSteps = [
+  getTourStep({ data: { title: "Hello", body: "", dismissible: true } }),
+  getTourStep({ data: { title: "World", body: "", dismissible: false } }),
 ];
 
 const run = (packageName: string) => {

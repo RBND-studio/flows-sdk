@@ -1,7 +1,6 @@
 import type { Block, PropertyMeta, TourStep } from "@flows/shared";
 import { expect, test } from "./fixtures";
-import { randomUUID } from "crypto";
-import { getTour, mockBlocksEndpoint } from "./utils";
+import { getBlock, getTour, getTourStep, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,43 +9,29 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = (actionValue: PropertyMeta["value"] & { label: string }): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  data: {
-    title: "Action Title",
-  },
-  propertyMeta: [
-    {
-      key: "action",
-      type: "action",
-      value: actionValue,
-    },
-  ],
-  slottable: false,
-  exitNodes: ["continue", "close"],
-  type: "component",
-  componentType: "Action",
-});
+type ActionValue = Extract<PropertyMeta, { type: "action" }>["value"];
 
-const getTourStep = (actionValue: (PropertyMeta & { type: "action" })["value"]): TourStep => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour-component",
-  componentType: "Action",
-  slottable: false,
-  data: {
-    title: "Action Tour Title",
-  },
-  propertyMeta: [{ key: "action", type: "action", value: actionValue }],
-});
+const getActionBlock = (value: ActionValue): Block =>
+  getBlock({
+    componentType: "Action",
+    data: { title: "Action Title" },
+    propertyMeta: [{ key: "action", type: "action", value }],
+    exitNodes: ["continue", "close"],
+  });
+
+const getActionStep = (value: ActionValue): TourStep =>
+  getTourStep({
+    componentType: "Action",
+    data: { title: "Action Tour Title" },
+    propertyMeta: [{ key: "action", type: "action", value }],
+  });
 
 const run = (packageName: string) => {
   // The custom `Action` component uses the URL from its props as it is
   test(`${packageName} - unsafe url in data without property meta`, async ({ page }) => {
     const action = { label: "Unsafe", url: "javascript:alert(1)" };
-    const block = getBlock({ label: "" });
-    const tourStep = getTourStep({ label: "" });
+    const block = getActionBlock({ label: "" });
+    const tourStep = getActionStep({ label: "" });
     await mockBlocksEndpoint(page, [
       { ...block, data: { ...block.data, action }, propertyMeta: [] },
       getTour({
@@ -61,7 +46,7 @@ const run = (packageName: string) => {
   test.describe("workflow block", () => {
     test(`${packageName} - url`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getActionBlock({
           label: "Example",
           url: "https://example.com",
           openInNew: true,
@@ -75,7 +60,7 @@ const run = (packageName: string) => {
       await expect(linkEl).toHaveAttribute("target", "_blank");
     });
     test(`${packageName} - transition`, async ({ page }) => {
-      const block = getBlock({
+      const block = getActionBlock({
         label: "TransitionBtn",
         exitNode: "continue",
       });
@@ -101,7 +86,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getActionStep({
               label: "Example",
               url: "https://example.com",
               openInNew: true,
@@ -120,12 +105,12 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getActionStep({
               label: "Continue",
               exitNode: "continue",
               url: "/step1",
             }),
-            getTourStep({
+            getActionStep({
               label: "Continue",
               exitNode: "continue",
               url: "/step2",
@@ -143,7 +128,7 @@ const run = (packageName: string) => {
     test(`${packageName} - transition`, async ({ page }) => {
       const block = getTour({
         tourBlocks: [
-          getTourStep({
+          getActionStep({
             label: "TransitionBtn",
             exitNode: "continue",
           }),

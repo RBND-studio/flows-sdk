@@ -1,7 +1,14 @@
 import type { Block, TourTrigger, TourTriggerExpression, TourTriggerType } from "@flows/shared";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { getApiSurvey, getSlotTour, gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
+import {
+  getSlotTour,
+  getSurvey,
+  getTour,
+  getTourStep,
+  gotoAndWaitForBlocks,
+  mockBlocksEndpoint,
+} from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,114 +17,51 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getTour = ({
-  tour_trigger,
-  currentTourIndex,
-}: {
+const getTwoStepTour = (tour: {
   tour_trigger?: TourTriggerExpression[];
   currentTourIndex?: number;
-}): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour",
-  data: {},
-  exitNodes: ["complete", "cancel"],
-  slottable: false,
-  propertyMeta: [],
-  tour_trigger: tour_trigger ? { $and: tour_trigger } : undefined,
-  currentTourIndex,
-  tourBlocks: [
-    {
-      id: randomUUID(),
-      workflowId: randomUUID(),
-      type: "tour-component",
-      componentType: "BasicsV2Modal",
-      data: {
-        title: "Hello",
-        body: "",
-        dismissible: true,
-      },
-      slottable: false,
-      propertyMeta: [
-        {
-          type: "action",
-          key: "primaryButton",
-          value: { label: "Continue", exitNode: "continue" },
-        },
-        {
-          type: "action",
-          key: "secondaryButton",
-          value: { label: "Previous", exitNode: "previous" },
-        },
-      ],
-    },
-    {
-      id: randomUUID(),
-      workflowId: randomUUID(),
-      type: "tour-component",
-      componentType: "BasicsV2Modal",
-      data: {
-        title: "World",
-        body: "",
-        dismissible: false,
-      },
-      slottable: false,
-      propertyMeta: [
-        {
-          type: "action",
-          key: "primaryButton",
-          value: { label: "Continue", exitNode: "continue" },
-        },
-        {
-          type: "action",
-          key: "secondaryButton",
-          value: { label: "Previous", exitNode: "previous" },
-        },
-      ],
-    },
-  ],
-});
+}): Block =>
+  getTour({
+    tourBlocks: [
+      getTourStep({ data: { title: "Hello", body: "", dismissible: true } }),
+      getTourStep({ data: { title: "World", body: "", dismissible: false } }),
+    ],
+    ...tour,
+  });
 
-const getSurvey = (tour_trigger?: TourTriggerExpression[]): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "survey",
-  componentType: "BasicsV2SurveyPopover",
-  data: {},
-  propertyMeta: [],
-  exitNodes: ["complete", "cancel"],
-  slottable: false,
-  tour_trigger: tour_trigger ? { $and: tour_trigger } : undefined,
-  survey: getApiSurvey([
-    {
-      id: "question-1",
-      type: "freeform",
-      title: "Hello",
-      description: "Question",
-      optional: true,
-    },
-    {
-      id: "question-2",
-      type: "freeform",
-      title: "World",
-      description: "Question",
-      optional: true,
-    },
-  ]),
-});
+const getTriggeredSurvey = (tour_trigger: TourTriggerExpression[]): Block =>
+  getSurvey(
+    [
+      {
+        id: "question-1",
+        type: "freeform",
+        title: "Hello",
+        description: "Question",
+        optional: true,
+      },
+      {
+        id: "question-2",
+        type: "freeform",
+        title: "World",
+        description: "Question",
+        optional: true,
+      },
+    ],
+    { tour_trigger: { $and: tour_trigger } },
+  );
 
 const run = (packageName: string) => {
   test.describe("tour", () => {
     test(`${packageName} - should start tour`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getTour({ tour_trigger: [{ type: "navigation", operator: "eq", values: [`/wrong`] }] }),
+        getTwoStepTour({
+          tour_trigger: [{ type: "navigation", operator: "eq", values: [`/wrong`] }],
+        }),
       ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await mockBlocksEndpoint(page, [
-        getTour({
+        getTwoStepTour({
           tour_trigger: [{ type: "navigation", operator: "eq", values: [`/${packageName}.html`] }],
         }),
       ]);
@@ -125,7 +69,7 @@ const run = (packageName: string) => {
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     });
     test(`${packageName} - should not exit tour`, async ({ page }) => {
-      const tour = getTour({
+      const tour = getTwoStepTour({
         tour_trigger: [{ type: "navigation", operator: "eq", values: [`/${packageName}.html`] }],
       });
       await mockBlocksEndpoint(page, [tour]);
@@ -136,7 +80,7 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should ignore trigger with running tour`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getTour({
+        getTwoStepTour({
           currentTourIndex: 1,
           tour_trigger: [{ type: "navigation", operator: "eq", values: [`/wrong`] }],
         }),
@@ -145,7 +89,7 @@ const run = (packageName: string) => {
       await expect(page.getByText("World", { exact: true })).toBeVisible();
     });
     test(`${packageName} - click`, async ({ page }) => {
-      const tour = getTour({ tour_trigger: [{ type: "click", value: "h1" }] });
+      const tour = getTwoStepTour({ tour_trigger: [{ type: "click", value: "h1" }] });
       await mockBlocksEndpoint(page, [tour]);
       await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
@@ -154,24 +98,24 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - dom element`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getTour({ tour_trigger: [{ type: "dom-element", value: "h5" }] }),
+        getTwoStepTour({ tour_trigger: [{ type: "dom-element", value: "h5" }] }),
       ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await mockBlocksEndpoint(page, [
-        getTour({ tour_trigger: [{ type: "dom-element", value: "h1" }] }),
+        getTwoStepTour({ tour_trigger: [{ type: "dom-element", value: "h1" }] }),
       ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     });
     test(`${packageName} - not dom element`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getTour({ tour_trigger: [{ type: "not-dom-element", value: "h1" }] }),
+        getTwoStepTour({ tour_trigger: [{ type: "not-dom-element", value: "h1" }] }),
       ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await mockBlocksEndpoint(page, [
-        getTour({ tour_trigger: [{ type: "not-dom-element", value: "h5" }] }),
+        getTwoStepTour({ tour_trigger: [{ type: "not-dom-element", value: "h5" }] }),
       ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
@@ -182,7 +126,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(
         page,
         [
-          getTour({
+          getTwoStepTour({
             tour_trigger: [{ type: "navigation", operator: "contains", values: ["?v=1"] }],
           }),
           getSlotTour({ text: "Loaded" }),
@@ -201,7 +145,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(
         page,
         [
-          getTour({ tour_trigger: [{ type: "dom-element", value: "h5" }] }),
+          getTwoStepTour({ tour_trigger: [{ type: "dom-element", value: "h5" }] }),
           getSlotTour({ text: "Loaded" }),
         ],
         { tour_concurrency: true },
@@ -223,7 +167,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(
         page,
         [
-          getTour({ tour_trigger: [{ type: "not-dom-element", value: "h5" }] }),
+          getTwoStepTour({ tour_trigger: [{ type: "not-dom-element", value: "h5" }] }),
           getSlotTour({ text: "Loaded" }),
         ],
         { tour_concurrency: true },
@@ -237,7 +181,7 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - multiple expressions`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getTour({
+        getTwoStepTour({
           tour_trigger: [
             { type: "click", value: "h1" },
             { type: "dom-element", value: "h1" },
@@ -253,7 +197,7 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should start with empty expressions`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getTour({
+        getTwoStepTour({
           tour_trigger: [
             { type: "click", value: "" },
             { type: "dom-element", value: "" },
@@ -276,7 +220,7 @@ const run = (packageName: string) => {
         "blocks[0].tour_trigger.$or",
       ]);
       const tour: Block = {
-        ...getTour({}),
+        ...getTwoStepTour({}),
         tour_trigger: { $or: [{ type: "dom-element", value: "h1" }] } as TourTrigger,
       };
       await mockBlocksEndpoint(page, [tour]);
@@ -291,7 +235,7 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should not start tour with invalid expression`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getTour({ tour_trigger: [{ type: "unknown" as TourTriggerType, value: "..." }] }),
+        getTwoStepTour({ tour_trigger: [{ type: "unknown" as TourTriggerType, value: "..." }] }),
       ]);
       await page.goto(`/${packageName}.html`);
       const consoleMessagePromise = page.waitForEvent("console", (msg) => {
@@ -307,20 +251,22 @@ const run = (packageName: string) => {
   test.describe("survey", () => {
     test(`${packageName} - should start survey`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getSurvey([{ type: "navigation", operator: "eq", values: ["/wrong"] }]),
+        getTriggeredSurvey([{ type: "navigation", operator: "eq", values: ["/wrong"] }]),
       ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
 
       await mockBlocksEndpoint(page, [
-        getSurvey([{ type: "navigation", operator: "eq", values: [`/${packageName}.html`] }]),
+        getTriggeredSurvey([
+          { type: "navigation", operator: "eq", values: [`/${packageName}.html`] },
+        ]),
       ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     });
 
     test(`${packageName} - should not exit survey`, async ({ page }) => {
-      const block = getSurvey([
+      const block = getTriggeredSurvey([
         { type: "navigation", operator: "eq", values: [`/${packageName}.html`] },
       ]);
       await mockBlocksEndpoint(page, [block]);
@@ -331,7 +277,9 @@ const run = (packageName: string) => {
     });
 
     test(`${packageName} - should ignore trigger with running survey`, async ({ page }) => {
-      const block = getSurvey([{ type: "navigation", operator: "eq", values: ["/wrong"] }]);
+      const block = getTriggeredSurvey([
+        { type: "navigation", operator: "eq", values: ["/wrong"] },
+      ]);
       await page.addInitScript((surveyBlockStateId) => {
         window.sessionStorage.setItem(
           "flows-running-surveys",
@@ -344,7 +292,7 @@ const run = (packageName: string) => {
     });
 
     test(`${packageName} - click`, async ({ page }) => {
-      const block = getSurvey([{ type: "click", value: "h1" }]);
+      const block = getTriggeredSurvey([{ type: "click", value: "h1" }]);
       await mockBlocksEndpoint(page, [block]);
       await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
@@ -353,28 +301,32 @@ const run = (packageName: string) => {
     });
 
     test(`${packageName} - dom element`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getSurvey([{ type: "dom-element", value: "h5" }])]);
+      await mockBlocksEndpoint(page, [getTriggeredSurvey([{ type: "dom-element", value: "h5" }])]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
 
-      await mockBlocksEndpoint(page, [getSurvey([{ type: "dom-element", value: "h1" }])]);
+      await mockBlocksEndpoint(page, [getTriggeredSurvey([{ type: "dom-element", value: "h1" }])]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     });
 
     test(`${packageName} - not dom element`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getSurvey([{ type: "not-dom-element", value: "h1" }])]);
+      await mockBlocksEndpoint(page, [
+        getTriggeredSurvey([{ type: "not-dom-element", value: "h1" }]),
+      ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
 
-      await mockBlocksEndpoint(page, [getSurvey([{ type: "not-dom-element", value: "h5" }])]);
+      await mockBlocksEndpoint(page, [
+        getTriggeredSurvey([{ type: "not-dom-element", value: "h5" }]),
+      ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     });
 
     test(`${packageName} - multiple expressions`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getSurvey([
+        getTriggeredSurvey([
           { type: "click", value: "h1" },
           { type: "dom-element", value: "h1" },
           { type: "not-dom-element", value: "h5" },
@@ -389,7 +341,7 @@ const run = (packageName: string) => {
 
     test(`${packageName} - should start with empty expressions`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getSurvey([
+        getTriggeredSurvey([
           { type: "click", value: "" },
           { type: "dom-element", value: "" },
           { type: "not-dom-element", value: "" },
@@ -411,7 +363,7 @@ const run = (packageName: string) => {
         "blocks[0].tour_trigger.$or",
       ]);
       const block: Block = {
-        ...getSurvey([]),
+        ...getTriggeredSurvey([]),
         tour_trigger: { $or: [{ type: "dom-element", value: "h1" }] } as TourTrigger,
       };
       await mockBlocksEndpoint(page, [block]);
@@ -427,7 +379,7 @@ const run = (packageName: string) => {
 
     test(`${packageName} - should not start survey with invalid expression`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getSurvey([{ type: "unknown" as TourTriggerType, value: "..." }]),
+        getTriggeredSurvey([{ type: "unknown" as TourTriggerType, value: "..." }]),
       ]);
       await page.goto(`/${packageName}.html`);
       const consoleMessagePromise = page.waitForEvent("console", (msg) => {
@@ -439,7 +391,7 @@ const run = (packageName: string) => {
       await consoleMessagePromise;
     });
     test(`${packageName} - should save running surveys to sessionStorage`, async ({ page }) => {
-      const block = getSurvey([{ type: "click", value: "h1" }]);
+      const block = getTriggeredSurvey([{ type: "click", value: "h1" }]);
       await mockBlocksEndpoint(page, [block]);
       await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
@@ -452,7 +404,7 @@ const run = (packageName: string) => {
       await expect(page.getByText("World", { exact: true })).toBeVisible();
     });
     test(`${packageName} - should be hidden with different block state ID`, async ({ page }) => {
-      const block = getSurvey([{ type: "click", value: "h1" }]);
+      const block = getTriggeredSurvey([{ type: "click", value: "h1" }]);
       await mockBlocksEndpoint(page, [block]);
       await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();

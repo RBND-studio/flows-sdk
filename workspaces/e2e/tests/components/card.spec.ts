@@ -1,7 +1,6 @@
-import type { Block, PropertyMeta, TourStep } from "@flows/shared";
+import type { Block, TourStep } from "@flows/shared";
 import { expect, test } from "../fixtures";
-import { randomUUID } from "crypto";
-import { getTour, mockBlocksEndpoint } from "../utils";
+import { getBlock, getTour, getTourStep, mockBlocksEndpoint } from "../utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,70 +9,42 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = ({
-  dismissible,
-  propertyMeta,
-}: {
-  dismissible?: boolean;
-  propertyMeta?: PropertyMeta[];
-}): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Card",
-  slottable: true,
-  slotId: "my-slot",
-  data: {
-    title: "Card title",
-    body: "Card body",
-    dismissible: dismissible ?? false,
-  },
-  exitNodes: ["close"],
-  propertyMeta: propertyMeta ?? [],
-});
+const getCard = ({
+  dismissible = false,
+  ...block
+}: { dismissible?: boolean } & Partial<Block>): Block =>
+  getBlock({
+    componentType: "BasicsV2Card",
+    slottable: true,
+    slotId: "my-slot",
+    data: { title: "Card title", body: "Card body", dismissible },
+    exitNodes: ["close"],
+    ...block,
+  });
 
-const getTourStep = ({
+const getCardStep = ({
   title,
-  propertyMeta,
-  hideProgress,
-  dismissible,
+  hideProgress = false,
+  dismissible = false,
+  ...step
 }: {
   title: string;
-  propertyMeta?: PropertyMeta[];
   hideProgress?: boolean;
   dismissible?: boolean;
-}): TourStep => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour-component",
-  componentType: "BasicsV2Card",
-  slottable: true,
-  slotId: "my-slot",
-  data: {
-    title,
-    body: "Card body",
-    dismissible: dismissible ?? false,
-    hideProgress: hideProgress ?? false,
-  },
-  propertyMeta: propertyMeta ?? [
-    {
-      type: "action",
-      key: "primaryButton",
-      value: { label: "Continue", exitNode: "continue" },
-    },
-    {
-      type: "action",
-      key: "secondaryButton",
-      value: { label: "Previous", exitNode: "previous" },
-    },
-  ],
-});
+} & Partial<TourStep>): TourStep =>
+  getTourStep({
+    componentType: "BasicsV2Card",
+    slottable: true,
+    slotId: "my-slot",
+    data: { title, body: "Card body", dismissible, hideProgress },
+    ...step,
+  });
 
 const run = (packageName: string) => {
   test.describe("workflow", () => {
     test(`${packageName} - should render card`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getCard({
           dismissible: true,
           propertyMeta: [
             {
@@ -103,17 +74,17 @@ const run = (packageName: string) => {
       await expect(page.locator(".flows_basicsV2_card")).toBeHidden();
     });
     test(`${packageName} - shouldn't render footer without buttons`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getBlock({})]);
+      await mockBlocksEndpoint(page, [getCard({})]);
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_card")).toBeVisible();
       await expect(page.locator(".flows_basicsV2_card_footer")).toBeHidden();
       await expect(page.locator(".flows_basicsV2_card_close")).toBeHidden();
     });
     test(`${packageName} - should show branding with free org`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getBlock({})], { free_org: true });
+      await mockBlocksEndpoint(page, [getCard({})], { free_org: true });
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_card_branding_no_buttons")).toBeVisible();
-      await mockBlocksEndpoint(page, [getBlock({})]);
+      await mockBlocksEndpoint(page, [getCard({})]);
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_card_branding_no_buttons")).toBeHidden();
     });
@@ -123,8 +94,8 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({ title: "Step 1", dismissible: true }),
-            getTourStep({ title: "Step 2", dismissible: true }),
+            getCardStep({ title: "Step 1", dismissible: true }),
+            getCardStep({ title: "Step 2", dismissible: true }),
           ],
         }),
       ]);
@@ -166,7 +137,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getCardStep({
               title: "Card title",
               propertyMeta: [],
               hideProgress: true,
@@ -182,12 +153,12 @@ const run = (packageName: string) => {
       await expect(page.locator(".flows_basicsV2_card_close")).toBeHidden();
     });
     test(`${packageName} - should show branding with free org`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getTourStep({ title: "" })] })], {
+      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getCardStep({ title: "" })] })], {
         free_org: true,
       });
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_card_branding_tour")).toBeVisible();
-      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getTourStep({ title: "" })] })], {
+      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getCardStep({ title: "" })] })], {
         free_org: false,
       });
       await page.goto(`/${packageName}.html`);

@@ -13,7 +13,6 @@ const run = (packageName: string) => {
     const wrongCmpBlock = getBlock({ componentType: "WrongCmp" });
     const modalBlock = getBlock({ componentType: "BasicsV2Modal" });
     await mockBlocksEndpoint(page, [wrongCmpBlock, modalBlock]);
-    await page.goto(`/${packageName}.html?noCurrentBlocks=true`);
     let wrongCmpReqWasSent = false;
     page.on("request", (req) => {
       const body = req.postDataJSON();
@@ -33,6 +32,7 @@ const run = (packageName: string) => {
       );
     });
 
+    await page.goto(`/${packageName}.html?noCurrentBlocks=true`);
     await expect(page.locator(".flows_basicsV2_modal_modal")).toBeVisible();
     await modalReqPromise;
     expect(wrongCmpReqWasSent).toBe(false);

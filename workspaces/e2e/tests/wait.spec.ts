@@ -1,8 +1,7 @@
 import type { TourStep } from "@flows/shared";
 import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { randomUUID } from "crypto";
-import { getTour, mockBlocksEndpoint } from "./utils";
+import { getTour, getTourStep, getWaitStep, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -11,48 +10,11 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getModalStep = ({
-  title,
-  wait,
-}: {
-  title: string;
-  wait?: TourStep["tourWait"];
-}): TourStep => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour-component",
-  componentType: "BasicsV2Modal",
-  data: {
-    title,
-    body: "",
-    dismissible: false,
-    hideOverlay: true,
-  },
-  propertyMeta: [
-    {
-      type: "action",
-      key: "primaryButton",
-      value: { label: "Continue", exitNode: "continue" },
-    },
-    {
-      type: "action",
-      key: "secondaryButton",
-      value: { label: "Previous", exitNode: "previous" },
-    },
-  ],
-  tourWait: wait,
-  slottable: false,
-});
-
-const getWaitStep = (tourWait: TourStep["tourWait"]): TourStep => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "wait",
-  slottable: false,
-  data: {},
-  propertyMeta: [],
-  tourWait,
-});
+const getModalStep = ({ title, wait }: { title: string; wait?: TourStep["tourWait"] }): TourStep =>
+  getTourStep({
+    data: { title, body: "", dismissible: false, hideOverlay: true },
+    tourWait: wait,
+  });
 
 const waitForTourUpdate = (page: Page, currentTourIndex: number): Promise<Request> =>
   page.waitForRequest((req) => {

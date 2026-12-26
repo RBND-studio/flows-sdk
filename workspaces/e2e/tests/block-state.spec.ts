@@ -1,7 +1,7 @@
 import type { Block } from "@flows/shared";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "./utils";
+import { getBlock, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -12,38 +12,19 @@ test.beforeEach(async ({ page }) => {
 
 const getBlocks = (): Block[] => {
   const workflowId = randomUUID();
-  const blockStateValue: Block = {
-    id: randomUUID(),
+  const blockStateValue = getBlock({
     workflowId,
-    data: {
-      title: "Block State Title",
-    },
-    propertyMeta: [{ key: "checked2", type: "state-memory", value: false }],
-    slottable: false,
-    exitNodes: [],
-    type: "component",
     componentType: "BlockStateCmp",
-  };
+    data: { title: "Block State Title" },
+    propertyMeta: [{ key: "checked2", type: "state-memory", value: false }],
+  });
 
   return [
-    {
-      id: randomUUID(),
+    getBlock({
       workflowId,
-      data: {
-        title: "Modal Title",
-      },
-      propertyMeta: [
-        {
-          key: "blockState",
-          type: "block-state",
-          value: blockStateValue,
-        },
-      ],
-      slottable: false,
-      exitNodes: [],
-      type: "component",
-      componentType: "BasicsV2Modal",
-    },
+      data: { title: "Modal Title" },
+      propertyMeta: [{ key: "blockState", type: "block-state", value: blockStateValue }],
+    }),
   ];
 };
 

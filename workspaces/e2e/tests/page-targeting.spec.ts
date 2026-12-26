@@ -1,7 +1,13 @@
 import { expect, test } from "./fixtures";
 import type { Block, TourStep } from "@flows/shared";
-import { randomUUID } from "crypto";
-import { getApiSurvey, getSlotTour, mockBlocksEndpoint } from "./utils";
+import {
+  getBlock,
+  getSlotTour,
+  getSurvey,
+  getTour,
+  getTourStep,
+  mockBlocksEndpoint,
+} from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,90 +16,41 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const floatingWorkflowBlock: Block = {
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: { title: "Workflow block", body: "" },
-  exitNodes: [],
-  slottable: false,
-  propertyMeta: [],
-};
+const floatingWorkflowBlock = getBlock({ data: { title: "Workflow block", body: "" } });
 
-const slotBlock: Block = {
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
+const slotBlock = getBlock({
   componentType: "Card",
   data: { text: "slottable block" },
-  exitNodes: [],
   slottable: true,
   slotId: "my-slot",
-  propertyMeta: [],
-};
+});
 
-const getTour = (steps: TourStep[]): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour",
-  data: {},
-  exitNodes: ["complete", "cancel"],
-  slottable: false,
-  tourBlocks: steps,
+const floatingTourBlock = getTourStep({
+  data: { title: "Tour block", body: "" },
   propertyMeta: [],
 });
 
-const floatingTourBlock: TourStep = {
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour-component",
-  componentType: "BasicsV2Modal",
-  data: { title: "Tour block", body: "" },
-  propertyMeta: [],
-  slottable: false,
-};
-
-const slotTourBlock: TourStep = {
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour-component",
+const slotTourBlock = getTourStep({
   componentType: "Card",
   data: { text: "slottable tour block" },
   propertyMeta: [],
   slottable: true,
   slotId: "my-slot",
-};
-
-const getSurvey = ({
-  page_targeting_operator,
-  page_targeting_values,
-}: {
-  page_targeting_operator?: string;
-  page_targeting_values?: string[];
-}): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "survey",
-  componentType: "BasicsV2SurveyPopover",
-  data: {},
-  propertyMeta: [],
-  exitNodes: ["complete", "cancel"],
-  slottable: false,
-  survey: getApiSurvey([
-    {
-      id: "question-1",
-      type: "freeform",
-      title: "Hello",
-      description: "Question",
-      optional: true,
-    },
-  ]),
-  page_targeting_operator,
-  page_targeting_values,
 });
+
+const getTargetedSurvey = (targeting: Partial<Block>): Block =>
+  getSurvey(
+    [
+      {
+        id: "question-1",
+        type: "freeform",
+        title: "Hello",
+        description: "Question",
+        optional: true,
+      },
+    ],
+    targeting,
+  );
 
 const run = (packageName: string) => {
   test(`${packageName} - should work with query params`, async ({ page }) => {
@@ -170,7 +127,7 @@ const run = (packageName: string) => {
 
   // Floating tour
   test(`${packageName} - should show tour block without page targeting`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getTour([floatingTourBlock])]);
+    await mockBlocksEndpoint(page, [getTour({ tourBlocks: [floatingTourBlock] })]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("Tour block", { exact: true })).toBeVisible();
   });
@@ -182,7 +139,7 @@ const run = (packageName: string) => {
       page_targeting_operator: "contains",
       page_targeting_values: ["/wrong"],
     };
-    await mockBlocksEndpoint(page, [getTour([block])]);
+    await mockBlocksEndpoint(page, [getTour({ tourBlocks: [block] })]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("Tour block", { exact: true })).toBeHidden();
   });
@@ -192,7 +149,7 @@ const run = (packageName: string) => {
       page_targeting_operator: "contains",
       page_targeting_values: [`/${packageName}.html`],
     };
-    await mockBlocksEndpoint(page, [getTour([block])]);
+    await mockBlocksEndpoint(page, [getTour({ tourBlocks: [block] })]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("Tour block", { exact: true })).toBeVisible();
   });
@@ -205,9 +162,13 @@ const run = (packageName: string) => {
       page_targeting_operator: "contains",
       page_targeting_values: ["?v=1"],
     };
-    await mockBlocksEndpoint(page, [getTour([block]), getSlotTour({ text: "Loaded" })], {
-      tour_concurrency: true,
-    });
+    await mockBlocksEndpoint(
+      page,
+      [getTour({ tourBlocks: [block] }), getSlotTour({ text: "Loaded" })],
+      {
+        tour_concurrency: true,
+      },
+    );
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("Loaded", { exact: true })).toBeVisible();
     await expect(page.getByText("Tour block", { exact: true })).toBeHidden();
@@ -224,7 +185,7 @@ const run = (packageName: string) => {
       page_targeting_operator: "contains",
       page_targeting_values: ["/wrong"],
     };
-    await mockBlocksEndpoint(page, [getTour([block])]);
+    await mockBlocksEndpoint(page, [getTour({ tourBlocks: [block] })]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("slottable tour block", { exact: true })).toBeHidden();
   });
@@ -236,7 +197,7 @@ const run = (packageName: string) => {
       page_targeting_operator: "contains",
       page_targeting_values: [`/${packageName}.html`],
     };
-    await mockBlocksEndpoint(page, [getTour([block])]);
+    await mockBlocksEndpoint(page, [getTour({ tourBlocks: [block] })]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("slottable tour block", { exact: true })).toBeVisible();
   });
@@ -452,7 +413,7 @@ const run = (packageName: string) => {
 
   test.describe("survey", () => {
     test(`${packageName} - should show survey without page targeting`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getSurvey({})]);
+      await mockBlocksEndpoint(page, [getTargetedSurvey({})]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     });
@@ -461,7 +422,10 @@ const run = (packageName: string) => {
       page,
     }) => {
       await mockBlocksEndpoint(page, [
-        getSurvey({ page_targeting_operator: "contains", page_targeting_values: ["/wrong"] }),
+        getTargetedSurvey({
+          page_targeting_operator: "contains",
+          page_targeting_values: ["/wrong"],
+        }),
       ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
@@ -469,7 +433,7 @@ const run = (packageName: string) => {
 
     test(`${packageName} - should show survey with correct page targeting`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getSurvey({
+        getTargetedSurvey({
           page_targeting_operator: "contains",
           page_targeting_values: [`/${packageName}.html`],
         }),
@@ -480,7 +444,7 @@ const run = (packageName: string) => {
 
     test(`${packageName} - should show survey with query params`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getSurvey({
+        getTargetedSurvey({
           page_targeting_operator: "contains",
           page_targeting_values: [`/${packageName}.html?param=value`],
         }),

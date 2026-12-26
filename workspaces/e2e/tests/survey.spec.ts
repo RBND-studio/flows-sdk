@@ -2,8 +2,7 @@ import type { Block } from "@flows/shared";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { isDeepStrictEqual } from "node:util";
-import { randomUUID } from "crypto";
-import { getApiSurvey, mockBlocksEndpoint } from "./utils";
+import { getSurvey, mockBlocksEndpoint } from "./utils";
 import type { ApiSurveyQuestion, ApiSurveyQuestionAnswer } from "@flows/shared";
 
 test.beforeEach(async ({ page }) => {
@@ -13,13 +12,9 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = ({
+const getSurveyPopover = ({
   questions,
-  autoCloseAfterSubmit,
-  autoProceedAfterAnswer,
-  dismissible,
-  nextButtonLabel,
-  submitButtonLabel,
+  ...data
 }: {
   questions: ApiSurveyQuestion[];
   dismissible?: boolean;
@@ -27,24 +22,7 @@ const getBlock = ({
   autoProceedAfterAnswer?: boolean;
   nextButtonLabel?: string;
   submitButtonLabel?: string;
-}): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "survey",
-  componentType: "BasicsV2SurveyPopover",
-  data: {
-    autoCloseAfterSubmit,
-    autoProceedAfterAnswer,
-    dismissible,
-    nextButtonLabel,
-    submitButtonLabel,
-  },
-  propertyMeta: [],
-  exitNodes: ["complete", "cancel"],
-  slottable: false,
-  survey: getApiSurvey(questions),
-});
+}): Block => getSurvey(questions, { data });
 
 const run = (packageName: string) => {
   const waitForSurveySubmit = ({
@@ -74,7 +52,7 @@ const run = (packageName: string) => {
 
   test(`${packageName} - question header and survey options`, async ({ page }) => {
     await mockBlocksEndpoint(page, [
-      getBlock({
+      getSurveyPopover({
         dismissible: true,
         submitButtonLabel: "My submit",
         nextButtonLabel: "My next",
@@ -110,7 +88,7 @@ const run = (packageName: string) => {
   });
   test.describe("Freeform question", () => {
     test(`${packageName} - can be submitted`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         questions: [
           {
             id: "question-1",
@@ -145,7 +123,7 @@ const run = (packageName: string) => {
       await submitReq;
     });
     test(`${packageName} - shouldn't send answer with empty string`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         questions: [
           {
             id: "question-1",
@@ -170,7 +148,7 @@ const run = (packageName: string) => {
   });
   test.describe("Rating question", () => {
     test(`${packageName} - can be submitted`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         questions: [
           {
             id: "question-1",
@@ -210,7 +188,7 @@ const run = (packageName: string) => {
     test(`${packageName} - goes on to the next question by itself with autoProceedAfterAnswer`, async ({
       page,
     }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         autoProceedAfterAnswer: true,
         questions: [
           {
@@ -252,7 +230,7 @@ const run = (packageName: string) => {
       await submitReq;
     });
     test(`${packageName} - shouldn't send unanswered optional rating`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         questions: [
           {
             id: "question-1",
@@ -280,7 +258,7 @@ const run = (packageName: string) => {
   });
   test.describe("Single choice question", () => {
     test(`${packageName} - can submit other option`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         questions: [
           {
             id: "question-1",
@@ -325,7 +303,7 @@ const run = (packageName: string) => {
       await submitReq;
     });
     test(`${packageName} - shouldn't send unanswered optional single choice`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         questions: [
           {
             id: "question-1",
@@ -354,7 +332,7 @@ const run = (packageName: string) => {
   });
   test.describe("Multiple choice question", () => {
     test(`${packageName} - can submit selected options and other input`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         questions: [
           {
             id: "question-1",
@@ -405,7 +383,7 @@ const run = (packageName: string) => {
     test(`${packageName} - shouldn't send unanswered optional multiple choice`, async ({
       page,
     }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         questions: [
           {
             id: "question-1",
@@ -434,7 +412,7 @@ const run = (packageName: string) => {
   });
   test.describe("Link question", () => {
     test(`${packageName} - submits clicked link and navigates`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         questions: [
           {
             id: "question-1",
@@ -463,7 +441,7 @@ const run = (packageName: string) => {
       await expect(page).toHaveURL(`/${packageName}.html?customNavigation=true#/another-page`);
     });
     test(`${packageName} - shouldn't send unanswered optional link`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         dismissible: true,
         questions: [
           {
@@ -495,7 +473,7 @@ const run = (packageName: string) => {
   });
   test.describe("End screen question", () => {
     test(`${packageName} - submits previous answers and renders final CTA`, async ({ page }) => {
-      const block = getBlock({
+      const block = getSurveyPopover({
         dismissible: true,
         autoCloseAfterSubmit: false,
         questions: [
@@ -540,7 +518,7 @@ const run = (packageName: string) => {
   });
 
   test(`${packageName} - survey persists page`, async ({ page }) => {
-    const block = getBlock({
+    const block = getSurveyPopover({
       questions: [
         {
           id: "question-1",

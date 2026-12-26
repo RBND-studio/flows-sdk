@@ -1,19 +1,9 @@
 import type { Block, BlockUpdatesPayload } from "@flows/shared";
 import type { WebSocketRoute } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "./utils";
+import { getBlock, mockBlocksEndpoint } from "./utils";
 
-const getBlock = (): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: { title: "Hello world", body: "" },
-  exitNodes: [],
-  slottable: false,
-  propertyMeta: [],
-});
+const getModal = (): Block => getBlock({ data: { title: "Hello world", body: "" } });
 
 const run = (packageName: string) => {
   test.describe(`mocked websocket`, () => {
@@ -31,7 +21,7 @@ const run = (packageName: string) => {
     test(`${packageName} - should display block that is received through websocket`, async ({
       page,
     }) => {
-      const block = getBlock();
+      const block = getModal();
       await mockBlocksEndpoint(page, []);
       await page.goto(`/${packageName}.html`);
       await expect(page.locator("h1")).toBeVisible();
@@ -47,7 +37,7 @@ const run = (packageName: string) => {
     test(`${packageName} - should exit block that is received through websocket`, async ({
       page,
     }) => {
-      const block = getBlock();
+      const block = getModal();
       await mockBlocksEndpoint(page, [block]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello world", { exact: true })).toBeVisible();
@@ -59,7 +49,7 @@ const run = (packageName: string) => {
       await expect(page.getByText("Hello world", { exact: true })).toBeHidden();
     });
     test(`${packageName} - should update block`, async ({ page }) => {
-      const block = getBlock();
+      const block = getModal();
       await mockBlocksEndpoint(page, [block]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello world", { exact: true })).toBeVisible();

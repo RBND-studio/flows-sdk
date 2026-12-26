@@ -1,36 +1,23 @@
 import { expect, test } from "./fixtures";
-import { getApiSurvey, mockBlocksEndpoint } from "./utils";
+import { getBlock, getSurvey, mockBlocksEndpoint } from "./utils";
 import { randomUUID } from "crypto";
 import type { Block } from "@flows/shared";
 
-const getModal = (): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: { title: "Hello world", body: "" },
-  exitNodes: ["continue"],
-  slottable: false,
-  propertyMeta: [
-    {
-      type: "action",
-      key: "primaryButton",
-      value: { label: "Modal continue", exitNode: "continue" },
-    },
-  ],
-});
+const getModal = (): Block =>
+  getBlock({
+    data: { title: "Hello world", body: "" },
+    exitNodes: ["continue"],
+    propertyMeta: [
+      {
+        type: "action",
+        key: "primaryButton",
+        value: { label: "Modal continue", exitNode: "continue" },
+      },
+    ],
+  });
 
-const getSurvey = (): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "survey",
-  componentType: "BasicsV2SurveyPopover",
-  data: {},
-  propertyMeta: [],
-  exitNodes: ["complete", "cancel"],
-  slottable: false,
-  survey: getApiSurvey([
+const getRatingSurvey = (): Block =>
+  getSurvey([
     {
       id: randomUUID(),
       type: "rating",
@@ -38,12 +25,11 @@ const getSurvey = (): Block => ({
       description: "",
       optional: true,
     },
-  ]),
-});
+  ]);
 
 const run = (packageName: string) => {
   test(`${packageName} - it should add signature to requests`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getModal(), getSurvey()]);
+    await mockBlocksEndpoint(page, [getModal(), getRatingSurvey()]);
     const wsUrls: string[] = [];
     await page.routeWebSocket(
       (url) => url.pathname === "/ws/sdk/block-updates",

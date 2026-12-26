@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { getApiSurvey, mockBlocksEndpoint } from "./utils";
+import { getBlock, getSurvey, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -14,22 +14,13 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = ({ body = "Modal body", url }: { body?: string; url?: string }): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: { title: "Modal title", body },
-  exitNodes: [],
-  slottable: false,
-  propertyMeta: [
-    {
-      key: "primaryButton",
-      type: "action",
-      value: { label: "Primary button", url },
-    },
-  ],
-});
+const getModal = ({ body = "Modal body", url }: { body?: string; url?: string }): Block =>
+  getBlock({
+    data: { title: "Modal title", body },
+    propertyMeta: [
+      { key: "primaryButton", type: "action", value: { label: "Primary button", url } },
+    ],
+  });
 
 const collectDialogs = (page: Page): string[] => {
   const dialogs: string[] = [];
@@ -75,7 +66,7 @@ const run = (packageName: string) => {
       page.on("console", (msg) => {
         if (msg.type() === "warning") warnings.push(msg.text());
       });
-      await mockBlocksEndpoint(page, [getBlock({ url })]);
+      await mockBlocksEndpoint(page, [getModal({ url })]);
       await page.goto(`/${packageName}.html`);
 
       const modal = page.locator(".flows_basicsV2_modal_modal");
@@ -110,7 +101,7 @@ const run = (packageName: string) => {
       '<a href="https://example.com" target="app-frame">Named target</a>',
       "<strong>Bold text</strong>",
     ].join("");
-    await mockBlocksEndpoint(page, [getBlock({ body })]);
+    await mockBlocksEndpoint(page, [getModal({ body })]);
     await page.goto(`/${packageName}.html`);
 
     const modalBody = page.locator(".flows_basicsV2_modal_body");
@@ -166,7 +157,7 @@ const runAllowlist = (packageName: string) => {
   test(`${packageName} - default allowlist keeps layout, images, tables and safe styles`, async ({
     page,
   }) => {
-    await mockBlocksEndpoint(page, [getBlock({ body: PRESET_BODY })]);
+    await mockBlocksEndpoint(page, [getModal({ body: PRESET_BODY })]);
     await page.goto(`/${packageName}.html`);
     const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
@@ -183,7 +174,7 @@ const runAllowlist = (packageName: string) => {
   });
 
   test(`${packageName} - none allowlist keeps only text and line breaks`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ body: PRESET_BODY })]);
+    await mockBlocksEndpoint(page, [getModal({ body: PRESET_BODY })]);
     await page.goto(`/${packageName}.html?htmlAllowlist=none`);
     const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
@@ -194,7 +185,7 @@ const runAllowlist = (packageName: string) => {
   });
 
   test(`${packageName} - strict allowlist keeps text formatting only`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ body: PRESET_BODY })]);
+    await mockBlocksEndpoint(page, [getModal({ body: PRESET_BODY })]);
     await page.goto(`/${packageName}.html?htmlAllowlist=strict`);
     const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
@@ -206,7 +197,7 @@ const runAllowlist = (packageName: string) => {
   });
 
   test(`${packageName} - relaxed allowlist keeps class and SVG icons`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ body: PRESET_BODY })]);
+    await mockBlocksEndpoint(page, [getModal({ body: PRESET_BODY })]);
     await page.goto(`/${packageName}.html?htmlAllowlist=relaxed`);
     const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
@@ -226,7 +217,7 @@ const runAllowlist = (packageName: string) => {
       a: ["href"],
     };
     await mockBlocksEndpoint(page, [
-      getBlock({
+      getModal({
         body:
           "<style>.flows-e2e-custom { color: rgb(1, 2, 3) }</style>" +
           '<p class="flows-e2e-custom" style="position: relative; top: 2px">Hello</p>' +
@@ -253,7 +244,7 @@ const runAllowlist = (packageName: string) => {
     page,
   }) => {
     await mockBlocksEndpoint(page, [
-      getBlock({
+      getModal({
         body:
           "<style>.flows-e2e-legacy { color: rgb(4, 5, 6) }</style>" +
           '<div class="flows-e2e-legacy" id="legacy" style="position: relative; z-index: 3">Legacy</div>' +
@@ -294,7 +285,7 @@ const runAllowlist = (packageName: string) => {
           `<form action="https://evil.example" target="frame"><input name="${name}"></form>`,
       )
       .join("");
-    await mockBlocksEndpoint(page, [getBlock({ body: `<p>Safe text</p>${body}` })]);
+    await mockBlocksEndpoint(page, [getModal({ body: `<p>Safe text</p>${body}` })]);
     await page.goto(
       `/${packageName}.html?htmlAllowlist=deprecated&allowedLinkDomains=${encodeURIComponent(ALLOWED_LINK_DOMAINS)}`,
     );
@@ -316,7 +307,7 @@ const runAllowlist = (packageName: string) => {
     ];
     await mockBlocksEndpoint(
       page,
-      bodies.map((body) => getBlock({ body })),
+      bodies.map((body) => getModal({ body })),
     );
     await page.goto(`/${packageName}.html?htmlAllowlist=none`);
     await expect(page.locator(".flows_basicsV2_modal_modal").getByText("Safe text")).toHaveCount(
@@ -339,7 +330,7 @@ const runAllowlist = (packageName: string) => {
       '<p style="border: 4px solid red; border-image-source: url(https://evil.example/b.png)">Border</p>',
       '<p style="transform: translate(-500px, -500px); inset: 0; float: left">Moved</p>',
     ].join("");
-    await mockBlocksEndpoint(page, [getBlock({ body })]);
+    await mockBlocksEndpoint(page, [getModal({ body })]);
     await page.goto(`/${packageName}.html`);
     const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
@@ -362,7 +353,7 @@ const runAllowlist = (packageName: string) => {
     const body =
       '<div style="width: 5000px; height: 400px; margin-left: -2000px; background-color: red">Overflow</div>' +
       '<img src="/welcome.png" width="5000" height="10" alt="Wide">';
-    await mockBlocksEndpoint(page, [getBlock({ body })]);
+    await mockBlocksEndpoint(page, [getModal({ body })]);
     await page.goto(`/${packageName}.html`);
     const modalBody = modalBodyOf(page);
     await expect(modalBody).toBeVisible();
@@ -410,7 +401,7 @@ const runAllowedLinkDomains = (packageName: string) => {
       '<p><a href="/another-page">Relative link</a></p>',
     ].join("");
     await mockBlocksEndpoint(page, [
-      getBlock({ url: "https://customer.example@evil.example/login", body }),
+      getModal({ url: "https://customer.example@evil.example/login", body }),
     ]);
     await page.goto(pageUrl);
 
@@ -452,7 +443,7 @@ const runAllowedLinkDomains = (packageName: string) => {
     await page.route("https://app.customer.example/**", (route) =>
       route.fulfill({ contentType: "text/html", body: "<h1>Billing</h1>" }),
     );
-    await mockBlocksEndpoint(page, [getBlock({ url: "https://app.customer.example/billing" })]);
+    await mockBlocksEndpoint(page, [getModal({ url: "https://app.customer.example/billing" })]);
     await page.goto(pageUrl);
 
     const button = page
@@ -464,16 +455,8 @@ const runAllowedLinkDomains = (packageName: string) => {
     await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
   });
 
-  const getSanitizedHtmlBlock = (body: string, link?: string): Block => ({
-    id: randomUUID(),
-    workflowId: randomUUID(),
-    type: "component",
-    componentType: "SanitizedHtml",
-    data: { body, link },
-    propertyMeta: [],
-    exitNodes: [],
-    slottable: false,
-  });
+  const getSanitizedHtmlBlock = (body: string, link?: string): Block =>
+    getBlock({ componentType: "SanitizedHtml", data: { body, link } });
 
   // SanitizedHtml is a custom component that uses the exported sanitizeHtml and getSafeUrl
   test(`${packageName} - custom components apply allowedLinkDomains with the exported helpers`, async ({
@@ -566,18 +549,14 @@ const runAllowedLinkDomains = (packageName: string) => {
 runAllowedLinkDomains("js");
 runAllowedLinkDomains("react");
 
-const getCardBlock = (data: Record<string, unknown>, componentLibraryName?: string): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Card",
-  componentLibraryName,
-  slottable: true,
-  slotId: "my-slot",
-  data: { title: "Card title", body: "Card body", ...data },
-  propertyMeta: [],
-  exitNodes: [],
-});
+const getCardBlock = (data: Record<string, unknown>, componentLibraryName?: string): Block =>
+  getBlock({
+    componentType: "BasicsV2Card",
+    componentLibraryName,
+    slottable: true,
+    slotId: "my-slot",
+    data: { title: "Card title", body: "Card body", ...data },
+  });
 
 const runElementProperties = (packageName: string) => {
   // A custom component can reuse the type name of a built-in one
@@ -666,18 +645,7 @@ const getComponentBlock = (
   componentType: string,
   data: Record<string, unknown>,
   block: Partial<Block> = {},
-): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType,
-  componentLibraryName: "BasicsV2",
-  data,
-  propertyMeta: [],
-  exitNodes: [],
-  slottable: false,
-  ...block,
-});
+): Block => getBlock({ componentType, componentLibraryName: "BasicsV2", data, ...block });
 
 type ApiSurveyQuestion = NonNullable<Block["survey"]>["questions"][number];
 
@@ -685,10 +653,8 @@ const getSurveyBlock = (
   question: Partial<ApiSurveyQuestion>,
   data: Record<string, unknown> = {},
 ): Block =>
-  getComponentBlock("BasicsV2SurveyPopover", data, {
-    type: "survey",
-    blockStateId: randomUUID(),
-    survey: getApiSurvey([
+  getSurvey(
+    [
       {
         id: randomUUID(),
         type: "freeform",
@@ -697,8 +663,9 @@ const getSurveyBlock = (
         optional: false,
         ...question,
       },
-    ]),
-  });
+    ],
+    { componentLibraryName: "BasicsV2", data, exitNodes: [] },
+  );
 
 const getItemCompleted = (value: boolean): PropertyMeta => ({
   type: "state-memory",
@@ -876,8 +843,6 @@ const runMutationXss = (packageName: string) => {
         const dialogs = collectDialogs(page);
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
-        // Every block sends an event, and WebKit reports a request that the API rejects as a page error
-        await page.route("**/v2/sdk/events", (route) => route.fulfill({ status: 200 }));
         // One block per payload: in shared HTML, an unclosed payload would swallow the ones after it
         await mockBlocksEndpoint(
           page,
@@ -970,10 +935,6 @@ const LINKS_PER_URL = 14;
 const TEXT_PAYLOAD = `"><img src=x onerror=alert('text')>`;
 
 const runComponentData = (packageName: string) => {
-  test.beforeEach(async ({ page }) => {
-    await page.route(/\/v2\/sdk\/(events|survey)$/, (route) => route.fulfill({ status: 200 }));
-  });
-
   test(`${packageName} - no built-in component renders an unsafe url`, async ({ page }) => {
     const dialogs = collectDialogs(page);
     const safeUrl = "https://example.com/safe";

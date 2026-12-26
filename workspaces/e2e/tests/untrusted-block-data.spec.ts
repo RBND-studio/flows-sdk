@@ -1,8 +1,15 @@
-import type { Block, TourStep, TourTriggerExpression } from "@flows/shared";
+import type { Block, TourTriggerExpression } from "@flows/shared";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { getApiSurvey, getTour, getTourStep, mockBlocksEndpoint } from "./utils";
+import {
+  getBlock,
+  getSurvey,
+  getTour,
+  getTourStep,
+  getWaitStep,
+  mockBlocksEndpoint,
+} from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -11,58 +18,27 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getCardBlock = (): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Card",
-  componentLibraryName: "BasicsV2",
-  slottable: true,
-  slotId: "my-slot",
-  data: { title: "Healthy card", body: "Card body" },
-  propertyMeta: [],
-  exitNodes: [],
-});
+const getCardBlock = (): Block =>
+  getBlock({
+    componentType: "BasicsV2Card",
+    componentLibraryName: "BasicsV2",
+    slottable: true,
+    slotId: "my-slot",
+    data: { title: "Healthy card", body: "Card body" },
+  });
 
-const getComponentBlock = ({
-  componentType,
-  data = {},
-  page_targeting_operator,
-  page_targeting_values,
-}: {
-  componentType: string;
-  data?: Record<string, unknown>;
-  page_targeting_operator?: string;
-  page_targeting_values?: string[];
-}): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType,
-  data: { title: "Title", body: "Body", ...data },
-  propertyMeta: [],
-  exitNodes: [],
-  slottable: false,
-  page_targeting_operator,
-  page_targeting_values,
-});
+const getComponentBlock = ({ data, ...block }: Partial<Block> & { componentType: string }): Block =>
+  getBlock({ data: { title: "Title", body: "Body", ...data }, ...block });
 
-const getSurveyBlock = (tour_trigger: TourTriggerExpression[]): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "survey",
-  componentType: "BasicsV2SurveyPopover",
-  componentLibraryName: "BasicsV2",
-  data: {},
-  propertyMeta: [],
-  exitNodes: [],
-  slottable: false,
-  tour_trigger: { $and: tour_trigger },
-  survey: getApiSurvey([
-    { id: randomUUID(), type: "freeform", title: "Question", description: "", optional: false },
-  ]),
-});
+const getSurveyBlock = (tour_trigger: TourTriggerExpression[]): Block =>
+  getSurvey(
+    [{ id: randomUUID(), type: "freeform", title: "Question", description: "", optional: false }],
+    {
+      componentLibraryName: "BasicsV2",
+      exitNodes: [],
+      tour_trigger: { $and: tour_trigger },
+    },
+  );
 
 const collectPageErrors = (page: Page): string[] => {
   const errors: string[] = [];
@@ -188,15 +164,7 @@ const run = (packageName: string) => {
       page,
     }) => {
       const errors = collectPageErrors(page);
-      const waitStep: TourStep = {
-        id: randomUUID(),
-        workflowId: randomUUID(),
-        type: "wait",
-        slottable: false,
-        data: {},
-        propertyMeta: [],
-        tourWait: { interaction, element: "<invalid>" },
-      };
+      const waitStep = getWaitStep({ interaction, element: "<invalid>" });
       await mockBlocksEndpoint(page, [
         getTour({ tourBlocks: [waitStep, getTourStep({})] }),
         getCardBlock(),

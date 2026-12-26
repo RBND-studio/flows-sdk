@@ -2,7 +2,7 @@ import type { Block, BlockUpdatesPayload } from "@flows/shared";
 import type { Route, WebSocketRoute } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { getApiSurvey, getSlotTour, mockBlocksEndpoint } from "./utils";
+import { getBlock, getSlotTour, getSurvey, mockBlocksEndpoint } from "./utils";
 
 let ws: WebSocketRoute | null = null;
 test.beforeEach(async ({ page }) => {
@@ -15,16 +15,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = (): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: { title: "Hello world", body: "" },
-  exitNodes: [],
-  slottable: false,
-  propertyMeta: [],
-});
+const getModal = (): Block => getBlock({ data: { title: "Hello world", body: "" } });
 
 const run = (packageName: string) => {
   test(`${packageName} - should call blocks with correct parameters`, async ({ page }) => {
@@ -79,7 +70,7 @@ const run = (packageName: string) => {
     // /blocks is requested once the websocket opens, so both routes now belong to this page
     await expect.poll(() => blocksRoute).not.toBeNull();
     expect(ws).not.toBeNull();
-    const block = getBlock();
+    const block = getModal();
     const payload: BlockUpdatesPayload = {
       exitedBlockIds: [],
       updatedBlocks: [block],
@@ -103,22 +94,16 @@ const run = (packageName: string) => {
       "blocks[2].survey.blockStateId",
     ]);
     const tour = getSlotTour({ text: "Tour card" });
-    const survey: Block = {
-      ...getBlock(),
-      blockStateId: randomUUID(),
-      type: "survey",
-      componentType: "BasicsV2SurveyPopover",
-      data: {},
-      survey: getApiSurvey([
-        { id: randomUUID(), type: "freeform", title: "Question", description: "", optional: true },
-      ]),
-    };
+    const survey = getSurvey(
+      [{ id: randomUUID(), type: "freeform", title: "Question", description: "", optional: true }],
+      { exitNodes: [] },
+    );
     const withoutPropertyMeta = { propertyMeta: undefined };
     await page.route("**/v2/sdk/blocks", (route) =>
       route.fulfill({
         json: {
           blocks: [
-            { ...getBlock(), ...withoutPropertyMeta },
+            { ...getModal(), ...withoutPropertyMeta },
             {
               ...tour,
               ...withoutPropertyMeta,

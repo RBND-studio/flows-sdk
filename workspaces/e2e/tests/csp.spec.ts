@@ -1,7 +1,7 @@
 import type { Block } from "@flows/shared";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { getApiSurvey, mockBlocksEndpoint } from "./utils";
+import { getBlock, getSurvey, mockBlocksEndpoint } from "./utils";
 
 // No 'unsafe-inline' or 'unsafe-eval': inline scripts, `<style>` elements and `style` attributes
 // written as text are blocked, styles set through the CSSOM are allowed
@@ -39,38 +39,33 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-const getBlock = (block: Partial<Block> & Pick<Block, "componentType" | "data">): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentLibraryName: "BasicsV2",
-  propertyMeta: [],
-  exitNodes: [],
-  slottable: false,
-  ...block,
-});
+const getBuiltInBlock = (block: Partial<Block>): Block =>
+  getBlock({ componentLibraryName: "BasicsV2", ...block });
 
 const run = (packageName: string) => {
   test(`${packageName} - built-in components work with a strict Content Security Policy`, async ({
     page,
   }) => {
     await mockBlocksEndpoint(page, [
-      getBlock({ componentType: "BasicsV2Modal", data: { title: "Modal", body: "Modal body" } }),
-      getBlock({
+      getBuiltInBlock({
+        componentType: "BasicsV2Modal",
+        data: { title: "Modal", body: "Modal body" },
+      }),
+      getBuiltInBlock({
         componentType: "BasicsV2Card",
         data: { title: "Card", body: "Card body", width: "320" },
         slottable: true,
         slotId: "my-slot",
       }),
-      getBlock({
+      getBuiltInBlock({
         componentType: "BasicsV2Tooltip",
         data: { title: "Tooltip", body: "Tooltip body", targetElement: "h1" },
       }),
-      getBlock({
+      getBuiltInBlock({
         componentType: "BasicsV2Hint",
         data: { title: "Hint", body: "Hint body", targetElement: "h2" },
       }),
-      getBlock({
+      getBuiltInBlock({
         componentType: "BasicsV2FloatingChecklist",
         data: {
           widgetTitle: "Checklist",
@@ -88,12 +83,8 @@ const run = (packageName: string) => {
           },
         ],
       }),
-      getBlock({
-        type: "survey",
-        blockStateId: randomUUID(),
-        componentType: "BasicsV2SurveyPopover",
-        data: {},
-        survey: getApiSurvey([
+      getSurvey(
+        [
           {
             id: randomUUID(),
             type: "freeform",
@@ -101,8 +92,9 @@ const run = (packageName: string) => {
             description: "",
             optional: false,
           },
-        ]),
-      }),
+        ],
+        { componentLibraryName: "BasicsV2", exitNodes: [] },
+      ),
     ]);
     await page.goto(`/${packageName}.html`);
 
