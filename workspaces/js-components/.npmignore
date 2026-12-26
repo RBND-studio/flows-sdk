@@ -1,6 +1,5 @@
 src
 tsconfig*
-tsup.config.ts
+tsdown.config.mts
 .oxlintrc.json
 tsconfig.tsbuildinfo
-scripts

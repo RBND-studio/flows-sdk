@@ -11,6 +11,11 @@
     "target": "ES2017",
     "moduleResolution": "Bundler",
     "module": "ESNext",
-    "lib": ["es2022", "dom"]
+    "lib": ["es2022", "dom"],
+    "paths": {
+      // TypeScript emits no declarations for packages it finds in node_modules, but tsdown needs them
+      // to bundle these types into the published packages
+      "@flows/shared": ["./workspaces/shared/src/index.ts"]
+    }
   }
 }
