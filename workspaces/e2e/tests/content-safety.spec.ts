@@ -1,8 +1,10 @@
 // cspell:words avascript
-import type { Block } from "@flows/shared";
+import type { Block, PropertyMeta } from "@flows/shared";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
+import { globSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
@@ -658,6 +660,187 @@ const runElementProperties = (packageName: string) => {
 runElementProperties("js");
 runElementProperties("react");
 
+const getComponentBlock = (
+  componentType: string,
+  data: Record<string, unknown>,
+  block: Partial<Block> = {},
+): Block => ({
+  id: randomUUID(),
+  workflowId: randomUUID(),
+  type: "component",
+  componentType,
+  componentLibraryName: "BasicsV2",
+  data,
+  exitNodes: [],
+  slottable: false,
+  ...block,
+});
+
+type ApiSurveyQuestion = NonNullable<Block["survey"]>["questions"][number];
+
+const getSurveyBlock = (
+  question: Partial<ApiSurveyQuestion>,
+  data: Record<string, unknown> = {},
+): Block =>
+  getComponentBlock("BasicsV2SurveyPopover", data, {
+    type: "survey",
+    blockStateId: randomUUID(),
+    survey: {
+      id: randomUUID(),
+      questions: [
+        {
+          id: randomUUID(),
+          type: "freeform",
+          title: "Question",
+          description: "",
+          optional: false,
+          ...question,
+        },
+      ],
+    },
+  });
+
+const getItemCompleted = (value: boolean): PropertyMeta => ({
+  type: "state-memory",
+  key: "items.0.completed",
+  value,
+  triggers: [{ type: "manual" }],
+});
+
+const HINT_HOTSPOT = ".flows_basicsV2_hint_hotspot";
+const CHECKLIST_ITEM_BUTTON = ".flows_basicsV2_floating_checklist_item_expand_button";
+
+interface HtmlComponent {
+  name: string;
+  getBlock: (html: string) => Block;
+  /** Button that shows the rest of the content */
+  openButton?: string;
+  /**
+   * Every element the component renders HTML into, and the source file that does it, the same in
+   * both component packages.
+   */
+  places: { source: string; selector: string }[];
+}
+
+const HTML_COMPONENTS: HtmlComponent[] = [
+  {
+    name: "card",
+    getBlock: (html) =>
+      getComponentBlock(
+        "BasicsV2Card",
+        { title: "Card", body: html },
+        { slottable: true, slotId: "my-slot" },
+      ),
+    places: [
+      {
+        source: "internal-components/base-card",
+        selector: ".flows_basicsV2_card .flows_basicsV2_text_body",
+      },
+    ],
+  },
+  {
+    name: "modal",
+    getBlock: (html) => getComponentBlock("BasicsV2Modal", { title: "Modal", body: html }),
+    places: [{ source: "internal-components/base-modal", selector: ".flows_basicsV2_modal_body" }],
+  },
+  {
+    name: "tooltip",
+    getBlock: (html) =>
+      getComponentBlock("BasicsV2Tooltip", { title: "Tooltip", body: html, targetElement: "h1" }),
+    places: [
+      {
+        source: "internal-components/base-tooltip",
+        selector: ".flows_basicsV2_tooltip_root .flows_basicsV2_tooltip_body",
+      },
+    ],
+  },
+  {
+    name: "hint",
+    getBlock: (html) =>
+      getComponentBlock("BasicsV2Hint", { title: "Hint", body: html, targetElement: "h2" }),
+    openButton: HINT_HOTSPOT,
+    places: [
+      {
+        source: "internal-components/base-hint",
+        selector: ".flows_basicsV2_hint_tooltip .flows_basicsV2_tooltip_body",
+      },
+    ],
+  },
+  {
+    name: "floating checklist",
+    getBlock: (html) =>
+      getComponentBlock(
+        "BasicsV2FloatingChecklist",
+        {
+          widgetTitle: "Checklist",
+          // On the left, so a point to the right of the item titles stays in the viewport
+          position: "bottom-left",
+          popupTitle: html,
+          popupDescription: html,
+          defaultOpen: true,
+          items: [{ title: html, description: html }],
+        },
+        { propertyMeta: [getItemCompleted(false)] },
+      ),
+    openButton: CHECKLIST_ITEM_BUTTON,
+    places: [
+      {
+        source: "components/floating-checklist/floating-checklist",
+        selector: ".flows_basicsV2_floating_checklist_header .flows_basicsV2_text_title",
+      },
+      {
+        source: "components/floating-checklist/floating-checklist",
+        selector: ".flows_basicsV2_floating_checklist_header .flows_basicsV2_text_body",
+      },
+      {
+        source: "components/floating-checklist/checklist-item",
+        selector: ".flows_basicsV2_floating_checklist_item_title",
+      },
+      {
+        source: "components/floating-checklist/checklist-item",
+        selector: ".flows_basicsV2_floating_checklist_item_content .flows_basicsV2_text_body",
+      },
+    ],
+  },
+  {
+    name: "survey popover",
+    getBlock: (html) => getSurveyBlock({ title: html, description: html }),
+    places: [
+      {
+        source: "survey-components/survey-popover/survey-popover",
+        selector: ".flows_basicsV2_survey_popover_title",
+      },
+      {
+        source: "survey-components/survey-popover/survey-popover",
+        selector: ".flows_basicsV2_survey_popover_description",
+      },
+    ],
+  },
+];
+
+// The components overlap, a pointer click could land on another one
+const clickAll = async (page: Page, selector: string, count: number): Promise<void> => {
+  const buttons = page.locator(selector);
+  await expect(buttons).toHaveCount(count);
+  await buttons.evaluateAll((elements) => {
+    for (const element of elements) (element as HTMLElement).click();
+  });
+};
+
+for (const packageName of ["js-components", "react-components"]) {
+  test(`${packageName} - every place that renders HTML is in HTML_COMPONENTS`, () => {
+    const src = resolve(__dirname, `../../${packageName}/src`);
+    const sources = globSync("**/*.{ts,tsx}", { cwd: src }).flatMap((file) => {
+      const sinks = readFileSync(resolve(src, file), "utf8").matchAll(
+        /\bunsafe(?:HTML|SVG|MathML)\(|\b(?:dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|srcdoc)\b/gi,
+      );
+      return Array.from(sinks, () => file.replaceAll("\\", "/").replace(/\.tsx?$/, ""));
+    });
+    const tested = HTML_COMPONENTS.flatMap(({ places }) => places.map(({ source }) => source));
+    expect(sources.sort()).toEqual(tested.sort());
+  });
+}
+
 // Known mutation XSS and parser differential payloads. Each one runs `alert` if it survives, or
 // leaves a `javascript:` URL that runs on click.
 const SCRIPT_PAYLOADS = [
@@ -682,48 +865,55 @@ const SCRIPT_PAYLOADS = [
 ];
 
 const runMutationXss = (packageName: string) => {
-  for (const htmlAllowlist of ["default", "strict", "relaxed", "deprecated"]) {
-    test(`${packageName} - ${htmlAllowlist} allowlist doesn't run scripts from mutation payloads`, async ({
-      page,
-    }) => {
-      const dialogs = collectDialogs(page);
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      // Every card sends an event, and WebKit reports a request that the API rejects as a page error
-      await page.route("**/v2/sdk/events", (route) => route.fulfill({ json: {} }));
-      // One card per payload: in a shared body, an unclosed payload would swallow the ones after it
-      await mockBlocksEndpoint(
+  for (const { name, getBlock, openButton, places } of HTML_COMPONENTS) {
+    // The components share one sanitizer, so the other presets run in one of them
+    const htmlAllowlists =
+      name === "card" ? ["default", "strict", "relaxed", "deprecated"] : ["default"];
+    for (const htmlAllowlist of htmlAllowlists) {
+      test(`${packageName} - ${htmlAllowlist} allowlist doesn't run scripts from mutation payloads in ${name}`, async ({
         page,
-        SCRIPT_PAYLOADS.map((payload) => getCardBlock({ body: `<p>Safe text</p>${payload}` })),
-      );
-      await page.goto(`/${packageName}.html?htmlAllowlist=${htmlAllowlist}`);
+      }) => {
+        const dialogs = collectDialogs(page);
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        // Every block sends an event, and WebKit reports a request that the API rejects as a page error
+        await page.route("**/v2/sdk/events", (route) => route.fulfill({ json: {} }));
+        // One block per payload: in shared HTML, an unclosed payload would swallow the ones after it
+        await mockBlocksEndpoint(
+          page,
+          SCRIPT_PAYLOADS.map((payload) => getBlock(`<p>Safe text</p>${payload}`)),
+        );
+        await page.goto(`/${packageName}.html?htmlAllowlist=${htmlAllowlist}`);
+        if (openButton) await clickAll(page, openButton, SCRIPT_PAYLOADS.length);
 
-      const cards = page.locator(".flows_basicsV2_card");
-      await expect(cards.filter({ hasText: "Safe text" })).toHaveCount(SCRIPT_PAYLOADS.length);
-      await expect(
-        cards.locator(
-          "[onerror], [onfocus], [ontoggle], [ontransitionend], script, iframe, animate, set",
-        ),
-      ).toHaveCount(0);
-      const javascriptUrls = await page.evaluate(() =>
-        Array.from(document.querySelectorAll(".flows_basicsV2_card *")).flatMap((element) =>
-          Array.from(element.attributes)
-            // Values are already entity decoded. The browser skips whitespace and control characters
-            // in a scheme, and CSS never runs `javascript:` URLs.
-            .filter(
-              (attribute) =>
-                attribute.name !== "style" &&
-                // oxlint-disable-next-line no-control-regex - the characters URL parsing strips
-                /javascript:/i.test(attribute.value.replace(/[\u0000-\u0020]/g, "")),
-            )
-            .map((attribute) => `${element.localName}[${attribute.name}=${attribute.value}]`),
-        ),
-      );
-      expect(javascriptUrls).toEqual([]);
-      await page.waitForTimeout(1500);
-      expect(dialogs).toEqual([]);
-      expect(errors).toEqual([]);
-    });
+        for (const { selector } of places) {
+          const container = page.locator(selector);
+          await expect(container.filter({ hasText: "Safe text", visible: true })).toHaveCount(
+            SCRIPT_PAYLOADS.length,
+          );
+          await expect(container.locator("script, iframe, animate, set")).toHaveCount(0);
+        }
+        const unsafeAttributes = await page.evaluate(() =>
+          Array.from(document.querySelectorAll("body *")).flatMap((element) =>
+            Array.from(element.attributes)
+              // Values are already entity decoded. The browser skips whitespace and control characters
+              // in a scheme, and CSS never runs `javascript:` URLs.
+              .filter(
+                (attribute) =>
+                  attribute.name.startsWith("on") ||
+                  (attribute.name !== "style" &&
+                    // oxlint-disable-next-line no-control-regex - the characters URL parsing strips
+                    /javascript:/i.test(attribute.value.replace(/[\u0000-\u0020]/g, ""))),
+              )
+              .map((attribute) => `${element.localName}[${attribute.name}=${attribute.value}]`),
+          ),
+        );
+        expect(unsafeAttributes).toEqual([]);
+        await page.waitForTimeout(1500);
+        expect(dialogs).toEqual([]);
+        expect(errors).toEqual([]);
+      });
+    }
   }
 };
 
@@ -733,94 +923,199 @@ test.describe("without strict CSP", () => {
   runMutationXss("react");
 });
 
+const getActions = (keys: string[], action: { label: string; url?: string }): PropertyMeta[] =>
+  keys.map((key) => ({ key, type: "action", value: action }));
+
+const BUTTON_KEYS = ["primaryButton", "secondaryButton"];
+const CHECKLIST_BUTTON_KEYS = [
+  "items.0.primaryButton",
+  "items.0.secondaryButton",
+  "skipButton",
+  "completedButton",
+];
+
+// Blocks with every button and link of the built-in components, all of them get their URL from Flows
+const getLinkBlocks = (url: string): Block[] => {
+  const action = { label: "Open link", url };
+  const buttons = { propertyMeta: getActions(BUTTON_KEYS, action) };
+  const getChecklist = (completed: boolean): Block =>
+    getComponentBlock(
+      "BasicsV2FloatingChecklist",
+      { widgetTitle: "Checklist", defaultOpen: true, items: [{ title: "Item", description: "" }] },
+      { propertyMeta: [getItemCompleted(completed), ...getActions(CHECKLIST_BUTTON_KEYS, action)] },
+    );
+  return [
+    getComponentBlock(
+      "BasicsV2Card",
+      { title: "Card", body: "" },
+      { ...buttons, slottable: true, slotId: "my-slot" },
+    ),
+    getComponentBlock("BasicsV2Modal", { title: "Modal", body: "" }, buttons),
+    getComponentBlock(
+      "BasicsV2Tooltip",
+      { title: "Tooltip", body: "", targetElement: "h1" },
+      buttons,
+    ),
+    getComponentBlock("BasicsV2Hint", { title: "Hint", body: "", targetElement: "h2" }, buttons),
+    getChecklist(false),
+    getChecklist(true),
+    getSurveyBlock({ type: "link", linkLabel: action.label, url }),
+    getSurveyBlock({ type: "end-screen", linkLabel: action.label, url }),
+  ];
+};
+// Two in the card, modal, tooltip and hint, three in the open checklist, one in the completed
+// checklist, the link question and the end screen
+const LINKS_PER_URL = 14;
+
+const TEXT_PAYLOAD = `"><img src=x onerror=alert('text')>`;
+
+const runComponentData = (packageName: string) => {
+  test.beforeEach(async ({ page }) => {
+    await page.route(/\/v2\/sdk\/(events|survey)$/, (route) => route.fulfill({ json: {} }));
+  });
+
+  test(`${packageName} - no built-in component renders an unsafe url`, async ({ page }) => {
+    const dialogs = collectDialogs(page);
+    const safeUrl = "https://example.com/safe";
+    await mockBlocksEndpoint(page, [safeUrl, ...UNSAFE_URLS].flatMap(getLinkBlocks));
+    await page.goto(`/${packageName}.html`);
+    await clickAll(page, HINT_HOTSPOT, UNSAFE_URLS.length + 1);
+
+    // The safe URL proves that the URL of every button reaches the component
+    await expect(page.locator(`a[href="${safeUrl}"]`)).toHaveCount(LINKS_PER_URL);
+    await expect(page.locator("a", { hasText: "Open link" })).toHaveCount(LINKS_PER_URL);
+    await clickAll(page, "button:text-is('Open link')", LINKS_PER_URL * UNSAFE_URLS.length);
+    await page.waitForTimeout(250);
+    expect(dialogs).toEqual([]);
+    await expect(page).toHaveURL(`/${packageName}.html`);
+  });
+
+  test(`${packageName} - no built-in component renders text properties as HTML`, async ({
+    page,
+  }) => {
+    const dialogs = collectDialogs(page);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const text = TEXT_PAYLOAD;
+    const buttons = { propertyMeta: getActions(BUTTON_KEYS, { label: text }) };
+    const getChecklist = (completed: boolean): Block =>
+      getComponentBlock(
+        "BasicsV2FloatingChecklist",
+        {
+          widgetTitle: text,
+          position: text,
+          defaultOpen: true,
+          items: [{ title: "Item", description: "" }],
+          completedTitle: text,
+          completedDescription: text,
+        },
+        {
+          propertyMeta: [
+            getItemCompleted(completed),
+            ...getActions(CHECKLIST_BUTTON_KEYS, { label: text }),
+          ],
+        },
+      );
+    const surveyData = { position: text, nextButtonLabel: text, submitButtonLabel: text };
+    const choices = {
+      options: [{ id: text, label: text }],
+      otherOption: true,
+      otherLabel: text,
+    };
+    // Every block with the number of elements that show the text
+    const blocks: [Block, number][] = [
+      [
+        getComponentBlock(
+          "BasicsV2Card",
+          { title: text, body: "", width: text },
+          { ...buttons, slottable: true, slotId: "my-slot" },
+        ),
+        3,
+      ],
+      [
+        getComponentBlock(
+          "BasicsV2Modal",
+          { title: text, body: "", position: text, size: text },
+          buttons,
+        ),
+        3,
+      ],
+      [
+        getComponentBlock(
+          "BasicsV2Tooltip",
+          { title: text, body: "", targetElement: "h1", placement: text },
+          buttons,
+        ),
+        3,
+      ],
+      [
+        getComponentBlock(
+          "BasicsV2Hint",
+          { title: text, body: "", targetElement: "h2", placement: text },
+          buttons,
+        ),
+        3,
+      ],
+      // Widget, two buttons of the item and the skip button
+      [getChecklist(false), 4],
+      // Widget, completed title, description and button
+      [getChecklist(true), 4],
+      // The placeholder is an attribute, only the submit button shows the text
+      [getSurveyBlock({ id: text, type: "freeform", textPlaceholder: text }, surveyData), 1],
+      [
+        getSurveyBlock(
+          { type: "rating", lowerBoundLabel: text, upperBoundLabel: text },
+          surveyData,
+        ),
+        3,
+      ],
+      [getSurveyBlock({ type: "single-choice", ...choices }, surveyData), 3],
+      [getSurveyBlock({ type: "multiple-choice", ...choices }, surveyData), 3],
+      [getSurveyBlock({ type: "link", linkLabel: text }, surveyData), 1],
+      [getSurveyBlock({ type: "end-screen", linkLabel: text }, surveyData), 1],
+    ];
+    await mockBlocksEndpoint(
+      page,
+      blocks.map(([block]) => block),
+    );
+    await page.goto(`/${packageName}.html`);
+    await clickAll(page, HINT_HOTSPOT, 1);
+
+    await expect(page.getByText(text, { exact: true })).toHaveCount(
+      blocks.reduce((sum, [, count]) => sum + count, 0),
+    );
+    await expect(page.getByPlaceholder(text, { exact: true })).toHaveCount(1);
+    await expect(page.locator("img, [onerror]")).toHaveCount(0);
+    await page.waitForTimeout(250);
+    expect(dialogs).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+};
+
+for (const packageName of ["js", "react"]) {
+  test.describe(packageName, () => runComponentData(packageName));
+}
+
 // Wider than any component, one paints to the right of its container and one to the left unless the
 // container clips them
 const ESCAPE_PROBE =
   '<div title="escape-right" style="width: 5000px; height: 40px; background-color: red">Right</div>' +
   '<div title="escape-left" style="width: 3000px; height: 40px; margin-left: -3000px; background-color: red">Left</div>';
 
-const getComponentBlock = (
-  componentType: string,
-  data: Record<string, unknown>,
-  block: Partial<Block> = {},
-): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType,
-  componentLibraryName: "BasicsV2",
-  data,
-  exitNodes: [],
-  slottable: false,
-  ...block,
-});
-
 const runContainment = (packageName: string) => {
   test(`${packageName} - content can't paint outside any built-in component`, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });
-    await mockBlocksEndpoint(page, [
-      getComponentBlock(
-        "BasicsV2Card",
-        { title: "Card", body: ESCAPE_PROBE },
-        { slottable: true, slotId: "my-slot" },
-      ),
-      getComponentBlock("BasicsV2Tooltip", {
-        title: "Tooltip",
-        body: ESCAPE_PROBE,
-        targetElement: "h1",
-      }),
-      getComponentBlock("BasicsV2Hint", { title: "Hint", body: ESCAPE_PROBE, targetElement: "h2" }),
-      getComponentBlock(
-        "BasicsV2FloatingChecklist",
-        {
-          widgetTitle: "Checklist",
-          // On the left, so a point to the right of the item titles stays in the viewport
-          position: "bottom-left",
-          popupTitle: `Popup ${ESCAPE_PROBE}`,
-          popupDescription: ESCAPE_PROBE,
-          defaultOpen: true,
-          items: [{ title: `Item ${ESCAPE_PROBE}`, description: ESCAPE_PROBE }],
-        },
-        {
-          propertyMeta: [
-            {
-              type: "state-memory",
-              key: "items.0.completed",
-              value: false,
-              triggers: [{ type: "manual" }],
-            },
-          ],
-        },
-      ),
-      getComponentBlock(
-        "BasicsV2SurveyPopover",
-        {},
-        {
-          type: "survey",
-          blockStateId: randomUUID(),
-          survey: {
-            id: randomUUID(),
-            questions: [
-              {
-                id: randomUUID(),
-                type: "freeform",
-                title: `Question ${ESCAPE_PROBE}`,
-                description: ESCAPE_PROBE,
-                optional: false,
-              },
-            ],
-          },
-        },
-      ),
-    ]);
+    await mockBlocksEndpoint(
+      page,
+      HTML_COMPONENTS.map(({ getBlock }) => getBlock(`Text ${ESCAPE_PROBE}`)),
+    );
     await page.goto(`/${packageName}.html`);
-    // The components overlap, a pointer click could land on another one
-    await page.locator(".flows_basicsV2_hint_hotspot").dispatchEvent("click");
-    await page
-      .locator(".flows_basicsV2_floating_checklist_item_expand_button")
-      .dispatchEvent("click");
-    // Every place that renders HTML from Flows except the modal body, which the test above covers
-    await expect(page.locator("[title='escape-right']")).toHaveCount(9);
+    for (const { openButton } of HTML_COMPONENTS) {
+      if (openButton) await clickAll(page, openButton, 1);
+    }
+    await expect(page.locator("[title='escape-right']")).toHaveCount(
+      HTML_COMPONENTS.flatMap(({ places }) => places).length,
+    );
     await page.waitForTimeout(500);
 
     const { unchecked, escaped } = await page.evaluate(() => {
