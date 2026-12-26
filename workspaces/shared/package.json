@@ -10,16 +10,16 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.0",
-    "@vitest/coverage-v8": "^5.1.1",
-    "dompurify": "^3.5.1",
-    "jsdom": "^31.0.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@vitest/coverage-v8": "^5.1.2",
+    "dompurify": "^3.5.2",
+    "jsdom": "^31.3.0",
     "lit": "^3.3.3",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "es-toolkit": "^1.53.2"
+    "es-toolkit": "^1.54.0"
   }
 }
