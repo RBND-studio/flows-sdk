@@ -5,6 +5,7 @@ import {
   elementNotExists,
   getHighestPriorityRunningTour,
   getPathname,
+  getPreviousTourStepIndex,
   hasActiveTourSession,
   pathnameMatch,
   processTourWait,
@@ -197,7 +198,7 @@ export const previousTourStep = (tourBlock: Block, currentIndex: number): void =
   const isFirstStep = currentIndex === 0;
 
   if (isFirstStep) return;
-  const newIndex = currentIndex - 1;
+  const newIndex = getPreviousTourStepIndex(tourBlock, currentIndex);
   void api.sendEvent({
     name: "tour-update",
     blockId: tourBlock.id,

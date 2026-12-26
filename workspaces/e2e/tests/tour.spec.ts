@@ -129,6 +129,26 @@ const run = (packageName: string) => {
     await page.getByText("Previous", { exact: true }).click();
     await eventReq2;
   });
+  test(`${packageName} - should not send current step event when going back from the first step`, async ({
+    page,
+  }) => {
+    await mockBlocksEndpoint(page, [getTour({ tourBlocks: tourSteps })]);
+    const sentTourIndexes: number[] = [];
+    page.on("request", (req) => {
+      if (req.method() !== "POST" || !req.url().includes("/v2/sdk/events")) return;
+      const body = req.postDataJSON();
+      if (body.name === "tour-update") sentTourIndexes.push(body.properties.currentTourIndex);
+    });
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    await page.getByText("Previous", { exact: true }).click();
+    await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    // Events are sent in order, so an event from the first click would come before this one
+    await page.getByText("Continue", { exact: true }).click();
+    await expect(page.getByText("World", { exact: true })).toBeVisible();
+    await expect.poll(() => sentTourIndexes).toContain(1);
+    expect(sentTourIndexes).not.toContain(0);
+  });
   test(`${packageName} - should send tour heartbeat event`, async ({ page }) => {
     await page.clock.install();
     const block = getTour({ tourBlocks: tourSteps, tourSessionEndAction: "cancel" });
