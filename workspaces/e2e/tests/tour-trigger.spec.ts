@@ -1,7 +1,7 @@
 import type { Block, TourTrigger, TourTriggerExpression, TourTriggerType } from "@flows/shared";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { getSlotTour, gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
+import { getApiSurvey, getSlotTour, gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -86,28 +86,26 @@ const getSurvey = (tour_trigger?: TourTriggerExpression[]): Block => ({
   type: "survey",
   componentType: "BasicsV2SurveyPopover",
   data: {},
+  propertyMeta: [],
   exitNodes: ["complete", "cancel"],
   slottable: false,
   tour_trigger: tour_trigger ? { $and: tour_trigger } : undefined,
-  survey: {
-    id: randomUUID(),
-    questions: [
-      {
-        id: "question-1",
-        type: "freeform",
-        title: "Hello",
-        description: "Question",
-        optional: true,
-      },
-      {
-        id: "question-2",
-        type: "freeform",
-        title: "World",
-        description: "Question",
-        optional: true,
-      },
-    ],
-  },
+  survey: getApiSurvey([
+    {
+      id: "question-1",
+      type: "freeform",
+      title: "Hello",
+      description: "Question",
+      optional: true,
+    },
+    {
+      id: "question-2",
+      type: "freeform",
+      title: "World",
+      description: "Question",
+      optional: true,
+    },
+  ]),
 });
 
 const run = (packageName: string) => {
@@ -272,7 +270,11 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - shouldn't start tour with invalid tour trigger config`, async ({
       page,
+      allowApiMismatch,
     }) => {
+      allowApiMismatch("A newer API could send a trigger format this SDK doesn't know", [
+        "blocks[0].tour_trigger.$or",
+      ]);
       const tour: Block = {
         ...getTour({}),
         tour_trigger: { $or: [{ type: "dom-element", value: "h1" }] } as TourTrigger,
@@ -403,7 +405,11 @@ const run = (packageName: string) => {
 
     test(`${packageName} - shouldn't start survey with invalid tour trigger config`, async ({
       page,
+      allowApiMismatch,
     }) => {
+      allowApiMismatch("A newer API could send a trigger format this SDK doesn't know", [
+        "blocks[0].tour_trigger.$or",
+      ]);
       const block: Block = {
         ...getSurvey([]),
         tour_trigger: { $or: [{ type: "dom-element", value: "h1" }] } as TourTrigger,

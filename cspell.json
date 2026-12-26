@@ -41,6 +41,7 @@
   "ignorePaths": [
     "*.gen.ts",
     "*.svg",
+    "api-schema.json",
     "coverage",
     "dist",
     "node_modules",

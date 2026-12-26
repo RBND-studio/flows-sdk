@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { mockBlocksEndpoint } from "./utils";
+import { getApiSurvey, mockBlocksEndpoint } from "./utils";
 import { randomUUID } from "crypto";
 import type { Block } from "@flows/shared";
 
@@ -27,20 +27,18 @@ const getSurvey = (): Block => ({
   type: "survey",
   componentType: "BasicsV2SurveyPopover",
   data: {},
+  propertyMeta: [],
   exitNodes: ["complete", "cancel"],
   slottable: false,
-  survey: {
-    id: randomUUID(),
-    questions: [
-      {
-        id: randomUUID(),
-        type: "rating",
-        title: "How would you rate your experience?",
-        description: "",
-        optional: true,
-      },
-    ],
-  },
+  survey: getApiSurvey([
+    {
+      id: randomUUID(),
+      type: "rating",
+      title: "How would you rate your experience?",
+      description: "",
+      optional: true,
+    },
+  ]),
 });
 
 const run = (packageName: string) => {

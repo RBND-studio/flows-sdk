@@ -1,7 +1,7 @@
 import type { Block } from "@flows/shared";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "./utils";
+import { getApiSurvey, mockBlocksEndpoint } from "./utils";
 
 // No 'unsafe-inline' or 'unsafe-eval': inline scripts, `<style>` elements and `style` attributes
 // written as text are blocked, styles set through the CSSOM are allowed
@@ -44,6 +44,7 @@ const getBlock = (block: Partial<Block> & Pick<Block, "componentType" | "data">)
   workflowId: randomUUID(),
   type: "component",
   componentLibraryName: "BasicsV2",
+  propertyMeta: [],
   exitNodes: [],
   slottable: false,
   ...block,
@@ -92,18 +93,15 @@ const run = (packageName: string) => {
         blockStateId: randomUUID(),
         componentType: "BasicsV2SurveyPopover",
         data: {},
-        survey: {
-          id: randomUUID(),
-          questions: [
-            {
-              id: randomUUID(),
-              type: "freeform",
-              title: "Question",
-              description: "",
-              optional: false,
-            },
-          ],
-        },
+        survey: getApiSurvey([
+          {
+            id: randomUUID(),
+            type: "freeform",
+            title: "Question",
+            description: "",
+            optional: false,
+          },
+        ]),
       }),
     ]);
     await page.goto(`/${packageName}.html`);

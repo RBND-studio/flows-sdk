@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import type { Block, TourStep } from "@flows/shared";
 import { randomUUID } from "crypto";
-import { getSlotTour, mockBlocksEndpoint } from "./utils";
+import { getApiSurvey, getSlotTour, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -51,6 +51,7 @@ const floatingTourBlock: TourStep = {
   type: "tour-component",
   componentType: "BasicsV2Modal",
   data: { title: "Tour block", body: "" },
+  propertyMeta: [],
   slottable: false,
 };
 
@@ -60,6 +61,7 @@ const slotTourBlock: TourStep = {
   type: "tour-component",
   componentType: "Card",
   data: { text: "slottable tour block" },
+  propertyMeta: [],
   slottable: true,
   slotId: "my-slot",
 };
@@ -77,20 +79,18 @@ const getSurvey = ({
   type: "survey",
   componentType: "BasicsV2SurveyPopover",
   data: {},
+  propertyMeta: [],
   exitNodes: ["complete", "cancel"],
   slottable: false,
-  survey: {
-    id: randomUUID(),
-    questions: [
-      {
-        id: "question-1",
-        type: "freeform",
-        title: "Hello",
-        description: "Question",
-        optional: true,
-      },
-    ],
-  },
+  survey: getApiSurvey([
+    {
+      id: "question-1",
+      type: "freeform",
+      title: "Hello",
+      description: "Question",
+      optional: true,
+    },
+  ]),
   page_targeting_operator,
   page_targeting_values,
 });

@@ -32,7 +32,7 @@
               {
                 "name": "@playwright/test",
                 "importNames": ["test", "default"],
-                "message": "Import test from tests/fixtures.ts, which runs every test under a strict CSP."
+                "message": "Import test from tests/fixtures.ts, which runs every test under a strict CSP and compares its mocks with the API."
               }
             ]
           }

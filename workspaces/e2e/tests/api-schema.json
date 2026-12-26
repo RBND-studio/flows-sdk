@@ -1,0 +1,827 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/v2/sdk/blocks": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "userId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "environment": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "userProperties": {
+                    "nullable": true,
+                    "type": "object",
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [null]
+                        }
+                      ]
+                    }
+                  },
+                  "language": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "signature": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["organizationId", "userId", "environment"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "blockStateId": {
+                            "type": ["string", "null"]
+                          },
+                          "workflowId": {
+                            "type": "string"
+                          },
+                          "componentLibraryName": {
+                            "type": ["string", "null"]
+                          },
+                          "key": {
+                            "type": ["string", "null"]
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "componentType": {
+                            "type": ["string", "null"]
+                          },
+                          "data": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "propertyMeta": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "value": {},
+                                "triggers": {
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string"
+                                          },
+                                          "blockId": {
+                                            "type": ["string", "null"]
+                                          },
+                                          "blockKey": {
+                                            "type": ["string", "null"]
+                                          }
+                                        },
+                                        "required": ["type"],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["key", "type"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "exitNodes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "slottable": {
+                            "type": "boolean"
+                          },
+                          "slotId": {
+                            "type": ["string", "null"]
+                          },
+                          "slotIndex": {
+                            "type": ["number", "null"]
+                          },
+                          "page_targeting_operator": {
+                            "type": ["string", "null"]
+                          },
+                          "page_targeting_values": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tour_trigger": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "$and": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "type": "string"
+                                        },
+                                        "value": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "values": {
+                                          "anyOf": [
+                                            {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "operator": {
+                                          "type": ["string", "null"]
+                                        }
+                                      },
+                                      "required": ["type"],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tourBlocks": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "workflowId": {
+                                  "type": "string"
+                                },
+                                "componentLibraryName": {
+                                  "type": ["string", "null"]
+                                },
+                                "key": {
+                                  "type": ["string", "null"]
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "componentType": {
+                                  "type": ["string", "null"]
+                                },
+                                "data": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                },
+                                "propertyMeta": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      },
+                                      "value": {},
+                                      "triggers": {
+                                        "anyOf": [
+                                          {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "type": {
+                                                  "type": "string"
+                                                },
+                                                "blockId": {
+                                                  "type": ["string", "null"]
+                                                },
+                                                "blockKey": {
+                                                  "type": ["string", "null"]
+                                                }
+                                              },
+                                              "required": ["type"],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": ["key", "type"],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "slottable": {
+                                  "type": "boolean"
+                                },
+                                "slotId": {
+                                  "type": ["string", "null"]
+                                },
+                                "slotIndex": {
+                                  "type": ["number", "null"]
+                                },
+                                "page_targeting_operator": {
+                                  "type": ["string", "null"]
+                                },
+                                "page_targeting_values": {
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "tourWait": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "interaction": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "element": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "page": {
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "operator": {
+                                                  "type": "string"
+                                                },
+                                                "value": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              },
+                                              "required": ["operator", "value"],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "ms": {
+                                          "type": ["number", "null"]
+                                        }
+                                      },
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "workflowId",
+                                "type",
+                                "data",
+                                "propertyMeta",
+                                "slottable"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "currentTourIndex": {
+                            "type": ["number", "null"]
+                          },
+                          "tourSessionEndAction": {
+                            "type": ["string", "null"]
+                          },
+                          "survey": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "blockStateId": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "questions": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "type": {
+                                          "type": "string",
+                                          "enum": [
+                                            "freeform",
+                                            "rating",
+                                            "single-choice",
+                                            "multiple-choice",
+                                            "link",
+                                            "end-screen"
+                                          ]
+                                        },
+                                        "title": {
+                                          "type": "string"
+                                        },
+                                        "description": {
+                                          "type": "string"
+                                        },
+                                        "lowerBoundLabel": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "upperBoundLabel": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "otherLabel": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "linkLabel": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "url": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "textPlaceholder": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "optional": {
+                                          "type": "boolean"
+                                        },
+                                        "shuffleOptions": {
+                                          "type": ["boolean", "null"]
+                                        },
+                                        "otherOption": {
+                                          "type": ["boolean", "null"]
+                                        },
+                                        "displayType": {
+                                          "type": ["string", "null"]
+                                        },
+                                        "minValue": {
+                                          "type": ["number", "null"]
+                                        },
+                                        "maxValue": {
+                                          "type": ["number", "null"]
+                                        },
+                                        "openInNew": {
+                                          "type": ["boolean", "null"]
+                                        },
+                                        "options": {
+                                          "anyOf": [
+                                            {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "id": {
+                                                    "type": "string"
+                                                  },
+                                                  "label": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": ["id", "label"],
+                                                "additionalProperties": false
+                                              }
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": ["id", "type", "title", "description"],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": ["id", "blockStateId", "questions"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "workflowId",
+                          "type",
+                          "data",
+                          "propertyMeta",
+                          "exitNodes",
+                          "slottable"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "usage_limited": {
+                          "type": ["boolean", "null"]
+                        },
+                        "free_org": {
+                          "type": ["boolean", "null"]
+                        },
+                        "signature_error_message": {
+                          "type": ["string", "null"]
+                        },
+                        "tour_concurrency": {
+                          "type": ["boolean", "null"]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["blocks", "meta"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/sdk/workflows": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "userId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "environment": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "signature": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["organizationId", "userId", "environment"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workflows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "workflow_status": {
+                            "type": "string",
+                            "enum": ["enabled", "launchpad-enabled"]
+                          },
+                          "frequency": {
+                            "type": "string",
+                            "enum": ["once", "every-time"]
+                          },
+                          "user_state": {
+                            "type": "string",
+                            "enum": ["not-started", "in-progress", "completed", "stopped"]
+                          },
+                          "entered_at": {
+                            "type": ["string", "null"]
+                          },
+                          "exited_at": {
+                            "type": ["string", "null"]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "workflow_status",
+                          "frequency",
+                          "user_state",
+                          "entered_at",
+                          "exited_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["workflows"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/sdk/events": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "environment": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "signature": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "name": {
+                    "type": "string",
+                    "enum": [
+                      "transition",
+                      "tour-update",
+                      "tour-session-heartbeat",
+                      "tour-session-hint",
+                      "reset-progress",
+                      "workflow-start",
+                      "set-state-memory",
+                      "block-activated"
+                    ]
+                  },
+                  "blockId": {
+                    "nullable": true,
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "blockIds": {
+                    "nullable": true,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "blockKey": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "workflowId": {
+                    "nullable": true,
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "propertyKey": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "properties": {
+                    "nullable": true,
+                    "type": "object",
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": ["userId", "environment", "organizationId", "name"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v2/sdk/survey": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "environment": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "signature": {
+                    "nullable": true,
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "surveyId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "blockStateId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "questions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "questionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "textResponse": {
+                          "nullable": true,
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        "optionIds": {
+                          "nullable": true,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "otherSelected": {
+                          "nullable": true,
+                          "type": "boolean"
+                        },
+                        "clickedLink": {
+                          "nullable": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["questionId"]
+                    }
+                  }
+                },
+                "required": [
+                  "userId",
+                  "environment",
+                  "organizationId",
+                  "surveyId",
+                  "blockStateId",
+                  "url",
+                  "questions"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        }
+      }
+    }
+  },
+  "components": {}
+}

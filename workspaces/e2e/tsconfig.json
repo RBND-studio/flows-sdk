@@ -8,5 +8,5 @@
     "noUncheckedSideEffectImports": false,
     "types": ["node"]
   },
-  "include": ["tests/**/*", "pages/**/*"]
+  "include": ["tests/**/*", "pages/**/*", "scripts/**/*"]
 }

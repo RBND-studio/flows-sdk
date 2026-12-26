@@ -2,7 +2,7 @@ import type { Block, BlockUpdatesPayload } from "@flows/shared";
 import type { Route, WebSocketRoute } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "./utils";
+import { getApiSurvey, getSlotTour, mockBlocksEndpoint } from "./utils";
 
 let ws: WebSocketRoute | null = null;
 test.beforeEach(async ({ page }) => {
@@ -86,8 +86,57 @@ const run = (packageName: string) => {
     };
     ws?.send(JSON.stringify(payload));
     await expect(page.getByText("Hello world", { exact: true })).toBeHidden();
-    await (blocksRoute as Route | null)?.fulfill({ json: { blocks: [] } });
+    await (blocksRoute as Route | null)?.fulfill({ json: { blocks: [], meta: {} } });
     await expect(page.getByText("Hello world", { exact: true })).toBeVisible();
+  });
+
+  test(`${packageName} - should render blocks of an older API`, async ({
+    page,
+    allowApiMismatch,
+  }) => {
+    allowApiMismatch("An older API can leave out fields that the current one always sends", [
+      "meta",
+      "blocks[0].propertyMeta",
+      "blocks[1].propertyMeta",
+      "blocks[1].tourBlocks[0].propertyMeta",
+      "blocks[2].propertyMeta",
+      "blocks[2].survey.blockStateId",
+    ]);
+    const tour = getSlotTour({ text: "Tour card" });
+    const survey: Block = {
+      ...getBlock(),
+      blockStateId: randomUUID(),
+      type: "survey",
+      componentType: "BasicsV2SurveyPopover",
+      data: {},
+      survey: getApiSurvey([
+        { id: randomUUID(), type: "freeform", title: "Question", description: "", optional: true },
+      ]),
+    };
+    const withoutPropertyMeta = { propertyMeta: undefined };
+    await page.route("**/v2/sdk/blocks", (route) =>
+      route.fulfill({
+        json: {
+          blocks: [
+            { ...getBlock(), ...withoutPropertyMeta },
+            {
+              ...tour,
+              ...withoutPropertyMeta,
+              tourBlocks: tour.tourBlocks?.map((step) => ({ ...step, ...withoutPropertyMeta })),
+            },
+            {
+              ...survey,
+              ...withoutPropertyMeta,
+              survey: { id: survey.survey?.id, questions: survey.survey?.questions },
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Hello world", { exact: true })).toBeVisible();
+    await expect(page.getByText("Tour card", { exact: true })).toBeVisible();
+    await expect(page.getByText("Question", { exact: true })).toBeVisible();
   });
 };
 

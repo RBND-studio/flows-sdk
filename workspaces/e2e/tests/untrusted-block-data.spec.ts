@@ -2,7 +2,7 @@ import type { Block, TourStep, TourTriggerExpression } from "@flows/shared";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
-import { getTour, getTourStep, mockBlocksEndpoint } from "./utils";
+import { getApiSurvey, getTour, getTourStep, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -20,6 +20,7 @@ const getCardBlock = (): Block => ({
   slottable: true,
   slotId: "my-slot",
   data: { title: "Healthy card", body: "Card body" },
+  propertyMeta: [],
   exitNodes: [],
 });
 
@@ -39,6 +40,7 @@ const getComponentBlock = ({
   type: "component",
   componentType,
   data: { title: "Title", body: "Body", ...data },
+  propertyMeta: [],
   exitNodes: [],
   slottable: false,
   page_targeting_operator,
@@ -53,15 +55,13 @@ const getSurveyBlock = (tour_trigger: TourTriggerExpression[]): Block => ({
   componentType: "BasicsV2SurveyPopover",
   componentLibraryName: "BasicsV2",
   data: {},
+  propertyMeta: [],
   exitNodes: [],
   slottable: false,
   tour_trigger: { $and: tour_trigger },
-  survey: {
-    id: randomUUID(),
-    questions: [
-      { id: randomUUID(), type: "freeform", title: "Question", description: "", optional: false },
-    ],
-  },
+  survey: getApiSurvey([
+    { id: randomUUID(), type: "freeform", title: "Question", description: "", optional: false },
+  ]),
 });
 
 const collectPageErrors = (page: Page): string[] => {
@@ -194,6 +194,7 @@ const run = (packageName: string) => {
         type: "wait",
         slottable: false,
         data: {},
+        propertyMeta: [],
         tourWait: { interaction, element: "<invalid>" },
       };
       await mockBlocksEndpoint(page, [
@@ -331,7 +332,14 @@ const run = (packageName: string) => {
   });
 
   // A custom component can reuse the type name of a built-in one and send data of any shape
-  test(`${packageName} - malformed block data only breaks its own block`, async ({ page }) => {
+  test(`${packageName} - malformed block data only breaks its own block`, async ({
+    page,
+    allowApiMismatch,
+  }) => {
+    allowApiMismatch("Blocks without a type must not break the other blocks", [
+      "blocks[6].type",
+      "blocks[7].type",
+    ]);
     const errors = collectPageErrors(page);
     await mockBlocksEndpoint(page, [
       getComponentBlock({ componentType: "BasicsV2Modal", data: { title: { text: "Title" } } }),

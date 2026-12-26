@@ -1,7 +1,7 @@
 import type { Block } from "@flows/shared";
 import { expect, test } from "../fixtures";
 import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "../utils";
+import { getApiSurvey, mockBlocksEndpoint } from "../utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -17,20 +17,18 @@ const getBlock = (): Block => ({
   type: "survey",
   componentType: "BasicsV2SurveyPopover",
   data: {},
+  propertyMeta: [],
   exitNodes: ["complete", "cancel"],
   slottable: false,
-  survey: {
-    id: randomUUID(),
-    questions: [
-      {
-        id: randomUUID(),
-        type: "rating",
-        title: "How would you rate your experience?",
-        description: "",
-        optional: false,
-      },
-    ],
-  },
+  survey: getApiSurvey([
+    {
+      id: randomUUID(),
+      type: "rating",
+      title: "How would you rate your experience?",
+      description: "",
+      optional: false,
+    },
+  ]),
 });
 
 const run = (packageName: string) => {
@@ -55,18 +53,15 @@ const runStringCallbacks = (packageName: string) => {
     ...getBlock(),
     data: { dismissible: true, cancel: "alert('cancel')", complete: "alert('complete')" },
     exitNodes: [],
-    survey: {
-      id: randomUUID(),
-      questions: [
-        {
-          id: randomUUID(),
-          type: "freeform",
-          title: "Anything to add?",
-          description: "",
-          optional: true,
-        },
-      ],
-    },
+    survey: getApiSurvey([
+      {
+        id: randomUUID(),
+        type: "freeform",
+        title: "Anything to add?",
+        description: "",
+        optional: true,
+      },
+    ]),
   });
 
   for (const [callback, button] of [
@@ -79,7 +74,7 @@ const runStringCallbacks = (packageName: string) => {
         dialogs.push(dialog.message());
         void dialog.dismiss();
       });
-      await page.route("**/v2/sdk/survey", (route) => route.fulfill({ json: {} }));
+      await page.route("**/v2/sdk/survey", (route) => route.fulfill({ status: 200 }));
       await mockBlocksEndpoint(page, [getStringCallbackBlock()]);
       await page.goto(`/${packageName}.html`);
 
