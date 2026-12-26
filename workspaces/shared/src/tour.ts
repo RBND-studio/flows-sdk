@@ -69,6 +69,16 @@ export const shouldTourOverrideOnlyRunning = (block: Block): boolean => {
   return !!hasClickTrigger;
 };
 
+/**
+ * Skips steps without a component, like wait steps, because they show nothing to go back to.
+ * Returns 0 when no step before the current one has a component.
+ */
+export const getPreviousTourStepIndex = (block: Block, currentIndex: number): number => {
+  let index = Math.max(currentIndex - 1, 0);
+  while (index > 0 && !block.tourBlocks?.at(index)?.componentType) index -= 1;
+  return index;
+};
+
 export const hasActiveTourSession = (props: {
   block: Block;
   currentTourIndex: number;
