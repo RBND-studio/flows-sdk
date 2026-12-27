@@ -11,15 +11,20 @@ interface Fixtures {
   allowApiMismatch: (reason: string, paths: string[]) => void;
 }
 
+// Playwright adds this stylesheet for a moment when it takes a screenshot in WebKit
+const SCREENSHOT_VIOLATION = 'CSP violation: style-src-elem blocked "body {}"';
+
 export const test = base.extend<Fixtures>({
   // The test app is served with a CSP that blocks inline styles (vite.config.mts) and logs every
   // violation (pages/report-csp-violations.ts). Tests that render inline styles on purpose turn the
   // CSP off with `test.use({ bypassCSP: true })`.
   failOnCspViolation: [
-    async ({ page }, use) => {
+    async ({ context }, use) => {
       const violations: string[] = [];
-      page.on("console", (message) => {
-        if (message.text().startsWith("CSP violation")) violations.push(message.text());
+      context.on("console", (message) => {
+        const text = message.text();
+        if (text.startsWith("CSP violation") && text !== SCREENSHOT_VIOLATION)
+          violations.push(text);
       });
       await use();
       expect(violations, "Content Security Policy violations").toEqual([]);
