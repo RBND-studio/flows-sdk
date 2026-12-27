@@ -16,7 +16,7 @@ export const pathnameMatch = ({
   pathname,
   value,
 }: {
-  operator?: string;
+  operator?: string | null;
   value?: string[];
   pathname?: string;
 }): boolean => {

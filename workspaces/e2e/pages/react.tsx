@@ -7,6 +7,7 @@ import type {
   CustomFetch,
   HtmlAllowlist,
   LanguageOption,
+  Workflow,
 } from "@flows/react";
 import {
   FlowsProvider,
@@ -150,6 +151,7 @@ const SpreadProps: FC<ComponentProps<Record<string, unknown>>> = ({
 const Home: FC = () => {
   const floatingBlocks = useCurrentFloatingBlocks();
   const slotBlocks = useCurrentSlotBlocks("my-slot");
+  const [workflows, setWorkflows] = useState<Workflow[]>();
 
   const handleChangeLocation = () => {
     window.history.pushState({}, "", window.location.pathname + "?v=1");
@@ -173,7 +175,16 @@ const Home: FC = () => {
       <button onClick={() => resetWorkflowProgress("my-workflow-id")}>resetWorkflowProgress</button>
       <button onClick={() => startWorkflow("my-start-block")}>startWorkflow</button>
       <button onClick={handleChangeLocation}>changeLocation</button>
-      <button onClick={() => fetchWorkflows()}>fetchWorkflows</button>
+      <button
+        onClick={() => {
+          void fetchWorkflows().then((res) => {
+            setWorkflows(res.workflows);
+          });
+        }}
+      >
+        fetchWorkflows
+      </button>
+      <p className="workflows">{JSON.stringify(workflows)}</p>
     </>
   );
 };

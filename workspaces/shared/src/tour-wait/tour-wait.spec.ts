@@ -17,8 +17,18 @@ const userProperties: UserProperties = {
   name2: "Page2",
 };
 
-it("should return undefined if tourWait is undefined", () => {
+it("should return undefined if tourWait is undefined or null", () => {
   expect(processTourWait(undefined, {})).toBeUndefined();
+  expect(processTourWait(null, {})).toBeUndefined();
+});
+it("should return undefined for null fields", () => {
+  const fields = processTourWait({ interaction: "delay", element: null, page: null, ms: null }, {});
+  expect(fields).toStrictEqual({
+    interaction: "delay",
+    element: undefined,
+    page: undefined,
+    ms: undefined,
+  });
 });
 it("should replace with empty string without user properties", () => {
   expect(processTourWait(tourWait, {})).toEqual({

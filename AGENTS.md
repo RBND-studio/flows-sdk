@@ -67,6 +67,7 @@ Run from the repo root. Package shortcuts: `pnpm js|js-components|react|react-co
 - Every public export gets TSDoc: what it does, an `@example`, and a link to the relevant page on `https://flows.sh/docs`. Escape `>` in TSDoc as `\>`.
 - Deprecate before removing: mark with `@deprecated` and say what to use instead. `typescript/no-deprecated` is an error, so intentional internal uses need `// oxlint-disable-next-line typescript/no-deprecated - <reason>`.
 - The SDK must tolerate API responses from newer and older backends: ignore unknown fields, keep handling legacy ones until the API stops sending them (see the TODO in `shared/src/component-props/component-props.ts`), and log rather than throw on formats it doesn't understand.
+- Type every field that `e2e/tests/api-schema.json` lists as nullable as `field?: T | null`: the API sends `null` for a field without a value, or leaves it out. Handle both the same way with `??`, `typeof` or a truthiness check, never with `=== undefined`, a default parameter or `in`. `e2e/tests/null-fields.spec.ts` renders blocks with every nullable field set to `null`; add new ones to it.
 
 ### Runs in someone else's app
 

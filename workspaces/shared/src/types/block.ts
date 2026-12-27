@@ -8,10 +8,10 @@ export type TourWaitInteraction =
   | "dom-element"
   | "not-dom-element";
 export interface TourWait {
-  interaction: TourWaitInteraction;
-  element?: string;
-  page?: { operator: string; value: string[] };
-  ms?: number;
+  interaction?: TourWaitInteraction | null;
+  element?: string | null;
+  page?: { operator: string; value: string[] } | null;
+  ms?: number | null;
 }
 
 type PropertyMetaType = "state-memory" | "block-state" | "action";
@@ -21,7 +21,7 @@ interface PropertyMetaTemplate<T extends PropertyMetaType> {
 }
 type StateMemoryPropertyMeta = PropertyMetaTemplate<"state-memory"> & {
   value: boolean;
-  triggers?: StateMemoryTrigger[];
+  triggers?: StateMemoryTrigger[] | null;
 };
 type BlockStatePropertyMeta = PropertyMetaTemplate<"block-state"> & {
   value: Block;
@@ -39,9 +39,9 @@ export type PropertyMeta = ActionPropertyMeta | BlockStatePropertyMeta | StateMe
 export type TourTriggerType = "navigation" | "click" | "dom-element" | "not-dom-element";
 export interface TourTriggerExpression {
   type: TourTriggerType;
-  value?: string;
-  values?: string[];
-  operator?: string;
+  value?: string | null;
+  values?: string[] | null;
+  operator?: string | null;
 }
 
 export interface TourTrigger {
@@ -54,51 +54,51 @@ export type TourStepType = "tour-component" | "wait";
 export interface Block {
   id: string;
   /**
-   * Will be undefined if the block doesn't have a state, e.g. when it's watched through block-state property
+   * Missing or `null` if the block doesn't have a state, e.g. when it's watched through block-state property
    */
-  blockStateId?: string;
+  blockStateId?: string | null;
   workflowId: string;
-  componentLibraryName?: string;
-  key?: string;
+  componentLibraryName?: string | null;
+  key?: string | null;
   type: BlockType;
-  componentType?: string;
+  componentType?: string | null;
   data: Record<string, unknown>;
   propertyMeta?: PropertyMeta[];
   exitNodes: string[];
 
   slottable: boolean;
-  slotId?: string;
-  slotIndex?: number;
+  slotId?: string | null;
+  slotIndex?: number | null;
 
-  page_targeting_operator?: string;
-  page_targeting_values?: string[];
+  page_targeting_operator?: string | null;
+  page_targeting_values?: string[] | null;
 
-  tour_trigger?: TourTrigger;
+  tour_trigger?: TourTrigger | null;
   tourBlocks?: TourStep[];
-  currentTourIndex?: number;
-  tourSessionEndAction?: string;
+  currentTourIndex?: number | null;
+  tourSessionEndAction?: string | null;
 
-  survey?: ApiSurvey;
+  survey?: ApiSurvey | null;
 }
 
 export interface TourStep {
   id: string;
   workflowId: string;
-  componentLibraryName?: string;
-  key?: string;
+  componentLibraryName?: string | null;
+  key?: string | null;
   type: TourStepType;
-  componentType?: string;
+  componentType?: string | null;
   data: Record<string, unknown>;
   propertyMeta?: PropertyMeta[];
 
   slottable: boolean;
-  slotId?: string;
-  slotIndex?: number;
+  slotId?: string | null;
+  slotIndex?: number | null;
 
-  page_targeting_operator?: string;
-  page_targeting_values?: string[];
+  page_targeting_operator?: string | null;
+  page_targeting_values?: string[] | null;
 
-  tourWait?: TourWait;
+  tourWait?: TourWait | null;
 }
 
 export interface BlockUpdatesPayload {

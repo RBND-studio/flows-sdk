@@ -1,4 +1,5 @@
-import { test } from "./fixtures";
+import type { WorkflowsResponse } from "@flows/shared";
+import { expect, test } from "./fixtures";
 import { mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
@@ -85,6 +86,32 @@ const run = (packageName: string) => {
     });
     await page.getByText("fetchWorkflows", { exact: true }).click();
     await req;
+  });
+  test(`${packageName} - fetchWorkflows should return null dates`, async ({ page }) => {
+    const json: WorkflowsResponse = {
+      workflows: [
+        {
+          id: "not-started",
+          workflow_status: "enabled",
+          frequency: "once",
+          user_state: "not-started",
+          entered_at: null,
+          exited_at: null,
+        },
+        {
+          id: "in-progress",
+          workflow_status: "enabled",
+          frequency: "once",
+          user_state: "in-progress",
+          entered_at: "2026-01-01T00:00:00.000Z",
+          exited_at: null,
+        },
+      ],
+    };
+    await page.route("**/v2/sdk/workflows", (route) => route.fulfill({ json }));
+    await page.goto(`/${packageName}.html`);
+    await page.getByText("fetchWorkflows", { exact: true }).click();
+    await expect(page.locator(".workflows")).toHaveText(JSON.stringify(json.workflows));
   });
 };
 

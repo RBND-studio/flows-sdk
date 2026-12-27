@@ -322,7 +322,7 @@ export const useRunningTours = ({
     if (tourConcurrency || onlyRunningTourBlockStateId) return;
 
     const highestPriorityTour = getHighestPriorityRunningTour(runningToursWithActiveBlock);
-    if (highestPriorityTour) {
+    if (highestPriorityTour?.blockStateId) {
       // oxlint-disable-next-line react/set-state-in-effect
       setOnlyRunningTourBlockStateId(highestPriorityTour.blockStateId);
     }
