@@ -5,6 +5,7 @@
     "playwright": "playwright test",
     "playwright:install": "playwright install --with-deps",
     "update-api-schema": "node scripts/update-api-schema.mts && oxfmt tests/api-schema.json",
+    "update-screenshots": "node scripts/update-screenshots.mts",
     "vite": "vite",
     "tsc": "tsc -p tsconfig.json"
   },

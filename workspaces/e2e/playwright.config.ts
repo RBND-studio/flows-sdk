@@ -18,6 +18,15 @@ export default defineConfig({
     /* Keeps the trace of every failed attempt, including the first attempt of a flaky test. */
     trace: "retain-on-failure",
   },
+  expect: {
+    toHaveScreenshot: {
+      // One browser and one system, so the names don't need them
+      pathTemplate: "{testDir}/screenshots/{arg}{ext}",
+      // The default of 0.2 doesn't notice #fafafa in place of #ffffff
+      threshold: 0.01,
+      maxDiffPixels: 20,
+    },
+  },
   webServer: {
     command: "npm run vite build && npm run vite preview",
     url: "http://localhost:3000",
