@@ -13,7 +13,9 @@ const getModal = (): Block =>
   getBlock({
     data: { title: "Workflow block", body: "" },
     exitNodes: ["continue"],
-    propertyMeta: [{ type: "action", key: "primaryButton", value: { label: "Continue" } }],
+    propertyMeta: [
+      { type: "action", key: "primaryButton", value: { label: "Continue", exitNode: "continue" } },
+    ],
   });
 
 const run = (packageName: string) => {
@@ -30,6 +32,7 @@ const run = (packageName: string) => {
     const eventReq = page.waitForRequest((req) => {
       return (
         req.url() === "https://api.flows-cloud.com/v2/sdk/events" &&
+        (req.postDataJSON() as { name: string }).name === "transition" &&
         req.headers()["x-test-header"] === "my-custom-value"
       );
     });
@@ -51,6 +54,7 @@ const run = (packageName: string) => {
     const eventReq = page.waitForRequest((req) => {
       return (
         req.url() === "https://api.flows-cloud.com/v2/sdk/events" &&
+        (req.postDataJSON() as { name: string }).name === "transition" &&
         req.headers()["x-test-header"] === undefined
       );
     });

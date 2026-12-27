@@ -722,18 +722,6 @@ const HTML_COMPONENTS: HtmlComponent[] = [
     ],
   },
   {
-    name: "hint",
-    getBlock: (html) =>
-      getComponentBlock("BasicsV2Hint", { title: "Hint", body: html, targetElement: "h2" }),
-    openButton: HINT_HOTSPOT,
-    places: [
-      {
-        source: "internal-components/base-hint",
-        selector: ".flows_basicsV2_hint_tooltip .flows_basicsV2_tooltip_body",
-      },
-    ],
-  },
-  {
     name: "floating checklist",
     getBlock: (html) =>
       getComponentBlock(
@@ -783,6 +771,19 @@ const HTML_COMPONENTS: HtmlComponent[] = [
       },
     ],
   },
+  // Last, because a click outside the hint closes it in React
+  {
+    name: "hint",
+    getBlock: (html) =>
+      getComponentBlock("BasicsV2Hint", { title: "Hint", body: html, targetElement: "h2" }),
+    openButton: HINT_HOTSPOT,
+    places: [
+      {
+        source: "internal-components/base-hint",
+        selector: ".flows_basicsV2_hint_tooltip .flows_basicsV2_tooltip_body",
+      },
+    ],
+  },
 ];
 
 // The components overlap, a pointer click could land on another one
@@ -792,6 +793,23 @@ const clickAll = async (page: Page, selector: string, count: number): Promise<vo
   await buttons.evaluateAll((elements) => {
     for (const element of elements) (element as HTMLElement).click();
   });
+};
+
+// A slow machine can start an animation long after the click that causes it
+const waitForAnimations = async (page: Page): Promise<void> => {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              ({ playState, effect }) =>
+                playState !== "finished" && effect?.getTiming().iterations !== Infinity,
+            ).length,
+      ),
+    )
+    .toBe(0);
 };
 
 for (const packageName of ["js-components", "react-components"]) {
@@ -1074,23 +1092,23 @@ const runContainment = (packageName: string) => {
     for (const { openButton } of HTML_COMPONENTS) {
       if (openButton) await clickAll(page, openButton, 1);
     }
-    await expect(page.locator("[title='escape-right']")).toHaveCount(
-      HTML_COMPONENTS.flatMap(({ places }) => places).length,
-    );
-    await page.waitForTimeout(500);
+    const probePairs = HTML_COMPONENTS.flatMap(({ places }) => places).length;
+    await expect(page.locator("[title='escape-right']")).toHaveCount(probePairs);
+    await waitForAnimations(page);
 
-    const { unchecked, escaped } = await page.evaluate(() => {
+    const { probeCount, unchecked, escaped } = await page.evaluate(() => {
       const unchecked: string[] = [];
       const escaped: string[] = [];
-      for (const probe of document.querySelectorAll<HTMLElement>("[title^='escape-']")) {
+      const probes = document.querySelectorAll<HTMLElement>("[title^='escape-']");
+      for (const probe of probes) {
         const container = probe.parentElement!;
         const side = `${container.className} ${probe.title}`;
         const box = container.getBoundingClientRect();
         const probeBox = probe.getBoundingClientRect();
         const edge = probe.title === "escape-right" ? box.right : box.left;
-        // Nothing painted beyond an edge that is already off screen can be seen, like the right edge
+        // Nothing painted beyond a right edge that is already off screen can be seen, like the edge
         // of a title that grows with its content inside a popover that clips it
-        if (edge <= 0 || edge >= window.innerWidth) continue;
+        if (edge >= window.innerWidth) continue;
         const x = probe.title === "escape-right" ? box.right + 20 : box.left - 20;
         const y = probeBox.top + probeBox.height / 2;
         if (x <= 0 || x >= window.innerWidth || y <= 0 || y >= window.innerHeight) {
@@ -1101,8 +1119,9 @@ const runContainment = (packageName: string) => {
         const hits = document.elementsFromPoint(x, y);
         if (hits.some((hit) => hit === probe || probe.contains(hit))) escaped.push(side);
       }
-      return { unchecked, escaped };
+      return { probeCount: probes.length, unchecked, escaped };
     });
+    expect(probeCount, "a component closed before it was checked").toBe(probePairs * 2);
     expect(unchecked).toEqual([]);
     expect(escaped).toEqual([]);
     // Paint containment has no effect on inline boxes

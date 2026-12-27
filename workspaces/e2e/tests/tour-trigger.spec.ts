@@ -224,12 +224,12 @@ const run = (packageName: string) => {
         tour_trigger: { $or: [{ type: "dom-element", value: "h1" }] } as TourTrigger,
       };
       await mockBlocksEndpoint(page, [tour]);
-      await page.goto(`/${packageName}.html`);
       const consoleMessagePromise = page.waitForEvent("console", (msg) => {
         return msg
           .text()
           .includes("Aborting tour/survey start due to an unsupported trigger format.");
       });
+      await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await consoleMessagePromise;
     });
@@ -237,12 +237,12 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTwoStepTour({ tour_trigger: [{ type: "unknown" as TourTriggerType, value: "..." }] }),
       ]);
-      await page.goto(`/${packageName}.html`);
       const consoleMessagePromise = page.waitForEvent("console", (msg) => {
         return msg
           .text()
           .includes("Aborting tour/survey start due to an unrecognized trigger type: unknown.");
       });
+      await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await consoleMessagePromise;
     });
@@ -367,12 +367,12 @@ const run = (packageName: string) => {
         tour_trigger: { $or: [{ type: "dom-element", value: "h1" }] } as TourTrigger,
       };
       await mockBlocksEndpoint(page, [block]);
-      await page.goto(`/${packageName}.html`);
       const consoleMessagePromise = page.waitForEvent("console", (msg) => {
         return msg
           .text()
           .includes("Aborting tour/survey start due to an unsupported trigger format.");
       });
+      await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await consoleMessagePromise;
     });
@@ -381,12 +381,12 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTriggeredSurvey([{ type: "unknown" as TourTriggerType, value: "..." }]),
       ]);
-      await page.goto(`/${packageName}.html`);
       const consoleMessagePromise = page.waitForEvent("console", (msg) => {
         return msg
           .text()
           .includes("Aborting tour/survey start due to an unrecognized trigger type: unknown.");
       });
+      await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await consoleMessagePromise;
     });
