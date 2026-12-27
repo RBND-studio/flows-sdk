@@ -60,7 +60,7 @@ Run from the repo root. Package shortcuts: `pnpm js|js-components|react|react-co
 - The component libraries mirror each other: same folders (`components/`, `tour-components/`, `survey-components/`, `internal-components/`), same file names, same export names. Keep it that way.
 - E2E specs run every test against both SDKs (see [Testing](#testing)). A change that only works in one SDK is not done.
 - `e2e/tests/components/sdk-parity.spec.ts` compares the built-in components of both SDKs and fails when one of them looks or acts differently. It can't see a mistake made in both, or in the shared CSS.
-- Keyboard and focus behavior is shared in `shared/src/components/keyboard.ts`. A component that can be closed registers with `closeOnEscape`, which closes only the newest component and leaves Escape to the customer's page while the focus is there. A modal with an overlay takes the focus and gives it back.
+- Keyboard and focus behavior is shared in `shared/src/components/keyboard.ts`. A modal with an overlay takes the focus and gives it back.
 
 ### Public API is a contract
 

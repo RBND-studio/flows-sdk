@@ -12,7 +12,6 @@ import {
   SURVEY_POPOVER_DEFAULT_POSITION,
   SURVEY_POPOVER_DEFAULT_SUBMIT_BUTTON_LABEL,
   SURVEY_POPOVER_TRANSITION_DURATION,
-  closeOnEscape,
 } from "@flows/shared";
 import clsx from "clsx";
 import { sanitizeHtml } from "../../lib/sanitize-html";
@@ -78,7 +77,6 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
   @state()
   private accessor _questionContextData: QuestionContextData = getDefaultQuestionState();
 
-  #escapeCleanup: (() => void) | null = null;
   autoCloseTimeout: number;
   autoProceedTimeout: number;
   closeTimeout: number;
@@ -96,15 +94,10 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
     super.connectedCallback();
 
     this.handleChangeQuestionIndex(this.survey.getCurrentQuestionIndex());
-    this.#escapeCleanup = closeOnEscape({
-      getElements: () => (this._isClosing ? [] : [this.popoverElement]),
-      getClose: () => (this.canClose ? () => this.handleClose(this.cancel) : undefined),
-    });
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
-    this.#escapeCleanup?.();
     clearTimeout(this.autoCloseTimeout);
     clearTimeout(this.autoProceedTimeout);
     clearTimeout(this.closeTimeout);
@@ -125,9 +118,6 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
 
   get currentQuestion(): SurveyQuestion | undefined {
     return this.survey.questions.at(this._questionIndex);
-  }
-  get canClose(): boolean {
-    return this.dismissible && this.currentQuestion?.type !== "end-screen";
   }
   get isLastQuestion(): boolean {
     return this._questionIndex === this.survey.questions.length - 1;
@@ -335,7 +325,7 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
                 })
               : null}`,
             )}
-            ${this.canClose
+            ${this.dismissible && currentQuestion.type !== "end-screen"
               ? IconButton({
                   "aria-label": "Close",
                   className: "flows_basicsV2_survey_popover_close",

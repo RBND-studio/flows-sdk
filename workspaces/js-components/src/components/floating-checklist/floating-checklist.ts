@@ -5,7 +5,6 @@ import {
   type ComponentProps,
   type FlowsProperties,
   type FloatingChecklistProps as LibraryFloatingChecklistProps,
-  closeOnEscape,
   trackContentHeight,
 } from "@flows/shared";
 import { sanitizeHtml } from "../../lib/sanitize-html";
@@ -112,20 +111,12 @@ class FloatingChecklist extends LitElement implements FloatingChecklistProps {
   @query(".flows_basicsV2_floating_checklist_widget_button")
   buttonElement?: HTMLButtonElement;
 
-  @query(".flows_basicsV2_floating_checklist")
-  checklistElement?: HTMLElement;
-
-  handleCloseWithFocus(): void {
-    this.handleClose();
-    // Restore focus to the button after closing
-    this.buttonElement?.focus();
-  }
   handleItemButtonClick(): void {
-    if (this.hideOnClick) this.handleCloseWithFocus();
-  }
-  handleEscape(): void {
-    if (this.checklistElement?.contains(document.activeElement)) this.handleCloseWithFocus();
-    else this.handleClose();
+    if (this.hideOnClick) {
+      this.handleClose();
+      // Restore focus to the button after closing
+      this.buttonElement?.focus();
+    }
   }
 
   handleToggleExpanded(index: number): void {
@@ -133,24 +124,16 @@ class FloatingChecklist extends LitElement implements FloatingChecklistProps {
   }
 
   #contentHeightCleanup: (() => void) | null = null;
-  #escapeCleanup: (() => void) | null = null;
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
     window.clearTimeout(this._closeTimeout ?? undefined);
     this.#contentHeightCleanup?.();
-    this.#escapeCleanup?.();
   }
 
   connectedCallback(): void {
     super.connectedCallback();
-
-    this.#escapeCleanup = closeOnEscape({
-      getElements: () =>
-        this._checklistOpen && !this._checklistClosing ? [this.checklistElement] : [],
-      getClose: () => this.handleEscape.bind(this),
-    });
 
     // Set initial open state from session storage or defaultOpen prop
     const storedValue = window.sessionStorage.getItem(this.sessionStorageOpenKey);

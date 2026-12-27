@@ -9,7 +9,6 @@ import { Text } from "../../internal-components/text";
 import { ActionButton } from "../../internal-components/action-button";
 import { Chevron16 } from "../../icons/chevron16";
 import { Rocket16 } from "../../icons/rocket16";
-import { useCloseOnEscape } from "../../hooks/use-close-on-escape";
 import { usePrevious } from "../../hooks/use-previous";
 import { ChecklistItem } from "./checklist-item";
 import { ChecklistProgress } from "./checklist-progress";
@@ -103,21 +102,13 @@ const FloatingChecklist: FC<FloatingChecklistProps> = (props) => {
   }, [checklistClosing, checklistOpen, handleClose, handleOpen]);
 
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const handleCloseWithFocus = useCallback(() => {
-    handleClose();
-    // Restore focus to the button after closing
-    buttonRef.current?.focus();
-  }, [handleClose]);
   const handleItemButtonClick = useCallback(() => {
-    if (props.hideOnClick) handleCloseWithFocus();
-  }, [handleCloseWithFocus, props.hideOnClick]);
-
-  const checklistRef = useRef<HTMLDivElement>(null);
-  const handleEscape = (): void => {
-    if (checklistRef.current?.contains(document.activeElement)) handleCloseWithFocus();
-    else handleClose();
-  };
-  useCloseOnEscape([checklistRef], checklistOpen && !checklistClosing ? handleEscape : undefined);
+    if (props.hideOnClick) {
+      handleClose();
+      // Restore focus to the button after closing
+      buttonRef.current?.focus();
+    }
+  }, [handleClose, props.hideOnClick]);
 
   useEffect(() => {
     if (!props.openOnItemCompleted || prevItems === undefined) return;
@@ -133,7 +124,7 @@ const FloatingChecklist: FC<FloatingChecklistProps> = (props) => {
   }, [handleOpen, prevItems, props.items, props.openOnItemCompleted]);
 
   return (
-    <div className="flows_basicsV2_floating_checklist" data-position={position} ref={checklistRef}>
+    <div className="flows_basicsV2_floating_checklist" data-position={position}>
       <button
         type="button"
         className="flows_basicsV2_floating_checklist_widget_button"

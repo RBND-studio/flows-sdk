@@ -1,5 +1,5 @@
 import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
-import { type Action, closeOnEscape, log, type TooltipPlacement } from "@flows/shared";
+import { type Action, log, type TooltipPlacement } from "@flows/shared";
 import { html, LitElement, type PropertyValues, type TemplateResult } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
@@ -69,10 +69,6 @@ class BaseHint extends LitElement {
     if (this._open && !this._tooltipClosing) this.handleClose();
     else this.handleOpen();
   }
-  handleEscape(): void {
-    if (this.tooltip?.contains(document.activeElement)) this.target.focus();
-    this.handleClose();
-  }
   handleWindowClick = (event: MouseEvent): void => {
     const target = event.target as Node;
     if (!this.tooltip || !target.isConnected) return;
@@ -91,7 +87,6 @@ class BaseHint extends LitElement {
   targetAutoUpdateCleanup: (() => void) | null = null;
   tooltipAutoUpdateCleanup: (() => void) | null = null;
   observerCleanup: (() => void) | null = null;
-  escapeCleanup: (() => void) | null = null;
 
   observeTarget(): void {
     this.observerCleanup?.();
@@ -110,10 +105,6 @@ class BaseHint extends LitElement {
     this._reference = null;
     this.observeTarget();
     window.addEventListener("click", this.handleWindowClick);
-    this.escapeCleanup = closeOnEscape({
-      getElements: () => (this._open && !this._tooltipClosing ? [this.target, this.tooltip] : []),
-      getClose: () => this.handleEscape.bind(this),
-    });
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -125,7 +116,6 @@ class BaseHint extends LitElement {
     this.targetAutoUpdateCleanup?.();
     this.tooltipAutoUpdateCleanup?.();
     this.observerCleanup?.();
-    this.escapeCleanup?.();
   }
 
   willUpdate(changedProperties: PropertyValues): void {

@@ -1,9 +1,7 @@
 import {
   type Action,
-  closeOnEscape,
   getModalPosition,
   getModalSize,
-  keepFocusInDialog,
   type ModalPosition,
   type ModalSize,
   moveFocusToDialog,
@@ -11,7 +9,7 @@ import {
 import { clsx } from "clsx";
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { html, LitElement, type TemplateResult } from "lit";
-import { property, query, state } from "lit/decorators.js";
+import { property, query } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../icons/close-16";
@@ -47,38 +45,16 @@ class BaseModal extends LitElement {
   @query(".flows_basicsV2_modal_modal")
   modal: HTMLElement | null;
 
-  @state()
-  private _closeRequested = false;
-
-  /** Block data can have a string here, or a function that doesn't close the modal. */
+  /** Block data can have a string here. */
   get close(): (() => void) | undefined {
-    const { onClose } = this;
-    if (typeof onClose !== "function") return undefined;
-    return () => {
-      this._closeRequested = true;
-      onClose();
-    };
-  }
-  /** Only a modal that the user can close may block the page, and only until they close it. */
-  get isBlockingPage(): boolean {
-    return this.overlay && !!this.close && !this._closeRequested;
+    return typeof this.onClose === "function" ? this.onClose : undefined;
   }
 
-  escapeCleanup: (() => void) | null = null;
   restoreFocus: (() => void) | null = null;
 
-  connectedCallback(): void {
-    super.connectedCallback();
-
-    this.escapeCleanup = closeOnEscape({
-      getElements: () => [this.modal],
-      getClose: () => (this._closeRequested ? undefined : this.close),
-    });
-  }
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
-    this.escapeCleanup?.();
     this.restoreFocus?.();
     this.restoreFocus = null;
   }
@@ -86,10 +62,6 @@ class BaseModal extends LitElement {
   firstUpdated(): void {
     // Without an overlay, the user can keep working with the page
     if (this.overlay && this.modal) this.restoreFocus = moveFocusToDialog(this.modal);
-  }
-
-  handleKeyDown(event: KeyboardEvent): void {
-    if (this.isBlockingPage && this.modal) keepFocusInDialog(this.modal, event);
   }
 
   createRenderRoot(): this {
@@ -103,7 +75,6 @@ class BaseModal extends LitElement {
     const overlay = this.overlay
       ? html`<div
           class="flows_basicsV2_modal_overlay"
-          data-dismissible=${this.isBlockingPage ? "true" : "false"}
           @click=${this.close}
           aria-hidden="true"
         ></div>`
@@ -126,9 +97,7 @@ class BaseModal extends LitElement {
           )}
           role="dialog"
           aria-label=${ifDefined(this.title || undefined)}
-          aria-modal=${ifDefined(this.isBlockingPage ? "true" : undefined)}
           tabindex="-1"
-          @keydown=${this.handleKeyDown.bind(this)}
         >
           ${Text({
             variant: "title",

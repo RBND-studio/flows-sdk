@@ -2,12 +2,10 @@
   position: fixed;
   inset: 0;
   background-color: var(--flows-basicsV2-modal-overlayBackground);
+  /* With "auto" in the customer's CSS, a click on the overlay closes a dismissible modal */
   pointer-events: none;
   animation: flows-basicsV2-fadeIn 100ms ease-out;
   z-index: var(--flows-basicsV2-zIndex);
-}
-.flows_basicsV2_modal_overlay[data-dismissible="true"] {
-  pointer-events: auto;
 }
 
 .flows_basicsV2_modal_wrapper {

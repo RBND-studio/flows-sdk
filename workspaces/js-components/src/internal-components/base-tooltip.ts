@@ -10,7 +10,6 @@ import {
 import type { TooltipScrollPosition } from "@flows/shared";
 import {
   type Action,
-  closeOnEscape,
   log,
   type TooltipPlacement,
   tooltipScrollPositionToScrollLogicalPosition,
@@ -80,7 +79,6 @@ class BaseTooltip extends LitElement {
   autoUpdateCleanup: (() => void) | null = null;
   observerCleanup: (() => void) | null = null;
   scrollToTargetCleanup: (() => void) | null = null;
-  escapeCleanup: (() => void) | null = null;
 
   observeTarget(): void {
     this.observerCleanup?.();
@@ -149,10 +147,6 @@ class BaseTooltip extends LitElement {
     // Marks the target again when the element is moved in the page
     this._reference = null;
     this.observeTarget();
-    this.escapeCleanup = closeOnEscape({
-      getElements: () => [this.tooltip],
-      getClose: () => this.onClose,
-    });
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -162,7 +156,6 @@ class BaseTooltip extends LitElement {
     this.autoUpdateCleanup?.();
     this.observerCleanup?.();
     this.scrollToTargetCleanup?.();
-    this.escapeCleanup?.();
   }
 
   firstUpdated(_changedProperties: PropertyValues): void {
