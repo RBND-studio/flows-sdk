@@ -35,15 +35,22 @@ export const gotoAndWaitForBlocks = async (page: Page, url: string): Promise<voi
 export const waitForAnimations = async (page: Page): Promise<void> => {
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
+      page.evaluate(async () => {
+        const countRunning = (): number =>
           document
             .getAnimations()
             .filter(
               ({ playState, effect }) =>
                 playState !== "finished" && effect?.getTiming().iterations !== Infinity,
-            ).length,
-      ),
+            ).length;
+        const running = countRunning();
+        if (running) return running;
+        // WebKit can count an animation as finished before a frame applies its last styles
+        await new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        });
+        return countRunning();
+      }),
     )
     .toBe(0);
 };

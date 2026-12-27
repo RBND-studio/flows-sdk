@@ -144,11 +144,16 @@ const run = (packageName: "js" | "react") => {
     test(`${packageName} - ${state.name} is readable in light and dark mode`, async ({ page }) => {
       const steps = state.steps?.filter(({ name }) => !/^hover|completed button/.test(name));
       await openWithSteps(page, packageName, { ...state, steps });
+      await page.evaluate(() => {
+        // Colors have their final value at once, there is no transition to wait for
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync("* { transition: none !important; }");
+        document.adoptedStyleSheets.push(sheet);
+      });
       expect(await getLowContrast(page), "light").toEqual([]);
       await page.evaluate(() => {
         document.documentElement.classList.add("dark");
       });
-      await waitForAnimations(page);
       expect(await getLowContrast(page), "dark").toEqual([]);
     });
   }
