@@ -37,20 +37,20 @@
     "prepare": "pnpm build"
   },
   "dependencies": {
-    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/dom": "^1.8.1",
     "clsx": "^2.1.1",
-    "es-toolkit": "^1.53.2",
+    "es-toolkit": "^1.54.0",
     "lit": "^3.3.3"
   },
   "devDependencies": {
     "@flows/js": "workspace:*",
     "@flows/shared": "workspace:*",
     "@flows/styles": "workspace:*",
-    "@types/node": "^26.6.11",
-    "@tsdown/css": "^0.23.11",
-    "tsdown": "^0.23.11",
+    "@tsdown/css": "^0.23.12",
+    "@types/node": "^26.6.12",
+    "tsdown": "^0.23.12",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@flows/js": ">=2.0.0"

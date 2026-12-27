@@ -39,17 +39,17 @@
     "@flows/react": "workspace:*",
     "@flows/shared": "workspace:*",
     "@flows/styles": "workspace:*",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.0",
-    "@tsdown/css": "^0.23.11",
-    "tsdown": "^0.23.11",
+    "@tsdown/css": "^0.23.12",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "tsdown": "^0.23.12",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@floating-ui/react-dom": "^2.1.9",
+    "@floating-ui/react-dom": "^2.1.10",
     "clsx": "^2.1.1",
-    "es-toolkit": "^1.53.2"
+    "es-toolkit": "^1.54.0"
   },
   "peerDependencies": {
     "@flows/react": ">=2.0.0",
