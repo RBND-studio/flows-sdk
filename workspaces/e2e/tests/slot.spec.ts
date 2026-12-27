@@ -1,7 +1,6 @@
 import type { Block } from "@flows/shared";
 import { expect, test } from "./fixtures";
-import { randomUUID } from "crypto";
-import { getSlotTour, mockBlocksEndpoint } from "./utils";
+import { getBlock, getSlotTour, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,19 +9,14 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getCard = (props: { key?: string; slotIndex?: number; text: string }): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  key: props.key,
-  type: "component",
-  componentType: "Card",
-  data: { text: props.text },
-  exitNodes: [],
-  slottable: true,
-  slotId: "my-slot",
-  slotIndex: props.slotIndex,
-  propertyMeta: [],
-});
+const getCard = ({ text, ...block }: { text: string } & Partial<Block>): Block =>
+  getBlock({
+    componentType: "Card",
+    data: { text },
+    slottable: true,
+    slotId: "my-slot",
+    ...block,
+  });
 
 const run = (packageName: string) => {
   test(`${packageName} - should render empty slot`, async ({ page }) => {

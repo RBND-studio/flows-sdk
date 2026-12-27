@@ -1,8 +1,7 @@
 import type { Block, BlockUpdatesPayload, ChecklistPosition, PropertyMeta } from "@flows/shared";
 import type { WebSocketRoute } from "@playwright/test";
 import { expect, test } from "../fixtures";
-import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "../utils";
+import { getBlock, mockBlocksEndpoint } from "../utils";
 
 let ws: WebSocketRoute | null = null;
 test.beforeEach(async ({ page }) => {
@@ -41,13 +40,19 @@ const completedStateMemory: PropertyMeta = {
   triggers: [{ type: "manual" }],
 };
 
-const getBlock = ({
-  propertyMeta,
+const getChecklist = ({
+  propertyMeta = [
+    skipButton,
+    completedButton,
+    primaryButton,
+    secondaryButton,
+    completedStateMemory,
+  ],
   position,
-  items,
-  defaultOpen,
-  hideOnClick,
-  openOnItemCompleted,
+  items = [{ title: "Item 1", description: "This is item 1" }],
+  defaultOpen = false,
+  hideOnClick = false,
+  openOnItemCompleted = false,
 }: {
   propertyMeta?: PropertyMeta[];
   position?: ChecklistPosition;
@@ -55,53 +60,28 @@ const getBlock = ({
   defaultOpen?: boolean;
   hideOnClick?: boolean;
   openOnItemCompleted?: boolean;
-}): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2FloatingChecklist",
-  slottable: false,
-  data: {
-    widgetTitle: "Widget title",
-    popupTitle: "Popup title",
-    popupDescription: "This is a description",
-    position,
-    defaultOpen: defaultOpen ?? false,
-    hideOnClick: hideOnClick ?? false,
-    openOnItemCompleted: openOnItemCompleted ?? false,
-    items: items ?? [
-      {
-        title: "Item 1",
-        description: "This is item 1",
-      },
-    ],
-    completedTitle: "All done!",
-    completedDescription: "You have completed the checklist.",
-  },
-  exitNodes: ["complete", "close"],
-  propertyMeta: propertyMeta ?? [
-    skipButton,
-    completedButton,
-    primaryButton,
-    secondaryButton,
-    completedStateMemory,
-  ],
-});
-
-const getModalBlock = (): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: { title: "Hello world", body: "" },
-  exitNodes: [],
-  slottable: false,
-  propertyMeta: [],
-});
+}): Block =>
+  getBlock({
+    componentType: "BasicsV2FloatingChecklist",
+    data: {
+      widgetTitle: "Widget title",
+      popupTitle: "Popup title",
+      popupDescription: "This is a description",
+      position,
+      defaultOpen,
+      hideOnClick,
+      openOnItemCompleted,
+      items,
+      completedTitle: "All done!",
+      completedDescription: "You have completed the checklist.",
+    },
+    exitNodes: ["complete", "close"],
+    propertyMeta,
+  });
 
 const run = (packageName: string) => {
   test(`${packageName} - should render checklist`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({})]);
+    await mockBlocksEndpoint(page, [getChecklist({})]);
     await page.goto(`/${packageName}.html`);
     const checklistWidget = page.getByRole("button", { name: "Widget title" });
     await expect(checklistWidget).toBeVisible();
@@ -144,7 +124,7 @@ const run = (packageName: string) => {
   test(`${packageName} - should not hide checklist on item primary button click with manual memory`, async ({
     page,
   }) => {
-    const block = getBlock({ hideOnClick: true });
+    const block = getChecklist({ hideOnClick: true });
     await mockBlocksEndpoint(page, [block]);
     await page.goto(`/${packageName}.html`);
     const checklistWidget = page.getByRole("button", { name: "Widget title" });
@@ -161,8 +141,8 @@ const run = (packageName: string) => {
   test(`${packageName} - should hide checklist on item secondary button click if hideOnClick is true`, async ({
     page,
   }) => {
-    const modalBlock = getModalBlock();
-    const block = getBlock({
+    const modalBlock = getBlock({ data: { title: "Hello world", body: "" } });
+    const block = getChecklist({
       hideOnClick: true,
       openOnItemCompleted: true,
       propertyMeta: [
@@ -215,7 +195,7 @@ const run = (packageName: string) => {
 
   test(`${packageName} - shouldn't render skip button without action`, async ({ page }) => {
     await mockBlocksEndpoint(page, [
-      getBlock({
+      getChecklist({
         propertyMeta: [
           {
             type: "state-memory",
@@ -235,7 +215,7 @@ const run = (packageName: string) => {
   });
   test(`${packageName} - should show completed state`, async ({ page }) => {
     await mockBlocksEndpoint(page, [
-      getBlock({
+      getChecklist({
         propertyMeta: [
           skipButton,
           completedButton,
@@ -266,7 +246,7 @@ const run = (packageName: string) => {
 - button "Complete checklist"`);
   });
   test(`${packageName} - should render bottom right by default`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({ position: undefined })]);
+    await mockBlocksEndpoint(page, [getChecklist({ position: undefined })]);
     await page.goto(`/${packageName}.html`);
     await expect(
       page.locator(".flows_basicsV2_floating_checklist[data-position='bottom-right']"),
@@ -276,7 +256,7 @@ const run = (packageName: string) => {
     page,
   }) => {
     await mockBlocksEndpoint(page, [
-      getBlock({
+      getChecklist({
         items: [
           {
             title: "Item 1",
@@ -321,7 +301,7 @@ const run = (packageName: string) => {
   test(`${packageName} - default open and should persist open state in session storage`, async ({
     page,
   }) => {
-    await mockBlocksEndpoint(page, [getBlock({ defaultOpen: true })]);
+    await mockBlocksEndpoint(page, [getChecklist({ defaultOpen: true })]);
     await page.goto(`/${packageName}.html`);
     const checklistWidget = page.getByRole("button", { name: "Widget title" });
     const checklistPopover = page.locator(".flows_basicsV2_floating_checklist_popover");
@@ -336,14 +316,14 @@ const run = (packageName: string) => {
     await expect(checklistPopover).toBeVisible();
   });
   test(`${packageName} - should show branding with free org`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock({})], { free_org: true });
+    await mockBlocksEndpoint(page, [getChecklist({})], { free_org: true });
     await page.goto(`/${packageName}.html`);
     const checklistWidget = page.getByRole("button", { name: "Widget title" });
     const checklistPopover = page.locator(".flows_basicsV2_floating_checklist_popover");
     await checklistWidget.click();
     await expect(checklistPopover).toBeVisible();
     await expect(page.locator(".flows_basicsV2_floating_checklist_branding")).toBeVisible();
-    await mockBlocksEndpoint(page, [getBlock({})]);
+    await mockBlocksEndpoint(page, [getChecklist({})]);
     await page.goto(`/${packageName}.html`);
     await checklistWidget.click();
     await expect(checklistPopover).toBeVisible();

@@ -1,7 +1,7 @@
 import type { Block } from "@flows/shared";
 import { expect, test } from "../fixtures";
 import { randomUUID } from "crypto";
-import { getApiSurvey, mockBlocksEndpoint } from "../utils";
+import { getSurvey, mockBlocksEndpoint } from "../utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,17 +10,8 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = (): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "survey",
-  componentType: "BasicsV2SurveyPopover",
-  data: {},
-  propertyMeta: [],
-  exitNodes: ["complete", "cancel"],
-  slottable: false,
-  survey: getApiSurvey([
+const getRatingSurvey = (): Block =>
+  getSurvey([
     {
       id: randomUUID(),
       type: "rating",
@@ -28,15 +19,14 @@ const getBlock = (): Block => ({
       description: "",
       optional: false,
     },
-  ]),
-});
+  ]);
 
 const run = (packageName: string) => {
   test(`${packageName} - should show branding with free org`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock()], { free_org: true });
+    await mockBlocksEndpoint(page, [getRatingSurvey()], { free_org: true });
     await page.goto(`/${packageName}.html`);
     await expect(page.locator(".flows_basicsV2_survey_popover_branding")).toBeVisible();
-    await mockBlocksEndpoint(page, [getBlock()], { free_org: false });
+    await mockBlocksEndpoint(page, [getRatingSurvey()], { free_org: false });
     await page.goto(`/${packageName}.html`);
     // Wait for the survey to render, otherwise toBeHidden() passes before it appears
     await expect(
@@ -49,20 +39,22 @@ const run = (packageName: string) => {
 // Block data can hold strings in place of the exit node callbacks, and setTimeout runs a string as
 // code
 const runStringCallbacks = (packageName: string) => {
-  const getStringCallbackBlock = (): Block => ({
-    ...getBlock(),
-    data: { dismissible: true, cancel: "alert('cancel')", complete: "alert('complete')" },
-    exitNodes: [],
-    survey: getApiSurvey([
+  const getStringCallbackBlock = (): Block =>
+    getSurvey(
+      [
+        {
+          id: randomUUID(),
+          type: "freeform",
+          title: "Anything to add?",
+          description: "",
+          optional: true,
+        },
+      ],
       {
-        id: randomUUID(),
-        type: "freeform",
-        title: "Anything to add?",
-        description: "",
-        optional: true,
+        data: { dismissible: true, cancel: "alert('cancel')", complete: "alert('complete')" },
+        exitNodes: [],
       },
-    ]),
-  });
+    );
 
   for (const [callback, button] of [
     ["cancel", ".flows_basicsV2_survey_popover_close"],
@@ -74,7 +66,6 @@ const runStringCallbacks = (packageName: string) => {
         dialogs.push(dialog.message());
         void dialog.dismiss();
       });
-      await page.route("**/v2/sdk/survey", (route) => route.fulfill({ status: 200 }));
       await mockBlocksEndpoint(page, [getStringCallbackBlock()]);
       await page.goto(`/${packageName}.html`);
 

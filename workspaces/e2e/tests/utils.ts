@@ -2,7 +2,6 @@ import type {
   ApiSurvey,
   ApiSurveyQuestion,
   Block,
-  PropertyMeta,
   TourStep,
   TourTriggerExpression,
 } from "@flows/shared";
@@ -31,69 +30,62 @@ export const gotoAndWaitForBlocks = async (page: Page, url: string): Promise<voi
   await blocksResponse;
 };
 
-export const getBlock = ({
-  componentType = "BasicsV2Modal",
-}: {
-  componentType?: string;
-}): Block => ({
+/** A modal without content. `block` overrides any field. */
+export const getBlock = (block: Partial<Block> = {}): Block => ({
   id: randomUUID(),
   workflowId: randomUUID(),
   type: "component",
-  componentType,
+  componentType: "BasicsV2Modal",
   data: {},
   propertyMeta: [],
   exitNodes: [],
   slottable: false,
+  ...block,
 });
 
-export const getApiSurvey = (questions: ApiSurveyQuestion[]): ApiSurvey => ({
+const getApiSurvey = (questions: ApiSurveyQuestion[]): ApiSurvey => ({
   id: randomUUID(),
   // oxlint-disable-next-line typescript/no-deprecated - the API still sends it in every survey
   blockStateId: randomUUID(),
   questions,
 });
 
+/** A survey popover with these questions. `block` overrides any other field. */
+export const getSurvey = (questions: ApiSurveyQuestion[], block: Partial<Block> = {}): Block =>
+  getBlock({
+    blockStateId: randomUUID(),
+    type: "survey",
+    componentType: "BasicsV2SurveyPopover",
+    exitNodes: ["complete", "cancel"],
+    survey: getApiSurvey(questions),
+    ...block,
+  });
+
+/** A tour with these steps. `block` overrides any other field. */
 export const getTour = ({
-  tourBlocks,
   tour_trigger,
-  tourSessionEndAction,
-}: {
+  ...block
+}: Omit<Partial<Block>, "tour_trigger" | "tourBlocks"> & {
   tourBlocks: TourStep[];
   tour_trigger?: TourTriggerExpression[];
-  tourSessionEndAction?: string;
-}): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour",
-  data: {},
-  exitNodes: ["complete", "cancel"],
-  slottable: false,
-  propertyMeta: [],
-  tourBlocks,
-  tour_trigger: tour_trigger ? { $and: tour_trigger } : undefined,
-  tourSessionEndAction,
-});
+}): Block =>
+  getBlock({
+    blockStateId: randomUUID(),
+    type: "tour",
+    componentType: undefined,
+    exitNodes: ["complete", "cancel"],
+    tour_trigger: tour_trigger ? { $and: tour_trigger } : undefined,
+    ...block,
+  });
 
-export const getTourStep = ({
-  componentType = "BasicsV2Modal",
-  key,
-  data = {},
-  propertyMeta,
-}: {
-  componentType?: string;
-  key?: string;
-  data?: Record<string, unknown>;
-  propertyMeta?: PropertyMeta[];
-}): TourStep => ({
+/** A modal step with buttons to the next and previous step. `step` overrides any field. */
+export const getTourStep = (step: Partial<TourStep> = {}): TourStep => ({
   id: randomUUID(),
   workflowId: randomUUID(),
-  data,
-  key,
-  slottable: false,
   type: "tour-component",
-  componentType,
-  propertyMeta: propertyMeta ?? [
+  componentType: "BasicsV2Modal",
+  data: {},
+  propertyMeta: [
     {
       type: "action",
       key: "primaryButton",
@@ -105,7 +97,13 @@ export const getTourStep = ({
       value: { label: "Previous", exitNode: "previous" },
     },
   ],
+  slottable: false,
+  ...step,
 });
+
+/** A step that shows nothing and waits for `tourWait`. */
+export const getWaitStep = (tourWait: TourStep["tourWait"]): TourStep =>
+  getTourStep({ type: "wait", componentType: undefined, propertyMeta: [], tourWait });
 
 /**
  * A tour that shows a card in the slot of the test page as soon as the SDK evaluates tour triggers.
@@ -116,10 +114,13 @@ export const getSlotTour = ({ key, text }: { key?: string; text: string }): Bloc
   getTour({
     tour_trigger: [{ type: "dom-element", value: "h1" }],
     tourBlocks: [
-      {
-        ...getTourStep({ componentType: "Card", key, data: { text }, propertyMeta: [] }),
+      getTourStep({
+        componentType: "Card",
+        key,
+        data: { text },
+        propertyMeta: [],
         slottable: true,
         slotId: "my-slot",
-      },
+      }),
     ],
   });

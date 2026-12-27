@@ -1,7 +1,6 @@
-import type { Block, PropertyMeta, TourStep } from "@flows/shared";
+import type { Block, TourStep } from "@flows/shared";
 import { expect, test } from "../fixtures";
-import { randomUUID } from "crypto";
-import { getTour, mockBlocksEndpoint } from "../utils";
+import { getBlock, getTour, getTourStep, mockBlocksEndpoint } from "../utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,62 +9,30 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = ({ propertyMeta }: { propertyMeta?: PropertyMeta[] }): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Hint",
-  data: {
-    title: "Hint title",
-    body: "Hint body",
-    targetElement: "h1",
-    dismissible: true,
-  },
-  exitNodes: ["continue", "close"],
-  slottable: false,
-  propertyMeta: propertyMeta ?? [],
-});
+const getHint = (block: Partial<Block> = {}): Block =>
+  getBlock({
+    componentType: "BasicsV2Hint",
+    data: { title: "Hint title", body: "Hint body", targetElement: "h1", dismissible: true },
+    exitNodes: ["continue", "close"],
+    ...block,
+  });
 
-const getTourStep = ({
+const getHintStep = ({
   title,
-  propertyMeta,
-  hideProgress,
-}: {
-  title: string;
-  propertyMeta?: PropertyMeta[];
-  hideProgress?: boolean;
-}): TourStep => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour-component",
-  componentType: "BasicsV2Hint",
-  data: {
-    title,
-    body: "Hint body",
-    targetElement: "h1",
-    dismissible: true,
-    hideProgress: hideProgress ?? false,
-  },
-  slottable: false,
-  propertyMeta: propertyMeta ?? [
-    {
-      type: "action",
-      key: "primaryButton",
-      value: { label: "Continue", exitNode: "continue" },
-    },
-    {
-      type: "action",
-      key: "secondaryButton",
-      value: { label: "Previous", exitNode: "previous" },
-    },
-  ],
-});
+  hideProgress = false,
+  ...step
+}: { title: string; hideProgress?: boolean } & Partial<TourStep>): TourStep =>
+  getTourStep({
+    componentType: "BasicsV2Hint",
+    data: { title, body: "Hint body", targetElement: "h1", dismissible: true, hideProgress },
+    ...step,
+  });
 
 const run = (packageName: string) => {
   test.describe("workflow", () => {
     test(`${packageName} - should render workflow hint`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getHint({
           propertyMeta: [
             {
               key: "primaryButton",
@@ -105,7 +72,7 @@ const run = (packageName: string) => {
       await expect(page.locator(".flows_basicsV2_hint_hotspot")).toBeHidden();
     });
     test(`${packageName} - should hide footer without buttons`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getBlock({})]);
+      await mockBlocksEndpoint(page, [getHint({})]);
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_hint_hotspot")).toBeVisible();
       await expect(page.locator(".flows_basicsV2_hint_tooltip")).toBeHidden();
@@ -114,7 +81,7 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should add data attribute to target element`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getHint({
           propertyMeta: [
             {
               key: "primaryButton",
@@ -133,14 +100,14 @@ const run = (packageName: string) => {
       await expect(page.locator("h1")).not.toHaveAttribute("data-flows-hint-target");
     });
     test(`${packageName} - should show branding with free org`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getBlock({})], { free_org: true });
+      await mockBlocksEndpoint(page, [getHint({})], { free_org: true });
       await page.goto(`/${packageName}.html`);
       const hotspotButton = page.locator(".flows_basicsV2_hint_hotspot");
       const tooltip = page.locator(".flows_basicsV2_hint_tooltip");
       await hotspotButton.click();
       await expect(tooltip).toBeVisible();
       await expect(page.locator(".flows_basicsV2_tooltip_branding")).toBeVisible();
-      await mockBlocksEndpoint(page, [getBlock({})]);
+      await mockBlocksEndpoint(page, [getHint({})]);
       await page.goto(`/${packageName}.html`);
       await hotspotButton.click();
       await expect(tooltip).toBeVisible();
@@ -152,7 +119,7 @@ const run = (packageName: string) => {
     test(`${packageName} - should render tour hint`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
         getTour({
-          tourBlocks: [getTourStep({ title: "Step 1" }), getTourStep({ title: "Step 2" })],
+          tourBlocks: [getHintStep({ title: "Step 1" }), getHintStep({ title: "Step 2" })],
         }),
       ]);
       await page.goto(`/${packageName}.html`);
@@ -191,7 +158,7 @@ const run = (packageName: string) => {
     test(`${packageName} - should hide footer without buttons`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
         getTour({
-          tourBlocks: [getTourStep({ title: "Hint title", propertyMeta: [], hideProgress: true })],
+          tourBlocks: [getHintStep({ title: "Hint title", propertyMeta: [], hideProgress: true })],
         }),
       ]);
       await page.goto(`/${packageName}.html`);
@@ -201,7 +168,7 @@ const run = (packageName: string) => {
       await expect(page.locator(".flows_basicsV2_tooltip_footer")).toBeHidden();
     });
     test(`${packageName} - should show branding with free org`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getTourStep({ title: "" })] })], {
+      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getHintStep({ title: "" })] })], {
         free_org: true,
       });
       await page.goto(`/${packageName}.html`);
@@ -210,7 +177,7 @@ const run = (packageName: string) => {
       await hotspotButton.click();
       await expect(tooltip).toBeVisible();
       await expect(page.locator(".flows_basicsV2_tooltip_branding")).toBeVisible();
-      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getTourStep({ title: "" })] })], {
+      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getHintStep({ title: "" })] })], {
         free_org: false,
       });
       await page.goto(`/${packageName}.html`);

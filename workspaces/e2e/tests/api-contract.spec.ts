@@ -133,7 +133,6 @@ const run = (packageName: string) => {
   test(`${packageName} - finds mismatches in requests`, async ({ page, allowApiMismatch }) => {
     allowApiMismatch("Checks the check", ["name"]);
     await mockBlocksEndpoint(page, []);
-    await page.route("**/v2/sdk/events", (route) => route.fulfill({ status: 200 }));
     await gotoAndWaitForBlocks(page, `/${packageName}.html`);
     await page.evaluate(async () => {
       const event = { organizationId: "orgId", environment: "prod", userId: "me", name: "unknown" };

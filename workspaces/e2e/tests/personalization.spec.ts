@@ -1,13 +1,13 @@
 import { expect, test } from "./fixtures";
-import { getApiSurvey, getTour, gotoAndWaitForBlocks, mockBlocksEndpoint } from "./utils";
-import type {
-  ApiSurveyQuestion,
-  Block,
-  BlockType,
-  TourStep,
-  TourTriggerExpression,
-  TourWait,
-} from "@flows/shared";
+import {
+  getBlock,
+  getSurvey,
+  getTour,
+  getTourStep,
+  gotoAndWaitForBlocks,
+  mockBlocksEndpoint,
+} from "./utils";
+import type { Block, TourStep } from "@flows/shared";
 import { randomUUID } from "crypto";
 
 test.beforeEach(async ({ page }) => {
@@ -17,93 +17,50 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = ({
-  title,
-  linkLabel,
-  linkUrl,
-  page_targeting_values,
-  page_targeting_operator,
-  tour_trigger,
-  type = "component",
-  componentType = "BasicsV2Modal",
-  questions,
-}: {
-  type?: BlockType;
-  componentType?: string;
+interface TextProps {
   title: string;
   linkLabel?: string;
   linkUrl?: string;
-  page_targeting_operator?: string;
-  page_targeting_values?: string[];
-  tour_trigger?: TourTriggerExpression[];
-  questions?: ApiSurveyQuestion[];
-}): Block => ({
-  id: randomUUID(),
-  blockStateId: randomUUID(),
-  workflowId: randomUUID(),
-  type,
-  componentType,
-  data: { title },
-  exitNodes: [],
-  slottable: false,
-  page_targeting_operator,
-  page_targeting_values,
-  tour_trigger: tour_trigger ? { $and: tour_trigger } : undefined,
-  survey: questions ? getApiSurvey(questions) : undefined,
-  propertyMeta: [
-    {
-      key: "primaryButton",
-      type: "action",
-      value: {
-        label: linkLabel ?? "",
-        url: linkUrl,
-      },
-    },
-  ],
-});
+}
 
-const getTourStep = ({
+const getModal = ({
   title,
-  linkLabel,
+  linkLabel = "",
   linkUrl,
-  tourWait,
-  page_targeting_operator,
-  page_targeting_values,
-}: {
-  title: string;
-  linkLabel?: string;
-  linkUrl?: string;
-  tourWait?: TourWait;
-  page_targeting_operator?: string;
-  page_targeting_values?: string[];
-}): TourStep => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour-component",
-  componentType: "BasicsV2Modal",
-  data: { title },
-  slottable: false,
-  tourWait,
-  page_targeting_operator,
-  page_targeting_values,
-  propertyMeta: [
-    {
-      key: "primaryButton",
-      type: "action",
-      value: {
-        label: linkLabel ?? "",
-        url: linkUrl,
-        exitNode: "continue",
+  ...block
+}: TextProps & Partial<Block>): Block =>
+  getBlock({
+    blockStateId: randomUUID(),
+    data: { title },
+    propertyMeta: [
+      { key: "primaryButton", type: "action", value: { label: linkLabel, url: linkUrl } },
+    ],
+    ...block,
+  });
+
+const getModalStep = ({
+  title,
+  linkLabel = "",
+  linkUrl,
+  ...step
+}: TextProps & Partial<TourStep>): TourStep =>
+  getTourStep({
+    data: { title },
+    propertyMeta: [
+      {
+        key: "primaryButton",
+        type: "action",
+        value: { label: linkLabel, url: linkUrl, exitNode: "continue" },
       },
-    },
-  ],
-});
+    ],
+    ...step,
+  });
 
 const run = (packageName: string) => {
   test.describe("workflow", () => {
     test(`${packageName} - should replace with empty strings`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getModal({
           title: "Hello {{ wrong_email }}, you are {{ wrong_age }} years old.",
           linkLabel: "Continue {{ wrong_email }}.",
           linkUrl: "https://example.com/{{wrong_email}}/profile",
@@ -118,7 +75,7 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should fill with default value`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getModal({
           title: "Hello {{ wrong_email | john@doe.com }}, you are {{ wrong_age | 30 }} years old.",
           linkLabel: "Continue {{ wrong_email | john@doe.com }}.",
           linkUrl: "https://example.com/{{wrong_email|john@doe.com}}/profile",
@@ -135,7 +92,7 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should fill with user properties`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getModal({
           title: "Hello {{ email }}, you are {{ age }} years old.",
           linkLabel: "Continue {{ email }}.",
           linkUrl: "https://example.com/{{email}}/profile",
@@ -154,7 +111,7 @@ const run = (packageName: string) => {
       page,
     }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getModal({
           title: "Hello {{ email | john@doe.com }}, you are {{ age | 30 }} years old.",
           linkLabel: "Continue {{ email | john@doe.com }}.",
           linkUrl: "https://example.com/{{email|john@doe.com}}/profile",
@@ -171,7 +128,7 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should fill page targeting`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getModal({
           page_targeting_operator: "endsWith",
           page_targeting_values: ["?age={{age}}"],
           title: "Hello World!",
@@ -184,18 +141,8 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should fill tour trigger for survey`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
-          title: "Hello World!",
-          type: "survey",
-          componentType: "BasicsV2SurveyPopover",
-          tour_trigger: [
-            {
-              type: "navigation",
-              operator: "endsWith",
-              values: ["?age={{age}}"],
-            },
-          ],
-          questions: [
+        getSurvey(
+          [
             {
               id: "1",
               type: "freeform",
@@ -204,7 +151,18 @@ const run = (packageName: string) => {
               optional: true,
             },
           ],
-        }),
+          {
+            tour_trigger: {
+              $and: [
+                {
+                  type: "navigation",
+                  operator: "endsWith",
+                  values: ["?age={{age}}"],
+                },
+              ],
+            },
+          },
+        ),
       ]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("My question", { exact: true })).toBeHidden();
@@ -213,17 +171,8 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should fill tour trigger dom element for survey`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
-          title: "Hello World!",
-          type: "survey",
-          componentType: "BasicsV2SurveyPopover",
-          tour_trigger: [
-            {
-              type: "click",
-              value: ".age-{{age}}",
-            },
-          ],
-          questions: [
+        getSurvey(
+          [
             {
               id: "1",
               type: "freeform",
@@ -232,7 +181,17 @@ const run = (packageName: string) => {
               optional: true,
             },
           ],
-        }),
+          {
+            tour_trigger: {
+              $and: [
+                {
+                  type: "click",
+                  value: ".age-{{age}}",
+                },
+              ],
+            },
+          },
+        ),
       ]);
       await gotoAndWaitForBlocks(page, `/${packageName}.html`);
       await expect(page.getByText("My question", { exact: true })).toBeHidden();
@@ -245,7 +204,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getModalStep({
               title: "Hello {{ wrong_email }}, you are {{ wrong_age }} years old.",
               linkLabel: "Continue {{ wrong_email }}.",
               linkUrl: "https://example.com/{{wrong_email}}/profile",
@@ -264,7 +223,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getModalStep({
               title:
                 "Hello {{ wrong_email | john@doe.com }}, you are {{ wrong_age | 30 }} years old.",
               linkLabel: "Continue {{ wrong_email | john@doe.com }}.",
@@ -286,7 +245,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getModalStep({
               title: "Hello {{ email }}, you are {{ age }} years old.",
               linkLabel: "Continue {{ email }}.",
               linkUrl: "https://example.com/{{email}}/profile",
@@ -309,7 +268,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getModalStep({
               title: "Hello {{ email | john@doe.com }}, you are {{ age | 30 }} years old.",
               linkLabel: "Continue {{ email | john@doe.com }}.",
               linkUrl: "https://example.com/{{email|john@doe.com}}/profile",
@@ -330,11 +289,11 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getModalStep({
               title: "Step 1",
               linkLabel: "Continue",
             }),
-            getTourStep({
+            getModalStep({
               title: "",
               tourWait: {
                 interaction: "navigation",
@@ -344,7 +303,7 @@ const run = (packageName: string) => {
                 },
               },
             }),
-            getTourStep({
+            getModalStep({
               title: "Step 3",
             }),
           ],
@@ -359,7 +318,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getModalStep({
               title: "Step 1",
               linkLabel: "Continue",
               tourWait: {
@@ -367,7 +326,7 @@ const run = (packageName: string) => {
                 element: ".age-{{age}}",
               },
             }),
-            getTourStep({
+            getModalStep({
               title: "Step 2",
             }),
           ],
@@ -382,7 +341,7 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [
         getTour({
           tourBlocks: [
-            getTourStep({
+            getModalStep({
               title: "Hello World!",
               page_targeting_operator: "endsWith",
               page_targeting_values: ["?age={{age}}"],
@@ -406,7 +365,7 @@ const run = (packageName: string) => {
             },
           ],
           tourBlocks: [
-            getTourStep({
+            getModalStep({
               title: "Hello World!",
             }),
           ],
@@ -427,7 +386,7 @@ const run = (packageName: string) => {
             },
           ],
           tourBlocks: [
-            getTourStep({
+            getModalStep({
               title: "Hello World!",
             }),
           ],

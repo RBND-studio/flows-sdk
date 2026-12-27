@@ -1,7 +1,6 @@
 import type { Block, PropertyMeta } from "@flows/shared";
 import { expect, test } from "./fixtures";
-import { randomUUID } from "crypto";
-import { mockBlocksEndpoint } from "./utils";
+import { getBlock, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,29 +9,23 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = ({ propertyMeta }: { propertyMeta: PropertyMeta[] }): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: { title: "Workflow block", body: "" },
-  exitNodes: ["continue"],
-  slottable: false,
-  propertyMeta,
-});
+const getModal = (propertyMeta: PropertyMeta[]): Block =>
+  getBlock({
+    data: { title: "Workflow block", body: "" },
+    exitNodes: ["continue"],
+    propertyMeta,
+  });
 
 const run = (packageName: string) => {
   test(`${packageName} - shouldn't pass any methods without exit nodes`, async ({ page }) => {
     await mockBlocksEndpoint(page, [
-      getBlock({
-        propertyMeta: [
-          {
-            type: "action",
-            key: "primaryButton",
-            value: { label: "Continue" },
-          },
-        ],
-      }),
+      getModal([
+        {
+          type: "action",
+          key: "primaryButton",
+          value: { label: "Continue" },
+        },
+      ]),
     ]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("Workflow block", { exact: true })).toBeVisible();
@@ -50,15 +43,13 @@ const run = (packageName: string) => {
     page,
   }) => {
     await mockBlocksEndpoint(page, [
-      getBlock({
-        propertyMeta: [
-          {
-            type: "action",
-            key: "primaryButton",
-            value: { label: "Continue", exitNode: "continue" },
-          },
-        ],
-      }),
+      getModal([
+        {
+          type: "action",
+          key: "primaryButton",
+          value: { label: "Continue", exitNode: "continue" },
+        },
+      ]),
     ]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("Workflow block", { exact: true })).toBeVisible();
@@ -90,15 +81,13 @@ const run = (packageName: string) => {
       return route.fulfill({ status: 200 });
     });
     await mockBlocksEndpoint(page, [
-      getBlock({
-        propertyMeta: [
-          {
-            type: "action",
-            key: "primaryButton",
-            value: { label: "Continue", exitNode: "continue" },
-          },
-        ],
-      }),
+      getModal([
+        {
+          type: "action",
+          key: "primaryButton",
+          value: { label: "Continue", exitNode: "continue" },
+        },
+      ]),
     ]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("Workflow block", { exact: true })).toBeVisible();
@@ -113,7 +102,7 @@ const run = (packageName: string) => {
     await page.route("https://api.flows-cloud.com/v2/sdk/events", (route) => {
       return route.abort("failed");
     });
-    await mockBlocksEndpoint(page, [getBlock({ propertyMeta: [] })]);
+    await mockBlocksEndpoint(page, [getModal([])]);
     await page.goto(`/${packageName}.html`);
     await expect(page.getByText("Workflow block", { exact: true })).toBeVisible();
     await mockBlocksEndpoint(page, []);

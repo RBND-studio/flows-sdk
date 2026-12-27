@@ -1,7 +1,6 @@
-import type { Block, PropertyMeta, TourStep } from "@flows/shared";
+import type { Block, TourStep } from "@flows/shared";
 import { expect, test } from "../fixtures";
-import { randomUUID } from "crypto";
-import { getTour, mockBlocksEndpoint } from "../utils";
+import { getBlock, getTour, getTourStep, mockBlocksEndpoint } from "../utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -10,70 +9,33 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = ({
+const getModal = ({
   hideOverlay,
   dismissible,
-  propertyMeta,
-}: {
-  hideOverlay?: boolean;
-  dismissible?: boolean;
-  propertyMeta?: PropertyMeta[];
-}): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: {
-    title: "Modal title",
-    body: "Modal body",
-    hideOverlay,
-    dismissible,
-  },
-  exitNodes: ["continue", "close"],
-  slottable: false,
-  propertyMeta: propertyMeta ?? [],
-});
+  ...block
+}: { hideOverlay?: boolean; dismissible?: boolean } & Partial<Block>): Block =>
+  getBlock({
+    data: { title: "Modal title", body: "Modal body", hideOverlay, dismissible },
+    exitNodes: ["continue", "close"],
+    ...block,
+  });
 
-const getTourStep = ({
+const getModalStep = ({
   title,
-  propertyMeta,
-  hideProgress,
-}: {
-  title: string;
-  propertyMeta?: PropertyMeta[];
-  hideProgress?: boolean;
-}): TourStep => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "tour-component",
-  componentType: "BasicsV2Modal",
-  data: {
-    title,
-    body: "Modal body",
-    dismissible: true,
-    hideProgress: hideProgress ?? false,
-  },
-  propertyMeta: propertyMeta ?? [
-    {
-      type: "action",
-      key: "primaryButton",
-      value: { label: "Continue", exitNode: "continue" },
-    },
-    {
-      type: "action",
-      key: "secondaryButton",
-      value: { label: "Previous", exitNode: "previous" },
-    },
-  ],
-  slottable: false,
-});
+  hideProgress = false,
+  ...step
+}: { title: string; hideProgress?: boolean } & Partial<TourStep>): TourStep =>
+  getTourStep({
+    data: { title, body: "Modal body", dismissible: true, hideProgress },
+    ...step,
+  });
 
 const run = (packageName: string) => {
   test.describe("workflow", () => {
     test(`${packageName} - should render overlay by default and no close button`, async ({
       page,
     }) => {
-      await mockBlocksEndpoint(page, [getBlock({})]);
+      await mockBlocksEndpoint(page, [getModal({})]);
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_modal_overlay")).toBeVisible();
       await expect(page.locator(".flows_basicsV2_modal_close")).toBeHidden();
@@ -85,7 +47,7 @@ const run = (packageName: string) => {
     });
     test(`${packageName} - should render overlay and close button by props`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
-        getBlock({
+        getModal({
           hideOverlay: true,
           dismissible: true,
           propertyMeta: [
@@ -118,16 +80,16 @@ const run = (packageName: string) => {
       await expect(page.getByText("Modal title", { exact: true })).toBeHidden();
     });
     test(`${packageName} - shouldn't render modal footer without buttons`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getBlock({})]);
+      await mockBlocksEndpoint(page, [getModal({})]);
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_modal_modal")).toBeVisible();
       await expect(page.locator(".flows_basicsV2_modal_footer")).toBeHidden();
     });
     test(`${packageName} - should show branding with free org`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getBlock({})], { free_org: true });
+      await mockBlocksEndpoint(page, [getModal({})], { free_org: true });
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_modal_branding")).toBeVisible();
-      await mockBlocksEndpoint(page, [getBlock({})]);
+      await mockBlocksEndpoint(page, [getModal({})]);
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_modal_branding")).toBeHidden();
     });
@@ -137,7 +99,7 @@ const run = (packageName: string) => {
     test(`${packageName} - should render tour modal`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
         getTour({
-          tourBlocks: [getTourStep({ title: "Step 1" }), getTourStep({ title: "Step 2" })],
+          tourBlocks: [getModalStep({ title: "Step 1" }), getModalStep({ title: "Step 2" })],
         }),
       ]);
       await page.goto(`/${packageName}.html`);
@@ -177,7 +139,9 @@ const run = (packageName: string) => {
     test(`${packageName} - should hide footer without buttons`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
         getTour({
-          tourBlocks: [getTourStep({ title: "Modal title", propertyMeta: [], hideProgress: true })],
+          tourBlocks: [
+            getModalStep({ title: "Modal title", propertyMeta: [], hideProgress: true }),
+          ],
         }),
       ]);
       await page.goto(`/${packageName}.html`);
@@ -185,12 +149,12 @@ const run = (packageName: string) => {
       await expect(page.locator(".flows_basicsV2_modal_footer")).toHaveCount(0);
     });
     test(`${packageName} - should show branding with free org`, async ({ page }) => {
-      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getTourStep({ title: "" })] })], {
+      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getModalStep({ title: "" })] })], {
         free_org: true,
       });
       await page.goto(`/${packageName}.html`);
       await expect(page.locator(".flows_basicsV2_modal_branding")).toBeVisible();
-      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getTourStep({ title: "" })] })], {
+      await mockBlocksEndpoint(page, [getTour({ tourBlocks: [getModalStep({ title: "" })] })], {
         free_org: false,
       });
       await page.goto(`/${packageName}.html`);

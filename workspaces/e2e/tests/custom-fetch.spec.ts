@@ -1,6 +1,5 @@
 import { test } from "./fixtures";
-import { mockBlocksEndpoint } from "./utils";
-import { randomUUID } from "crypto";
+import { getBlock, mockBlocksEndpoint } from "./utils";
 import type { Block } from "@flows/shared";
 
 test.beforeEach(async ({ page }) => {
@@ -10,26 +9,18 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const getBlock = (): Block => ({
-  id: randomUUID(),
-  workflowId: randomUUID(),
-  type: "component",
-  componentType: "BasicsV2Modal",
-  data: { title: "Workflow block", body: "" },
-  exitNodes: ["continue"],
-  slottable: false,
-  propertyMeta: [
-    {
-      type: "action",
-      key: "primaryButton",
-      value: { label: "Continue" },
-    },
-  ],
-});
+const getModal = (): Block =>
+  getBlock({
+    data: { title: "Workflow block", body: "" },
+    exitNodes: ["continue"],
+    propertyMeta: [
+      { type: "action", key: "primaryButton", value: { label: "Continue", exitNode: "continue" } },
+    ],
+  });
 
 const run = (packageName: string) => {
   test(`${packageName} - should add custom header with custom fetch`, async ({ page }) => {
-    await mockBlocksEndpoint(page, [getBlock()]);
+    await mockBlocksEndpoint(page, [getModal()]);
     const blocksReq = page.waitForRequest((req) => {
       return (
         req.url() === "https://api.flows-cloud.com/v2/sdk/blocks" &&
@@ -41,6 +32,7 @@ const run = (packageName: string) => {
     const eventReq = page.waitForRequest((req) => {
       return (
         req.url() === "https://api.flows-cloud.com/v2/sdk/events" &&
+        (req.postDataJSON() as { name: string }).name === "transition" &&
         req.headers()["x-test-header"] === "my-custom-value"
       );
     });
@@ -50,7 +42,7 @@ const run = (packageName: string) => {
   test(`${packageName} - custom header should not be present without custom fetch`, async ({
     page,
   }) => {
-    await mockBlocksEndpoint(page, [getBlock()]);
+    await mockBlocksEndpoint(page, [getModal()]);
     const blocksReq = page.waitForRequest((req) => {
       return (
         req.url() === "https://api.flows-cloud.com/v2/sdk/blocks" &&
@@ -62,6 +54,7 @@ const run = (packageName: string) => {
     const eventReq = page.waitForRequest((req) => {
       return (
         req.url() === "https://api.flows-cloud.com/v2/sdk/events" &&
+        (req.postDataJSON() as { name: string }).name === "transition" &&
         req.headers()["x-test-header"] === undefined
       );
     });
