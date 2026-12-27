@@ -17,7 +17,7 @@ export const createActionBase = ({
     label: template(actionValue.label, userProperties),
     openInNew: actionValue.openInNew,
   };
-  if (actionValue.url !== undefined) {
+  if (typeof actionValue.url === "string") {
     // Sanitize after templating, user properties can be part of the URL
     const url = getSafeUrl(template(actionValue.url, userProperties));
     if (url !== undefined) propValue.url = url;

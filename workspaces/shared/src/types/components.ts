@@ -11,17 +11,17 @@ export interface FlowsProperties {
    */
   id: string;
   /**
-   * User defined key for identifying the block.
+   * User defined key for identifying the block, `null` if the block has no key.
    */
-  key?: string;
+  key?: string | null;
   /**
    * Id of the workflow this block belongs to. You can find it in the Flows app in the workflow detail by opening the three dot menu in the top right corner.
    */
   workflowId: string;
   /**
-   * Name of the component library this component block was created from.
+   * Name of the component library this component block was created from, `null` for your own components.
    */
-  componentLibraryName?: string;
+  componentLibraryName?: string | null;
   /**
    * Total number of visible tour steps (components) in the current tour. Logic steps (e.g. wait) are not counted.
    */
@@ -83,13 +83,13 @@ export interface StateMemoryTrigger {
    */
   type: StateMemoryTriggerType;
   /**
-   * Id of the block that will set the state memory to true when it is exited.
+   * Id of the block that will set the state memory to true when it is exited, `null` if the trigger has no block.
    */
-  blockId?: string;
+  blockId?: string | null;
   /**
-   * User defined key for identifying the tracked block.
+   * User defined key for identifying the tracked block, `null` if there is none.
    */
-  blockKey?: string;
+  blockKey?: string | null;
 }
 
 /**

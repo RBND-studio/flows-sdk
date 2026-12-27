@@ -17,21 +17,21 @@ export type ApiSurveyQuestion = {
 
   title: string;
   description: string;
-  lowerBoundLabel?: string;
-  upperBoundLabel?: string;
-  otherLabel?: string;
-  linkLabel?: string;
-  url?: string;
-  textPlaceholder?: string;
+  lowerBoundLabel?: string | null;
+  upperBoundLabel?: string | null;
+  otherLabel?: string | null;
+  linkLabel?: string | null;
+  url?: string | null;
+  textPlaceholder?: string | null;
 
   optional: boolean;
-  shuffleOptions?: boolean;
-  otherOption?: boolean;
-  displayType?: string;
-  minValue?: number;
-  maxValue?: number;
-  openInNew?: boolean;
-  options?: ApiSurveyQuestionOption[];
+  shuffleOptions?: boolean | null;
+  otherOption?: boolean | null;
+  displayType?: string | null;
+  minValue?: number | null;
+  maxValue?: number | null;
+  openInNew?: boolean | null;
+  options?: ApiSurveyQuestionOption[] | null;
 };
 
 export type ApiSurvey = {

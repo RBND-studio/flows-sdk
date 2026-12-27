@@ -43,10 +43,10 @@ interface GetBlocksRequest {
 }
 
 interface BlockResponseMeta {
-  usage_limited?: boolean;
-  free_org?: boolean;
-  signature_error_message?: string;
-  tour_concurrency?: boolean;
+  usage_limited?: boolean | null;
+  free_org?: boolean | null;
+  signature_error_message?: string | null;
+  tour_concurrency?: boolean | null;
 }
 
 export interface BlocksResponse {
@@ -94,13 +94,13 @@ export interface Workflow {
    */
   user_state: WorkflowUserState;
   /**
-   * ISO string of when the user entered the workflow.
+   * ISO string of when the user entered the workflow, `null` if they haven't entered it.
    */
-  entered_at?: string;
+  entered_at?: string | null;
   /**
-   * ISO string of when the user exited the workflow.
+   * ISO string of when the user exited the workflow, `null` if they haven't exited it.
    */
-  exited_at?: string;
+  exited_at?: string | null;
 }
 
 export interface WorkflowsResponse {

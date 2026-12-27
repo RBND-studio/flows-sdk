@@ -251,7 +251,9 @@ addSlotBlocksChangeListener("my-slot", () => {
   window.history.pushState({}, "", window.location.pathname + "?v=1");
 });
 document.querySelector("#fetchWorkflows")?.addEventListener("click", () => {
-  void fetchWorkflows();
+  void fetchWorkflows().then(({ workflows }) => {
+    document.querySelector(".workflows")!.textContent = JSON.stringify(workflows);
+  });
 });
 
 const flowsSlotElement = document.querySelector<FlowsSlot>("flows-slot");
