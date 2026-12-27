@@ -57,8 +57,8 @@ const run = (packageName: string) => {
     await mockBlocksEndpoint(page, [getLinkModal({ url: "/another-page", openInNew: true })]);
     await page.goto(`/${packageName}.html?customNavigation=true`);
     await expect(page.getByText("My modal", { exact: true })).toBeVisible();
-    await page.getByText("Go to another page", { exact: true }).click();
     const newTabPromise = page.waitForEvent("popup");
+    await page.getByText("Go to another page", { exact: true }).click();
     await expect(page).toHaveURL(`/${packageName}.html?customNavigation=true`);
     const newTab = await newTabPromise;
     await expect(newTab).toHaveURL("/another-page");
