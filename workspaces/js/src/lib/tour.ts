@@ -440,7 +440,7 @@ effect(() => {
       return { block, activeStep };
     }),
   );
-  if (highestPriorityTour) {
+  if (highestPriorityTour?.blockStateId) {
     onlyRunningTourBlockStateId.value = highestPriorityTour.blockStateId;
   }
 });

@@ -21,7 +21,7 @@ const shuffleArray = <T>(options: T[], doShuffle?: boolean): T[] => {
   return shuffle(options);
 };
 
-const getDisplayType = (displayType?: string): RatingDisplayType => {
+const getDisplayType = (displayType?: string | null): RatingDisplayType => {
   if (!displayType?.trim()) return "numbers";
   return displayType as RatingDisplayType;
 };

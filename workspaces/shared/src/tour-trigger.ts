@@ -11,10 +11,10 @@ export interface BlockTriggerContext {
 }
 
 export const blockTriggerMatch = (
-  tourTrigger: TourTrigger | undefined,
+  tourTrigger: TourTrigger | null | undefined,
   context: BlockTriggerContext,
 ): boolean => {
-  // Undefined tour trigger means the tour should start
+  // No tour trigger means the tour should start
   if (!tourTrigger) return true;
 
   // If the tour trigger doesn't match what current SDK supports, we never match it
