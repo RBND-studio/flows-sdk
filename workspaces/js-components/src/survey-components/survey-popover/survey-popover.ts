@@ -12,12 +12,14 @@ import {
   SURVEY_POPOVER_DEFAULT_POSITION,
   SURVEY_POPOVER_DEFAULT_SUBMIT_BUTTON_LABEL,
   SURVEY_POPOVER_TRANSITION_DURATION,
+  closeOnEscape,
 } from "@flows/shared";
 import clsx from "clsx";
 import { sanitizeHtml } from "../../lib/sanitize-html";
 import { html, LitElement } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../../icons/close-16";
 import { Button } from "../../internal-components/button";
@@ -76,6 +78,7 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
   @state()
   private accessor _questionContextData: QuestionContextData = getDefaultQuestionState();
 
+  #escapeCleanup: (() => void) | null = null;
   autoCloseTimeout: number;
   autoProceedTimeout: number;
   closeTimeout: number;
@@ -93,10 +96,15 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
     super.connectedCallback();
 
     this.handleChangeQuestionIndex(this.survey.getCurrentQuestionIndex());
+    this.#escapeCleanup = closeOnEscape({
+      getElements: () => (this._isClosing ? [] : [this.popoverElement]),
+      getClose: () => (this.canClose ? () => this.handleClose(this.cancel) : undefined),
+    });
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
+    this.#escapeCleanup?.();
     clearTimeout(this.autoCloseTimeout);
     clearTimeout(this.autoProceedTimeout);
     clearTimeout(this.closeTimeout);
@@ -117,6 +125,9 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
 
   get currentQuestion(): SurveyQuestion | undefined {
     return this.survey.questions.at(this._questionIndex);
+  }
+  get canClose(): boolean {
+    return this.dismissible && this.currentQuestion?.type !== "end-screen";
   }
   get isLastQuestion(): boolean {
     return this._questionIndex === this.survey.questions.length - 1;
@@ -258,7 +269,10 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
               ),
               variant: "body",
             })}
-            ${currentQuestion.type === "freeform"
+            ${keyed(
+              // New inputs for every question, a reused one keeps the text of the previous answer
+              currentQuestion.id,
+              html`${currentQuestion.type === "freeform"
               ? FreeformInput({
                   descriptionId,
                   legendId,
@@ -319,8 +333,9 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
                   onClick: this.handleNextButton.bind(this),
                   context: this.questionContext,
                 })
-              : null}
-            ${this.dismissible && currentQuestion.type !== "end-screen"
+              : null}`,
+            )}
+            ${this.canClose
               ? IconButton({
                   "aria-label": "Close",
                   className: "flows_basicsV2_survey_popover_close",

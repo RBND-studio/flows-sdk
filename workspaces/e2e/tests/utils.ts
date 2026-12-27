@@ -7,6 +7,7 @@ import type {
 } from "@flows/shared";
 import type { Page } from "@playwright/test";
 import { randomUUID } from "crypto";
+import { expect } from "./fixtures";
 
 export const mockBlocksEndpoint = async (
   page: Page,
@@ -28,6 +29,23 @@ export const gotoAndWaitForBlocks = async (page: Page, url: string): Promise<voi
   const blocksResponse = page.waitForResponse("**/v2/sdk/blocks");
   await page.goto(url);
   await blocksResponse;
+};
+
+/** A slow machine can start an animation long after the click that causes it. */
+export const waitForAnimations = async (page: Page): Promise<void> => {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              ({ playState, effect }) =>
+                playState !== "finished" && effect?.getTiming().iterations !== Infinity,
+            ).length,
+      ),
+    )
+    .toBe(0);
 };
 
 /** A modal without content. `block` overrides any field. */

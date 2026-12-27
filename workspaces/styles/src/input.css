@@ -2,9 +2,15 @@
   border: none;
   padding: 0;
   background-color: unset;
+  color: var(--flows-basicsV2-fg-default);
   box-sizing: border-box;
   font-family: var(--flows-basicsV2-font-family);
   -webkit-font-smoothing: antialiased;
   font-size: var(--flows-basicsV2-button-font-size);
   line-height: var(--flows-basicsV2-button-line-height);
+}
+
+.flows_basicsV2_input::placeholder {
+  color: color-mix(in srgb, var(--flows-basicsV2-fg-default) 60%, transparent);
+  opacity: 1;
 }

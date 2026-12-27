@@ -75,7 +75,11 @@ const run = (packageName: string) => {
       await mockBlocksEndpoint(page, [tour]);
       await page.goto(`/${packageName}.html`);
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
-      await page.getByText("changeLocation", { exact: true }).click();
+      // Not with a button of the page, the overlay of the modal takes clicks on it
+      await page.evaluate(() => {
+        window.history.pushState({}, "", `${window.location.pathname}?v=1`);
+      });
+      await expect(page).toHaveURL(`/${packageName}.html?v=1`);
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
     });
     test(`${packageName} - should ignore trigger with running tour`, async ({ page }) => {

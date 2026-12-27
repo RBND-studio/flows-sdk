@@ -19,6 +19,7 @@ import { QuestionProvider } from "./question-context";
 import { RatingInput } from "./rating-input";
 import { SingleChoiceInput } from "./single-choice-input";
 import { SurveyNextButton } from "./survey-next-button";
+import { useCloseOnEscape } from "../../hooks/use-close-on-escape";
 import { useSurveyPopover } from "./use-survey-popover";
 import { Branding } from "../../internal-components/branding";
 
@@ -41,6 +42,9 @@ const SurveyPopover: FC<SurveyPopoverProps> = (props) => {
   } = useSurveyPopover({ autoProceedAfterAnswer, survey });
 
   const currentQuestion = survey.questions.at(questionIndex);
+  const canClose = dismissible && currentQuestion?.type !== "end-screen";
+  useCloseOnEscape([popoverRef], canClose && !isClosing ? () => handleClose(cancel) : undefined);
+
   if (!currentQuestion) return null;
 
   const position = props.position || SURVEY_POPOVER_DEFAULT_POSITION;
@@ -164,7 +168,7 @@ const SurveyPopover: FC<SurveyPopoverProps> = (props) => {
             )}
           </QuestionProvider>
 
-          {dismissible && currentQuestion.type !== "end-screen" && (
+          {canClose && (
             <IconButton
               aria-label="Close"
               className="flows_basicsV2_survey_popover_close"

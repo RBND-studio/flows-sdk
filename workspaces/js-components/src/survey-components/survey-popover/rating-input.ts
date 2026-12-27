@@ -1,4 +1,9 @@
-import { SURVEY_EMOJIS, type RatingDisplayType, type RatingQuestion } from "@flows/shared";
+import {
+  moveRadioFocus,
+  SURVEY_EMOJIS,
+  type RatingDisplayType,
+  type RatingQuestion,
+} from "@flows/shared";
 import type { TemplateResult } from "lit";
 import { html, LitElement } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -55,6 +60,9 @@ class RatingInput extends LitElement implements Props {
     return html`<div
         class="flows_basicsV2_survey_popover_rating_list"
         role="radiogroup"
+        @keydown=${(event: KeyboardEvent) => {
+          moveRadioFocus(event.currentTarget as HTMLElement, event);
+        }}
         aria-labelledby=${this.legendId}
         aria-describedby=${this.descriptionId}
       >

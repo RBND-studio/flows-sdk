@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { COMPONENT_STATES, SURVEY } from "../component-states";
+import { COMPONENT_STATES, getComponentNames, getState, SURVEY } from "../component-states";
 import { expect, test } from "../fixtures";
 import { KNOWN_DIFFERENCES } from "../known-sdk-differences";
 import { expectKnownDifference, expectSameInBothSdks, openInBothSdks, runStep } from "../parity";
@@ -21,8 +21,7 @@ for (const state of COMPONENT_STATES) {
 
 for (const known of KNOWN_DIFFERENCES) {
   test(`js and react - known difference: ${known.reason}`, async ({ context, page }) => {
-    const state = COMPONENT_STATES.find(({ name }) => name === known.state);
-    if (!state) throw new Error(`There is no state "${known.state}"`);
+    const state = getState(known.state);
     const steps = state.steps ?? [];
     const cause = steps.findIndex(({ name }) => known.when === `after "${name}"`);
     if (known.when.startsWith("after") && cause === -1)
@@ -69,11 +68,6 @@ for (const packageName of ["js-components", "react-components"]) {
         ),
       ),
     );
-    const tested = COMPONENT_STATES.flatMap(({ blocks }) => blocks).flatMap((block) => {
-      if (block.type === "survey") return `survey-components/${block.componentType}`;
-      if (block.type === "component") return `components/${block.componentType}`;
-      return block.tourBlocks!.map((step) => `tour-components/${step.componentType}`);
-    });
-    expect(components.sort()).toEqual(Array.from(new Set(tested)).sort());
+    expect(components.sort()).toEqual(getComponentNames(COMPONENT_STATES));
   });
 }

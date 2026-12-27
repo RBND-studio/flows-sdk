@@ -5,6 +5,7 @@
     background-color 120ms ease-in-out,
     border-color 120ms ease-in-out;
   background-color: rgba(0, 0, 0, 0);
+  color: var(--flows-basicsV2-fg-default);
   border: none;
   padding: 0;
   width: 20px;

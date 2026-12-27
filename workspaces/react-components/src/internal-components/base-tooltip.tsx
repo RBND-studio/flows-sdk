@@ -22,6 +22,7 @@ import { clsx } from "clsx";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
+import { useCloseOnEscape } from "../hooks/use-close-on-escape";
 import { useFirstRender } from "../hooks/use-first-render";
 import { useQuerySelector } from "../hooks/use-query-selector";
 import { Close16 } from "../icons/close16";
@@ -73,6 +74,8 @@ export const BaseTooltip: FC<Props> = (props) => {
       offset(OFFSET_DISTANCE),
     ],
   });
+
+  useCloseOnEscape([refs.floating], props.onClose);
 
   const [enterAnimationEnded, setEnterAnimationEnded] = useState(false);
   useEffect(() => {

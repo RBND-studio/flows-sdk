@@ -1,4 +1,4 @@
-import type { SingleChoiceQuestion } from "@flows/shared";
+import { moveRadioFocus, type SingleChoiceQuestion } from "@flows/shared";
 import { OtherOption } from "./other-option";
 import { useQuestionContext } from "./question-context";
 
@@ -19,9 +19,13 @@ export const SingleChoiceInput = ({ question, onAnswer, legendId, descriptionId 
   };
 
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus - the options take the focus
     <div
       className="flows_basicsV2_survey_popover_option_list"
       role="radiogroup"
+      onKeyDown={(event) => {
+        moveRadioFocus(event.currentTarget, event.nativeEvent);
+      }}
       aria-labelledby={legendId}
       aria-describedby={descriptionId}
     >

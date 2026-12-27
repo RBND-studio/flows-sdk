@@ -8,6 +8,7 @@ import {
 import { type Action, log, type TooltipPlacement } from "@flows/shared";
 import { type FC, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
+import { useCloseOnEscape } from "../hooks/use-close-on-escape";
 import { useFirstRender } from "../hooks/use-first-render";
 import { useQuerySelector } from "../hooks/use-query-selector";
 import { Close16 } from "../icons/close16";
@@ -84,6 +85,13 @@ export const BaseHint: FC<Props> = (props) => {
     ],
   });
   const tooltipRef = tooltipFloating.refs.floating;
+
+  const handleEscape = (): void => {
+    if (tooltipRef.current?.contains(document.activeElement)) dotRef.current?.focus();
+    handleClose();
+  };
+  // oxlint-disable-next-line react/refs
+  useCloseOnEscape([dotRef, tooltipRef], tooltipOpen && !tooltipClosing ? handleEscape : undefined);
 
   useEffect(() => {
     const handleWindowClick = (e: MouseEvent): void => {

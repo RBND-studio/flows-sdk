@@ -69,12 +69,12 @@ export const BaseCard = (props: Props): TemplateResult => {
       }
       ${
         props.tour && (props.dots ?? buttons.length)
-          ? html`<div className="flows_basicsV2_card_footer">
+          ? html`<div class="flows_basicsV2_card_footer">
                 ${props.dots}
                 ${
                   buttons.length
-                    ? html`<div className="flows_basicsV2_card_buttons_wrapper">
-                        <div className="flows_basicsV2_card_buttons">${buttons}</div>
+                    ? html`<div class="flows_basicsV2_card_buttons_wrapper">
+                        <div class="flows_basicsV2_card_buttons">${buttons}</div>
                       </div>`
                     : null
                 }

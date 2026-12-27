@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { getBlock, getSurvey, mockBlocksEndpoint } from "./utils";
+import { getBlock, getSurvey, mockBlocksEndpoint, waitForAnimations } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -771,7 +771,7 @@ const HTML_COMPONENTS: HtmlComponent[] = [
       },
     ],
   },
-  // Last, because a click outside the hint closes it in React
+  // Last, because a click outside the hint closes it
   {
     name: "hint",
     getBlock: (html) =>
@@ -793,23 +793,6 @@ const clickAll = async (page: Page, selector: string, count: number): Promise<vo
   await buttons.evaluateAll((elements) => {
     for (const element of elements) (element as HTMLElement).click();
   });
-};
-
-// A slow machine can start an animation long after the click that causes it
-const waitForAnimations = async (page: Page): Promise<void> => {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter(
-              ({ playState, effect }) =>
-                playState !== "finished" && effect?.getTiming().iterations !== Infinity,
-            ).length,
-      ),
-    )
-    .toBe(0);
 };
 
 for (const packageName of ["js-components", "react-components"]) {

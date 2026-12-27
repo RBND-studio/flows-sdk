@@ -6,11 +6,13 @@ import {
   type ModalProps as LibraryModalProps,
   type ModalSize,
 } from "@flows/shared";
-import { LitElement } from "lit";
+import { html, LitElement, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
-import { BaseModal } from "../internal-components/base-modal";
+import { defineBaseModal } from "../internal-components/base-modal";
 
 export type ModalProps = ComponentProps<LibraryModalProps>;
+
+defineBaseModal();
 
 class Modal extends LitElement implements ModalProps {
   @property({ type: String })
@@ -49,18 +51,18 @@ class Modal extends LitElement implements ModalProps {
     return this;
   }
 
-  render(): unknown {
-    return BaseModal({
-      title: this.title,
-      body: this.body,
-      primaryButton: this.primaryButton,
-      secondaryButton: this.secondaryButton,
-      overlay: !this.hideOverlay,
-      position: this.position,
-      size: this.size,
-      onClose: this.dismissible ? this.close : undefined,
-      showBranding: this.__flows.freeOrg,
-    });
+  render(): TemplateResult {
+    return html`<flows-base-modal
+      .title=${this.title}
+      .body=${this.body}
+      .overlay=${!this.hideOverlay}
+      .position=${this.position}
+      .size=${this.size}
+      .onClose=${this.dismissible ? this.close : undefined}
+      .primaryButton=${this.primaryButton}
+      .secondaryButton=${this.secondaryButton}
+      .showBranding=${this.__flows.freeOrg}
+    ></flows-base-modal>`;
   }
 }
 

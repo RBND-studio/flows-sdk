@@ -11,6 +11,7 @@
   --flows-basicsV2-fg-default: #1a1a1a;
   --flows-basicsV2-fg-onPrimary: #ffffff;
   --flows-basicsV2-fg-muted: #605252;
+  --flows-basicsV2-fg-link: var(--flows-basicsV2-fg-default);
 
   --flows-basicsV2-borderWidth: 1px;
   --flows-basicsV2-border: var(--flows-basicsV2-borderWidth) solid #d6d6d6;
@@ -116,6 +117,7 @@
   --flows-basicsV2-fg-default: #fafafa;
   --flows-basicsV2-fg-onPrimary: #1e1e1e;
   --flows-basicsV2-fg-muted: #9d9595;
+  --flows-basicsV2-fg-link: var(--flows-basicsV2-fg-default);
 
   --flows-basicsV2-borderWidth: 1px;
   --flows-basicsV2-border: var(--flows-basicsV2-borderWidth) solid #3d3d3d;

@@ -115,6 +115,7 @@
 
 .flows_basicsV2_tooltip_close {
   position: absolute;
-  top: var(--flows-basicsV2-tooltip-padding);
+  /* In the middle of the first line of the title, which is 4px higher than the button */
+  top: calc(var(--flows-basicsV2-tooltip-padding) + 2px);
   right: var(--flows-basicsV2-tooltip-padding);
 }

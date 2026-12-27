@@ -1043,6 +1043,18 @@ const mixedTour: ComponentState = {
   })),
 };
 
+/** Source folders and names of the components that the states render */
+export const getComponentNames = (states: ComponentState[]): string[] => {
+  const names = states
+    .flatMap(({ blocks }) => blocks)
+    .flatMap((block) => {
+      if (block.type === "survey") return `survey-components/${block.componentType}`;
+      if (block.type === "component") return `components/${block.componentType}`;
+      return block.tourBlocks!.map((step) => `tour-components/${step.componentType}`);
+    });
+  return Array.from(new Set(names)).sort();
+};
+
 export const COMPONENT_STATES: ComponentState[] = [
   mixedTour,
   ...cardStates,
@@ -1052,3 +1064,9 @@ export const COMPONENT_STATES: ComponentState[] = [
   ...checklistStates,
   ...surveyStates,
 ];
+
+export const getState = (name: string): ComponentState => {
+  const state = COMPONENT_STATES.find((item) => item.name === name);
+  if (!state) throw new Error(`There is no state "${name}"`);
+  return state;
+};

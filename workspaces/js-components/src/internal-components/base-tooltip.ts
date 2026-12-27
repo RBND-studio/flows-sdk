@@ -10,6 +10,7 @@ import {
 import type { TooltipScrollPosition } from "@flows/shared";
 import {
   type Action,
+  closeOnEscape,
   log,
   type TooltipPlacement,
   tooltipScrollPositionToScrollLogicalPosition,
@@ -73,13 +74,38 @@ class BaseTooltip extends LitElement {
   private _reference: Element | null = null;
   @state()
   private _isTargetInView = false;
+  @state()
+  private _enterAnimationEnded = false;
 
   autoUpdateCleanup: (() => void) | null = null;
   observerCleanup: (() => void) | null = null;
   scrollToTargetCleanup: (() => void) | null = null;
+  escapeCleanup: (() => void) | null = null;
+
+  observeTarget(): void {
+    this.observerCleanup?.();
+    this.observerCleanup = observeQuerySelector(this.targetElement, (el) => {
+      if (this._reference === el) return;
+      this._reference?.removeAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE);
+      this._reference = el;
+      this._reference?.setAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE, "true");
+    });
+  }
+
+  willUpdate(changedProperties: PropertyValues): void {
+    // The element stays between tour steps, which can have different targets
+    if (this.hasUpdated && changedProperties.has("targetElement")) this.observeTarget();
+    // Show the enter animation again after the tooltip was hidden
+    if (!this._reference) this._enterAnimationEnded = false;
+  }
 
   updated(changedProperties: PropertyValues): void {
-    if (changedProperties.has("_reference") && this._reference && this.blockScrollPosition) {
+    if (
+      (changedProperties.has("_reference") || changedProperties.has("scrollPosition")) &&
+      this._reference &&
+      this.blockScrollPosition
+    ) {
+      this.scrollToTargetCleanup?.();
       this.scrollToTargetCleanup = tooltipScrollToTarget({
         reference: this._reference,
         blockScrollPosition: this.blockScrollPosition,
@@ -91,35 +117,41 @@ class BaseTooltip extends LitElement {
 
     const tooltip = this.tooltip;
     const reference = this._reference;
-    if (!this.autoUpdateCleanup && tooltip && reference) {
-      this.autoUpdateCleanup = autoUpdate(
-        reference,
-        tooltip,
-        () =>
-          void updateTooltip({
-            reference,
-            tooltip,
-            arrowEls: this.arrows,
-            overlay: this.overlayElement,
-            placement: this.placement,
-          }),
-        { animationFrame: true },
-      );
-    }
+    this.autoUpdateCleanup?.();
+    this.autoUpdateCleanup = null;
+    if (!this.isConnected || !tooltip || !reference) return;
+
+    this.autoUpdateCleanup = autoUpdate(
+      reference,
+      tooltip,
+      () =>
+        void updateTooltip({
+          reference,
+          tooltip,
+          arrowEls: this.arrows,
+          overlay: this.overlayElement,
+          placement: this.placement,
+        }),
+      { animationFrame: true },
+    );
+
+    if (!this._enterAnimationEnded && getComputedStyle(tooltip).animationName === "none")
+      this._enterAnimationEnded = true;
+  }
+
+  handleAnimationEnd(): void {
+    this._enterAnimationEnded = true;
   }
 
   connectedCallback(): void {
     super.connectedCallback();
 
-    this.observerCleanup = observeQuerySelector(this.targetElement, (el) => {
-      const isEqual = this._reference === el;
-      if (isEqual) return;
-
-      const oldReference = this._reference;
-      oldReference?.removeAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE);
-
-      this._reference = el;
-      this._reference?.setAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE, "true");
+    // Marks the target again when the element is moved in the page
+    this._reference = null;
+    this.observeTarget();
+    this.escapeCleanup = closeOnEscape({
+      getElements: () => [this.tooltip],
+      getClose: () => this.onClose,
     });
   }
   disconnectedCallback(): void {
@@ -130,6 +162,7 @@ class BaseTooltip extends LitElement {
     this.autoUpdateCleanup?.();
     this.observerCleanup?.();
     this.scrollToTargetCleanup?.();
+    this.escapeCleanup?.();
   }
 
   firstUpdated(_changedProperties: PropertyValues): void {
@@ -160,7 +193,12 @@ class BaseTooltip extends LitElement {
     return html`
       <div class="flows_basicsV2_tooltip_root">
         ${this.overlay ? html` <div class="flows_basicsV2_tooltip_overlay"></div> ` : null}
-        <div class="flows_basicsV2_tooltip_tooltip" data-overlay=${this.overlay ? "true" : "false"}>
+        <div
+          class="flows_basicsV2_tooltip_tooltip"
+          data-open=${this._enterAnimationEnded ? "true" : "false"}
+          data-overlay=${this.overlay ? "true" : "false"}
+          @animationend=${this.handleAnimationEnd.bind(this)}
+        >
           ${Text({
             variant: "title",
             className: "flows_basicsV2_tooltip_title",
@@ -177,8 +215,8 @@ class BaseTooltip extends LitElement {
                   ${this.dots}
                   ${
                     buttons.length
-                      ? html`<div className="flows_basicsV2_tooltip_buttons_wrapper">
-                          <div className="flows_basicsV2_tooltip_buttons">${buttons}</div>
+                      ? html`<div class="flows_basicsV2_tooltip_buttons_wrapper">
+                          <div class="flows_basicsV2_tooltip_buttons">${buttons}</div>
                         </div>`
                       : null
                   }

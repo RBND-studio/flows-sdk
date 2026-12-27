@@ -60,9 +60,13 @@
   border: none;
   padding: 0;
   margin: 0;
+  /* Browsers make a fieldset as wide as its longest word */
+  min-width: 0;
 }
 
 .flows_basicsV2_survey_popover_title {
+  /* Browsers add padding to a legend */
+  padding: 0;
   /* Space between title and close button */
   margin-right: 24px;
   margin-bottom: var(--flows-basicsV2-size-xs);
@@ -106,7 +110,7 @@
   border: var(--flows-basicsV2-border);
   border-radius: var(--flows-basicsV2-borderRadius-m);
   padding: var(--flows-basicsV2-size-s);
-  margin-top: var(--flows-basicsV2-size-m);
+  margin-top: var(--flows-basicsV2-size-l);
   width: 100%;
   transition:
     box-shadow 200ms ease-in-out,
@@ -186,6 +190,8 @@
 }
 
 .flows_basicsV2_survey_popover_rating_star {
+  /* Hovering replaces the star, and WebKit drops a click when the pressed element is gone */
+  pointer-events: none;
   height: 24px;
   min-width: 16px;
   display: flex;
@@ -230,6 +236,7 @@
   font-weight: 600;
   text-decoration: none;
   text-align: left;
+  overflow-wrap: anywhere;
   appearance: button;
   background-color: var(--flows-basicsV2-bg-subtle);
   border: var(--flows-basicsV2-border-strong);
