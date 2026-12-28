@@ -26,7 +26,8 @@
 
 /* Rich text. Resets like the one of Tailwind remove the default styles of these elements. */
 .flows_basicsV2_text a:where([href]) {
-  color: var(--flows-basicsV2-fg-link);
+  /* No default in vars.css, it would ignore the text color of a theme that is set below :root */
+  color: var(--flows-basicsV2-fg-link, var(--flows-basicsV2-fg-default));
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
   text-decoration-thickness: 1px;

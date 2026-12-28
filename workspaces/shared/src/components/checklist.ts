@@ -1,5 +1,7 @@
-const updateContentHeight = (content: HTMLElement): void => {
-  content.style.setProperty("--flows-content-height", `${content.scrollHeight}px`);
+/** The content clips its first child, so only the child knows how much space it needs. */
+const updateContentHeight = (inner: Element): void => {
+  if (!(inner instanceof HTMLElement)) return;
+  inner.parentElement?.style.setProperty("--flows-content-height", `${inner.offsetHeight}px`);
 };
 
 /** Keeps the height that a checklist item expands to in step with its content. */
@@ -8,12 +10,12 @@ export const trackContentHeight = (contents: Iterable<HTMLElement>): (() => void
     typeof ResizeObserver === "undefined"
       ? undefined
       : new ResizeObserver((entries) => {
-          for (const { target } of entries)
-            if (target.parentElement) updateContentHeight(target.parentElement);
+          for (const { target } of entries) updateContentHeight(target);
         });
-  for (const content of contents) {
-    updateContentHeight(content);
-    if (content.firstElementChild) observer?.observe(content.firstElementChild);
+  for (const { firstElementChild: inner } of contents) {
+    if (!inner) continue;
+    updateContentHeight(inner);
+    observer?.observe(inner);
   }
   return () => {
     observer?.disconnect();

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { moveFocusToDialog, moveRadioFocus } from "./keyboard";
+import { createDialogFocus, moveRadioFocus } from "./keyboard";
 
 const press = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
@@ -15,23 +15,53 @@ afterEach(() => {
   render("");
 });
 
-describe("moveFocusToDialog", () => {
-  it("moves the focus back when the dialog closes", () => {
-    render('<button id="page"></button><div id="dialog" tabindex="-1"></div>');
+describe("createDialogFocus", () => {
+  const renderDialog = (): ReturnType<typeof createDialogFocus> => {
+    render(
+      '<button id="page"></button><input id="other" /><div id="dialog" tabindex="-1"><button id="inside"></button></div>',
+    );
+    const dialogFocus = createDialogFocus();
+    get("dialog").addEventListener("focusin", dialogFocus.handleFocusIn);
     get("page").focus();
-    const restore = moveFocusToDialog(get("dialog"));
+    return dialogFocus;
+  };
+
+  it("moves the focus back when the dialog closes", () => {
+    const dialogFocus = renderDialog();
+    dialogFocus.take(get("dialog"));
     expect(document.activeElement).toBe(get("dialog"));
     get("dialog").remove();
-    restore();
+    dialogFocus.restore();
     expect(document.activeElement).toBe(get("page"));
   });
   it("keeps the focus where the user moved it", () => {
-    render('<button id="page"></button><input id="other" /><div id="dialog" tabindex="-1"></div>');
-    get("page").focus();
-    const restore = moveFocusToDialog(get("dialog"));
+    const dialogFocus = renderDialog();
+    dialogFocus.take(get("dialog"));
     get("other").focus();
-    restore();
+    dialogFocus.restore();
     expect(document.activeElement).toBe(get("other"));
+  });
+  it("moves the focus back to the page after several steps", () => {
+    const dialogFocus = renderDialog();
+    dialogFocus.take(get("dialog"));
+    get("inside").focus();
+    dialogFocus.take(get("dialog"));
+    expect(document.activeElement).toBe(get("dialog"));
+    dialogFocus.restore();
+    expect(document.activeElement).toBe(get("page"));
+  });
+  it("moves the focus back to the page when the user moved it into the dialog before", () => {
+    const dialogFocus = renderDialog();
+    get("inside").focus();
+    dialogFocus.take(get("dialog"));
+    dialogFocus.restore();
+    expect(document.activeElement).toBe(get("page"));
+  });
+  it("leaves the focus alone when the dialog never took it", () => {
+    const dialogFocus = renderDialog();
+    get("inside").focus();
+    dialogFocus.restore();
+    expect(document.activeElement).toBe(get("inside"));
   });
 });
 

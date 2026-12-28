@@ -89,10 +89,15 @@ class FloatingChecklist extends LitElement implements FloatingChecklistProps {
     this._closeTimeout = null;
     this._checklistClosing = true;
     this._closeTimeout = window.setTimeout(() => {
-      this._checklistOpen = false;
-      this._checklistClosing = false;
-      this._closeTimeout = null;
+      this.finishClosing();
     }, CLOSE_TIMEOUT);
+  }
+  finishClosing(): void {
+    if (this._closeTimeout === null) return;
+    window.clearTimeout(this._closeTimeout);
+    this._closeTimeout = null;
+    this._checklistOpen = false;
+    this._checklistClosing = false;
   }
   handleOpen(): void {
     this._checklistOpen = true;
@@ -128,12 +133,18 @@ class FloatingChecklist extends LitElement implements FloatingChecklistProps {
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
-    window.clearTimeout(this._closeTimeout ?? undefined);
+    this.finishClosing();
     this.#contentHeightCleanup?.();
   }
 
   connectedCallback(): void {
     super.connectedCallback();
+
+    // An element that is moved in the page keeps its state and tracks the content again
+    if (this.hasUpdated) {
+      this.requestUpdate();
+      return;
+    }
 
     // Set initial open state from session storage or defaultOpen prop
     const storedValue = window.sessionStorage.getItem(this.sessionStorageOpenKey);

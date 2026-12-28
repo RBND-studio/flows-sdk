@@ -1,11 +1,11 @@
 import {
   type Action,
+  createDialogFocus,
   createOverlayRef,
   getModalPosition,
   getModalSize,
   type ModalPosition,
   type ModalSize,
-  moveFocusToDialog,
 } from "@flows/shared";
 import { clsx } from "clsx";
 import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
@@ -17,6 +17,8 @@ import { Text } from "./text";
 import { Branding } from "./branding";
 
 interface Props {
+  /** The component stays between the modal steps of a tour. */
+  stepId?: string;
   title: string;
   body: string;
   overlay: boolean;
@@ -39,11 +41,12 @@ export const BaseModal: FC<Props> = (props) => {
 
   const [overlayRef] = useState(createOverlayRef);
   const modalRef = useRef<HTMLDivElement>(null);
-  const hasOverlay = useRef(props.overlay);
+  const [dialogFocus] = useState(createDialogFocus);
   useEffect(() => {
     // Without an overlay, the user can keep working with the page
-    if (hasOverlay.current && modalRef.current) return moveFocusToDialog(modalRef.current);
-  }, []);
+    if (props.overlay && modalRef.current) dialogFocus.take(modalRef.current);
+  }, [dialogFocus, props.overlay, props.stepId]);
+  useEffect(() => dialogFocus.restore, [dialogFocus]);
 
   const buttons = [];
   if (props.secondaryButton)
@@ -65,6 +68,7 @@ export const BaseModal: FC<Props> = (props) => {
       ) : null}
 
       <div className="flows_basicsV2_modal_wrapper">
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions - Only remembers where the focus comes from */}
         <div
           className={clsx(
             "flows_basicsV2_modal_modal",
@@ -76,6 +80,7 @@ export const BaseModal: FC<Props> = (props) => {
           role="dialog"
           aria-label={props.title || undefined}
           tabIndex={-1}
+          onFocus={dialogFocus.handleFocusIn}
         >
           <Text className="flows_basicsV2_modal_title" variant="title">
             {props.title}

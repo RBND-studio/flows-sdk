@@ -15,6 +15,7 @@ const Modal: FC<ModalProps> = (props) => {
 
   return (
     <BaseModal
+      stepId={props.__flows.id}
       title={props.title}
       body={props.body}
       overlay={!props.hideOverlay}

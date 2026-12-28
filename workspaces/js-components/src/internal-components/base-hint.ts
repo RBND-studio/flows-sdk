@@ -54,10 +54,15 @@ class BaseHint extends LitElement {
     if (!this._open || this._tooltipClosing) return;
     this._tooltipClosing = true;
     this._closeTimeout = window.setTimeout(() => {
-      this._open = false;
-      this._tooltipClosing = false;
-      this._closeTimeout = null;
+      this.finishClosing();
     }, CLOSE_TIMEOUT);
+  }
+  finishClosing(): void {
+    if (this._closeTimeout === null) return;
+    window.clearTimeout(this._closeTimeout);
+    this._closeTimeout = null;
+    this._open = false;
+    this._tooltipClosing = false;
   }
   handleOpen(): void {
     this._open = true;
@@ -112,7 +117,7 @@ class BaseHint extends LitElement {
     this._reference?.removeAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE);
 
     window.removeEventListener("click", this.handleWindowClick);
-    window.clearTimeout(this._closeTimeout ?? undefined);
+    this.finishClosing();
     this.targetAutoUpdateCleanup?.();
     this.tooltipAutoUpdateCleanup?.();
     this.observerCleanup?.();

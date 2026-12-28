@@ -1,12 +1,72 @@
+import type { TourStep } from "@flows/shared";
 import type { Page } from "@playwright/test";
 import { HINT, HOTSPOT, MODAL, getState, openState, TOOLTIP } from "../component-states";
 import { expect, test } from "../fixtures";
-import { waitForAnimations } from "../utils";
+import {
+  getTour,
+  getTourStep,
+  gotoAndWaitForBlocks,
+  mockBlocksEndpoint,
+  waitForAnimations,
+} from "../utils";
 
 // Outside of every component
 const clickOutside = (page: Page) => page.mouse.click(5, page.viewportSize()!.height - 5);
 
+/** Opens a tour with a button of the page that has the focus. */
+const openTourFromPage = async (
+  page: Page,
+  packageName: string,
+  tourBlocks: TourStep[],
+): Promise<void> => {
+  await page.routeWebSocket(
+    (url) => url.pathname === "/ws/sdk/block-updates",
+    () => {},
+  );
+  await mockBlocksEndpoint(page, [
+    getTour({ tour_trigger: [{ type: "click", value: "#start-tour" }], tourBlocks }),
+  ]);
+  await gotoAndWaitForBlocks(page, `/${packageName}.html`);
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.id = "start-tour";
+    button.textContent = "Start tour";
+    document.body.prepend(button);
+  });
+  await page.locator("#start-tour").press("Enter");
+  await expect(page.getByRole("dialog", { name: "Step 1" })).toBeVisible();
+};
+
 const run = (packageName: "js" | "react") => {
+  test.describe("tour modal", () => {
+    test(`${packageName} - should take the focus on the first step with an overlay and give it back`, async ({
+      page,
+    }) => {
+      await openTourFromPage(page, packageName, [
+        getTourStep({ data: { title: "Step 1", body: "", hideOverlay: true } }),
+        getTourStep({ data: { title: "Step 2", body: "", dismissible: true } }),
+      ]);
+      await expect(page.locator("#start-tour")).toBeFocused();
+      await page.getByText("Continue", { exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Step 2" })).toBeFocused();
+      await page.getByRole("button", { name: "Close" }).click();
+      await expect(page.locator("#start-tour")).toBeFocused();
+    });
+    test(`${packageName} - should keep the focus when a step has other buttons`, async ({
+      page,
+    }) => {
+      await openTourFromPage(page, packageName, [
+        getTourStep({ data: { title: "Step 1", body: "" } }),
+        getTourStep({ data: { title: "Step 2", body: "", dismissible: true }, propertyMeta: [] }),
+      ]);
+      await expect(page.getByRole("dialog", { name: "Step 1" })).toBeFocused();
+      await page.getByText("Continue", { exact: true }).press("Enter");
+      await expect(page.getByRole("dialog", { name: "Step 2" })).toBeFocused();
+      await page.getByRole("button", { name: "Close" }).click();
+      await expect(page.locator("#start-tour")).toBeFocused();
+    });
+  });
+
   test.describe("modal", () => {
     test(`${packageName} - should take the focus`, async ({ page }) => {
       await openState(page, packageName, getState("modal, two buttons"));
@@ -76,17 +136,23 @@ const run = (packageName: "js" | "react") => {
       // The item clips a focus ring outside of the button
       await expect(item).toHaveCSS("outline-offset", "-2px");
     });
-    test(`${packageName} - should show the whole item after the viewport gets narrower`, async ({
+    test(`${packageName} - should fit an item to its content when the viewport changes`, async ({
       page,
     }) => {
       await openState(page, packageName, getState("checklist, viewport gets narrower"));
       await page.getByRole("button", { name: "First item" }).click();
       await waitForAnimations(page);
-      await page.setViewportSize({ width: 240, height: 720 });
+      const viewport = page.viewportSize()!;
       const content = page.locator(".flows_basicsV2_floating_checklist_item_content").first();
+      const getHeight = () => content.evaluate((element) => element.clientHeight);
+      const height = await getHeight();
+      await page.setViewportSize({ width: 240, height: 720 });
+      await expect.poll(getHeight).toBeGreaterThan(height);
       await expect
         .poll(() => content.evaluate((element) => element.scrollHeight - element.clientHeight))
         .toBe(0);
+      await page.setViewportSize(viewport);
+      await expect.poll(getHeight).toBe(height);
     });
   });
 

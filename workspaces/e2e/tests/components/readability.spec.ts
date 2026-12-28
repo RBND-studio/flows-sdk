@@ -133,6 +133,19 @@ const run = (packageName: "js" | "react") => {
     await expect(modal.locator("ul")).toHaveCSS("text-align", "left");
   });
 
+  test(`${packageName} - links have the text color of a theme below the root`, async ({ page }) => {
+    await openState(page, packageName, {
+      ...getState("modal, two buttons"),
+      pageCss: "body { --flows-basicsV2-fg-default: rgb(1, 2, 3); }",
+    });
+    const link = page.locator(MODAL).getByRole("link");
+    await expect(link).toHaveCSS("color", "rgb(1, 2, 3)");
+    await page.evaluate(() => {
+      document.body.style.setProperty("--flows-basicsV2-fg-link", "rgb(4, 5, 6)");
+    });
+    await expect(link).toHaveCSS("color", "rgb(4, 5, 6)");
+  });
+
   for (const state of LONG_STATES) {
     test(`${packageName} - ${state.name} isn't cut off`, async ({ page }) => {
       await openWithSteps(page, packageName, state);

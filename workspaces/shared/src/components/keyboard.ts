@@ -1,13 +1,40 @@
-/** Moves the focus into the dialog. The returned function moves it back to where it was. */
-export const moveFocusToDialog = (dialog: HTMLElement): (() => void) => {
-  const previous = document.activeElement;
-  dialog.focus({ preventScroll: true });
-  return () => {
-    const current = document.activeElement;
-    const isFocusElsewhere = current && current !== document.body && !dialog.contains(current);
-    if (isFocusElsewhere) return;
-    if (previous instanceof HTMLElement && previous.isConnected)
-      previous.focus({ preventScroll: true });
+export interface DialogFocus {
+  /** Remembers where the focus was when the user moves it into a dialog that didn't take it. */
+  handleFocusIn: (event: { currentTarget: unknown; relatedTarget: unknown }) => void;
+  /** Moves the focus into the dialog. */
+  take: (dialog: HTMLElement) => void;
+  /** Moves the focus back to where it was on the page. */
+  restore: () => void;
+}
+
+/** The focus of a dialog. All modal steps of a tour share one dialog. */
+export const createDialogFocus = (): DialogFocus => {
+  let current: HTMLElement | null = null;
+  let previous: Element | null = null;
+
+  const getPageFocus = (dialog: HTMLElement): Element | null => {
+    const { activeElement } = document;
+    return activeElement === document.body || dialog.contains(activeElement) ? null : activeElement;
+  };
+
+  return {
+    handleFocusIn: ({ currentTarget, relatedTarget }) => {
+      if (current || !(currentTarget instanceof Node) || !(relatedTarget instanceof Element))
+        return;
+      if (!currentTarget.contains(relatedTarget)) previous = relatedTarget;
+    },
+    take: (dialog) => {
+      previous = getPageFocus(dialog) ?? previous;
+      current = dialog;
+      dialog.focus({ preventScroll: true });
+    },
+    restore: () => {
+      const hasFocus = current && !getPageFocus(current);
+      if (hasFocus && previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true });
+      current = null;
+      previous = null;
+    },
   };
 };
 

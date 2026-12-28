@@ -1,15 +1,15 @@
 import {
   type Action,
+  createDialogFocus,
   createOverlayRef,
   getModalPosition,
   getModalSize,
   type ModalPosition,
   type ModalSize,
-  moveFocusToDialog,
 } from "@flows/shared";
 import { clsx } from "clsx";
 import { sanitizeHtml } from "../lib/sanitize-html";
-import { html, LitElement, type TemplateResult } from "lit";
+import { html, LitElement, type PropertyValues, type TemplateResult } from "lit";
 import { property, query } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { ref } from "lit/directives/ref.js";
@@ -21,6 +21,9 @@ import { Text } from "./text";
 import { Branding } from "./branding";
 
 class BaseModal extends LitElement {
+  /** The element stays between the modal steps of a tour. */
+  @property({ attribute: false })
+  stepId?: string;
   @property()
   title: string;
   @property()
@@ -53,18 +56,22 @@ class BaseModal extends LitElement {
   }
 
   overlayRef = createOverlayRef();
-  restoreFocus: (() => void) | null = null;
+  dialogFocus = createDialogFocus();
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
-    this.restoreFocus?.();
-    this.restoreFocus = null;
+    // An element that is only moved is connected again by then
+    queueMicrotask(() => {
+      if (!this.isConnected) this.dialogFocus.restore();
+    });
   }
 
-  firstUpdated(): void {
+  updated(changedProperties: PropertyValues): void {
     // Without an overlay, the user can keep working with the page
-    if (this.overlay && this.modal) this.restoreFocus = moveFocusToDialog(this.modal);
+    if (!this.overlay || !this.modal) return;
+    if (changedProperties.has("overlay") || changedProperties.has("stepId"))
+      this.dialogFocus.take(this.modal);
   }
 
   createRenderRoot(): this {
@@ -102,6 +109,7 @@ class BaseModal extends LitElement {
           role="dialog"
           aria-label=${ifDefined(this.title || undefined)}
           tabindex="-1"
+          @focusin=${this.dialogFocus.handleFocusIn}
         >
           ${Text({
             variant: "title",

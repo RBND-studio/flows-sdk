@@ -1,9 +1,10 @@
 import { addSlotBlocksChangeListener, getCurrentSlotBlocks } from "@flows/js";
-import { LitElement } from "lit";
+import { LitElement, type PropertyValues } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { getBlockRenderKey, type ActiveBlock } from "@flows/shared";
 import { Block } from "./block";
+import { keepFocus } from "./lib/keep-focus";
 
 export class FlowsSlot extends LitElement {
   @state()
@@ -43,6 +44,12 @@ export class FlowsSlot extends LitElement {
 
   createRenderRoot(): this {
     return this;
+  }
+
+  update(changedProperties: PropertyValues): void {
+    const restoreFocus = keepFocus(this);
+    super.update(changedProperties);
+    restoreFocus();
   }
 
   render(): unknown {

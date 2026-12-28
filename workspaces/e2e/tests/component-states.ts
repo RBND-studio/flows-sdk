@@ -11,7 +11,7 @@ import type {
   TooltipPlacement,
   TourStep,
 } from "@flows/shared";
-import type { Page } from "@playwright/test";
+import type { Page, WebSocketRoute } from "@playwright/test";
 import { expect } from "./fixtures";
 import { getBlock, getSurvey, getTour, getTourStep, mockBlocksEndpoint } from "./utils";
 
@@ -48,11 +48,9 @@ export const openState = async (
   page: Page,
   sdk: "js" | "react",
   { blocks, freeOrg, viewport, pageCss = "", noAutoClose, visible }: ComponentState,
+  onWebSocket: (ws: WebSocketRoute) => void = () => {},
 ): Promise<void> => {
-  await page.routeWebSocket(
-    (url) => url.pathname === "/ws/sdk/block-updates",
-    () => {},
-  );
+  await page.routeWebSocket((url) => url.pathname === "/ws/sdk/block-updates", onWebSocket);
   await page.addInitScript((css) => {
     sessionStorage.setItem("flows-debug-enabled", "false");
     // A constructed stylesheet, the CSP of the test app blocks <style> elements
@@ -701,6 +699,10 @@ const checklistStates: ComponentState[] = [
         run: (page) => page.setViewportSize({ width: 240, height: 720 }),
       },
       { name: "expand an item", run: (page) => item(page, "First item").click() },
+      {
+        name: "widen the viewport",
+        run: (page) => page.setViewportSize({ width: 1280, height: 720 }),
+      },
     ],
   },
   {

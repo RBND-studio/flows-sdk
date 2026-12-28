@@ -67,6 +67,7 @@ class Modal extends LitElement implements ModalProps {
       : undefined;
 
     return html`<flows-base-modal
+      .stepId=${this.__flows.id}
       .title=${this.title}
       .body=${this.body}
       .overlay=${!this.hideOverlay}

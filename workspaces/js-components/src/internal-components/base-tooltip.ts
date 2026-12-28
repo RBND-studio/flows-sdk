@@ -87,6 +87,7 @@ class BaseTooltip extends LitElement {
   autoUpdateCleanup: (() => void) | null = null;
   observerCleanup: (() => void) | null = null;
   scrollToTargetCleanup: (() => void) | null = null;
+  private _isScrollInterrupted = false;
 
   observeTarget(): void {
     this.observerCleanup?.();
@@ -108,14 +109,17 @@ class BaseTooltip extends LitElement {
   }
 
   startsScrolling(changedProperties: PropertyValues): boolean {
+    if (!this._reference || !this.blockScrollPosition) return false;
     return (
-      (changedProperties.has("_reference") || changedProperties.has("scrollPosition")) &&
-      Boolean(this._reference && this.blockScrollPosition)
+      this._isScrollInterrupted ||
+      changedProperties.has("_reference") ||
+      changedProperties.has("scrollPosition")
     );
   }
 
   updated(changedProperties: PropertyValues): void {
     if (this.startsScrolling(changedProperties) && this._reference && this.blockScrollPosition) {
+      this._isScrollInterrupted = false;
       this.scrollToTargetCleanup?.();
       this.scrollToTargetCleanup = tooltipScrollToTarget({
         reference: this._reference,
@@ -165,13 +169,15 @@ class BaseTooltip extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
 
-    // Marks the target again when the element is moved in the page
-    this._reference = null;
+    // An element that is moved in the page keeps its target and doesn't scroll to it again
+    this._reference?.setAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE, "true");
     this.observeTarget();
+    this.requestUpdate();
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
+    this._isScrollInterrupted = !this._isTargetInView;
     this._reference?.removeAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE);
 
     this.autoUpdateCleanup?.();
