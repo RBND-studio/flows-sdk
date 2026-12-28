@@ -1,5 +1,6 @@
 import {
   type Action,
+  createOverlayRef,
   getModalPosition,
   getModalSize,
   type ModalPosition,
@@ -11,6 +12,7 @@ import { sanitizeHtml } from "../lib/sanitize-html";
 import { html, LitElement, type TemplateResult } from "lit";
 import { property, query } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { ref } from "lit/directives/ref.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../icons/close-16";
 import { ActionButton } from "./action-button";
@@ -50,6 +52,7 @@ class BaseModal extends LitElement {
     return typeof this.onClose === "function" ? this.onClose : undefined;
   }
 
+  overlayRef = createOverlayRef();
   restoreFocus: (() => void) | null = null;
 
   disconnectedCallback(): void {
@@ -77,6 +80,7 @@ class BaseModal extends LitElement {
           class="flows_basicsV2_modal_overlay"
           @click=${this.close}
           aria-hidden="true"
+          ${ref(this.overlayRef)}
         ></div>`
       : null;
 

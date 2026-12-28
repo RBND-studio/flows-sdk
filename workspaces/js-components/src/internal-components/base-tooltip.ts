@@ -10,7 +10,10 @@ import {
 import type { TooltipScrollPosition } from "@flows/shared";
 import {
   type Action,
+  createOverlayRef,
+  isOverlayReplaced,
   log,
+  positionOverlay,
   type TooltipPlacement,
   tooltipScrollPositionToScrollLogicalPosition,
   tooltipScrollToTarget,
@@ -20,6 +23,7 @@ import { sanitizeHtml } from "../lib/sanitize-html";
 import type { TemplateResult } from "lit";
 import { html, LitElement, type PropertyValues } from "lit";
 import { property, query, queryAll, state } from "lit/decorators.js";
+import { ref } from "lit/directives/ref.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../icons/close-16";
 import { observeQuerySelector } from "../lib/query-selector";
@@ -61,7 +65,7 @@ class BaseTooltip extends LitElement {
   }
 
   @query(".flows_basicsV2_tooltip_tooltip")
-  tooltip: HTMLElement;
+  tooltip: HTMLElement | null;
 
   @queryAll(".flows_basicsV2_tooltip_arrow")
   arrows: [HTMLElement, HTMLElement];
@@ -75,7 +79,11 @@ class BaseTooltip extends LitElement {
   private _isTargetInView = false;
   @state()
   private _enterAnimationEnded = false;
+  /** Keeps the page dark between two steps while it scrolls to the target. */
+  @state()
+  private _keepOverlay = false;
 
+  overlayRef = createOverlayRef();
   autoUpdateCleanup: (() => void) | null = null;
   observerCleanup: (() => void) | null = null;
   scrollToTargetCleanup: (() => void) | null = null;
@@ -95,20 +103,28 @@ class BaseTooltip extends LitElement {
     if (this.hasUpdated && changedProperties.has("targetElement")) this.observeTarget();
     // Show the enter animation again after the tooltip was hidden
     if (!this._reference) this._enterAnimationEnded = false;
+    if (this.startsScrolling(changedProperties))
+      this._keepOverlay = Boolean(this.overlayElement) || isOverlayReplaced();
+  }
+
+  startsScrolling(changedProperties: PropertyValues): boolean {
+    return (
+      (changedProperties.has("_reference") || changedProperties.has("scrollPosition")) &&
+      Boolean(this._reference && this.blockScrollPosition)
+    );
   }
 
   updated(changedProperties: PropertyValues): void {
-    if (
-      (changedProperties.has("_reference") || changedProperties.has("scrollPosition")) &&
-      this._reference &&
-      this.blockScrollPosition
-    ) {
+    if (this.startsScrolling(changedProperties) && this._reference && this.blockScrollPosition) {
       this.scrollToTargetCleanup?.();
       this.scrollToTargetCleanup = tooltipScrollToTarget({
         reference: this._reference,
         blockScrollPosition: this.blockScrollPosition,
         onTargetInView: () => {
           this._isTargetInView = true;
+        },
+        onTimeout: () => {
+          this._keepOverlay = false;
         },
       });
     }
@@ -117,22 +133,27 @@ class BaseTooltip extends LitElement {
     const reference = this._reference;
     this.autoUpdateCleanup?.();
     this.autoUpdateCleanup = null;
-    if (!this.isConnected || !tooltip || !reference) return;
+    const overlay = this.overlayElement;
+    const floating = tooltip ?? overlay;
+    if (!this.isConnected || !floating || !reference) return;
 
     this.autoUpdateCleanup = autoUpdate(
       reference,
-      tooltip,
-      () =>
-        void updateTooltip({
-          reference,
-          tooltip,
-          arrowEls: this.arrows,
-          overlay: this.overlayElement,
-          placement: this.placement,
-        }),
+      floating,
+      () => {
+        if (overlay) positionOverlay(overlay, reference);
+        if (tooltip)
+          void updateTooltip({
+            reference,
+            tooltip,
+            arrowEls: this.arrows,
+            placement: this.placement,
+          });
+      },
       { animationFrame: true },
     );
 
+    if (!tooltip) return;
     if (!this._enterAnimationEnded && getComputedStyle(tooltip).animationName === "none")
       this._enterAnimationEnded = true;
   }
@@ -175,8 +196,22 @@ class BaseTooltip extends LitElement {
       return null;
     }
     // Avoid rendering the tooltip when scrollPosition is defined and the target element is not in view
-    if (this.blockScrollPosition && !this._isTargetInView) return null;
+    const isWaiting = Boolean(this.blockScrollPosition) && !this._isTargetInView;
+    if (isWaiting && !(this.overlay && this._keepOverlay)) return null;
 
+    return html`
+      <div class="flows_basicsV2_tooltip_root">
+        ${
+          this.overlay
+            ? html`<div class="flows_basicsV2_tooltip_overlay" ${ref(this.overlayRef)}></div>`
+            : null
+        }
+        ${isWaiting ? null : this.renderTooltip()}
+      </div>
+    `;
+  }
+
+  renderTooltip(): TemplateResult {
     const buttons = [];
     if (this.secondaryButton)
       buttons.push(ActionButton({ action: this.secondaryButton, variant: "secondary" }));
@@ -184,64 +219,61 @@ class BaseTooltip extends LitElement {
       buttons.push(ActionButton({ action: this.primaryButton, variant: "primary" }));
 
     return html`
-      <div class="flows_basicsV2_tooltip_root">
-        ${this.overlay ? html` <div class="flows_basicsV2_tooltip_overlay"></div> ` : null}
-        <div
-          class="flows_basicsV2_tooltip_tooltip"
-          data-open=${this._enterAnimationEnded ? "true" : "false"}
-          data-overlay=${this.overlay ? "true" : "false"}
-          @animationend=${this.handleAnimationEnd.bind(this)}
-        >
-          ${Text({
-            variant: "title",
-            className: "flows_basicsV2_tooltip_title",
-            children: this.title,
-          })}
-          ${Text({
-            variant: "body",
-            className: "flows_basicsV2_tooltip_body",
-            children: unsafeHTML(sanitizeHtml(this.body)),
-          })}
-          ${
-            this.dots || Boolean(buttons.length)
-              ? html`<div class="flows_basicsV2_tooltip_footer">
-                  ${this.dots}
-                  ${
-                    buttons.length
-                      ? html`<div class="flows_basicsV2_tooltip_buttons_wrapper">
-                          <div class="flows_basicsV2_tooltip_buttons">${buttons}</div>
-                        </div>`
-                      : null
-                  }
-                </div>`
-              : null
-          }
-          ${
-            this.onClose
-              ? IconButton({
-                  "aria-label": "Close",
-                  className: "flows_basicsV2_tooltip_close",
-                  children: Close16(),
-                  onClick: this.onClose,
-                })
-              : null
-          }
-          ${
-            this.showBranding
-              ? Branding({
-                  className: "flows_basicsV2_tooltip_branding",
-                  component: "basicsV2-tooltip",
-                })
-              : null
-          }
+      <div
+        class="flows_basicsV2_tooltip_tooltip"
+        data-open=${this._enterAnimationEnded ? "true" : "false"}
+        data-overlay=${this.overlay ? "true" : "false"}
+        @animationend=${this.handleAnimationEnd.bind(this)}
+      >
+        ${Text({
+          variant: "title",
+          className: "flows_basicsV2_tooltip_title",
+          children: this.title,
+        })}
+        ${Text({
+          variant: "body",
+          className: "flows_basicsV2_tooltip_body",
+          children: unsafeHTML(sanitizeHtml(this.body)),
+        })}
+        ${
+          this.dots || Boolean(buttons.length)
+            ? html`<div class="flows_basicsV2_tooltip_footer">
+                ${this.dots}
+                ${
+                  buttons.length
+                    ? html`<div class="flows_basicsV2_tooltip_buttons_wrapper">
+                        <div class="flows_basicsV2_tooltip_buttons">${buttons}</div>
+                      </div>`
+                    : null
+                }
+              </div>`
+            : null
+        }
+        ${
+          this.onClose
+            ? IconButton({
+                "aria-label": "Close",
+                className: "flows_basicsV2_tooltip_close",
+                children: Close16(),
+                onClick: this.onClose,
+              })
+            : null
+        }
+        ${
+          this.showBranding
+            ? Branding({
+                className: "flows_basicsV2_tooltip_branding",
+                component: "basicsV2-tooltip",
+              })
+            : null
+        }
 
-          <div
-            class=${clsx("flows_basicsV2_tooltip_arrow", "flows_basicsV2_tooltip_arrow-bottom")}
-          ></div>
-          <div
-            class=${clsx("flows_basicsV2_tooltip_arrow", "flows_basicsV2_tooltip_arrow-top")}
-          ></div>
-        </div>
+        <div
+          class=${clsx("flows_basicsV2_tooltip_arrow", "flows_basicsV2_tooltip_arrow-bottom")}
+        ></div>
+        <div
+          class=${clsx("flows_basicsV2_tooltip_arrow", "flows_basicsV2_tooltip_arrow-top")}
+        ></div>
       </div>
     `;
   }
@@ -263,23 +295,13 @@ export const updateTooltip = ({
   tooltip,
   placement,
   arrowEls,
-  overlay,
 }: {
   reference: Element;
   tooltip: HTMLElement;
   placement?: TooltipPlacement;
   arrowEls: [HTMLElement, HTMLElement];
-  overlay: HTMLElement | null;
-}): Promise<void> => {
-  if (overlay) {
-    const targetPosition = reference.getBoundingClientRect();
-    overlay.style.top = `${targetPosition.top}px`;
-    overlay.style.left = `${targetPosition.left}px`;
-    overlay.style.width = `${targetPosition.width}px`;
-    overlay.style.height = `${targetPosition.height}px`;
-  }
-
-  return computePosition(reference, tooltip, {
+}): Promise<void> =>
+  computePosition(reference, tooltip, {
     placement,
     middleware: [
       flip({ fallbackPlacements: ["top", "bottom", "left", "right"] }),
@@ -314,4 +336,3 @@ export const updateTooltip = ({
       });
     }
   });
-};

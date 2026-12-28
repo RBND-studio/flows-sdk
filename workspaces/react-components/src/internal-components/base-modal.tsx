@@ -1,5 +1,6 @@
 import {
   type Action,
+  createOverlayRef,
   getModalPosition,
   getModalSize,
   type ModalPosition,
@@ -7,7 +8,7 @@ import {
   moveFocusToDialog,
 } from "@flows/shared";
 import { clsx } from "clsx";
-import { type FC, type ReactNode, useEffect, useRef } from "react";
+import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { Close16 } from "../icons/close16";
 import { ActionButton } from "./action-button";
@@ -36,6 +37,7 @@ export const BaseModal: FC<Props> = (props) => {
   // Block data can have a string here
   const onClose = typeof props.onClose === "function" ? props.onClose : undefined;
 
+  const [overlayRef] = useState(createOverlayRef);
   const modalRef = useRef<HTMLDivElement>(null);
   const hasOverlay = useRef(props.overlay);
   useEffect(() => {
@@ -54,7 +56,12 @@ export const BaseModal: FC<Props> = (props) => {
   return (
     <>
       {props.overlay ? (
-        <div className="flows_basicsV2_modal_overlay" onClick={onClose} aria-hidden="true" />
+        <div
+          className="flows_basicsV2_modal_overlay"
+          onClick={onClose}
+          aria-hidden="true"
+          ref={overlayRef}
+        />
       ) : null}
 
       <div className="flows_basicsV2_modal_wrapper">

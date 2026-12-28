@@ -62,6 +62,7 @@ Run from the repo root. Package shortcuts: `pnpm js|js-components|react|react-co
 - E2E specs run every test against both SDKs (see [Testing](#testing)). A change that only works in one SDK is not done.
 - `e2e/tests/components/sdk-parity.spec.ts` compares the built-in components of both SDKs and fails when one of them looks or acts differently. It can't see a mistake made in both, or in the shared CSS.
 - Keyboard and focus behavior is shared in `shared/src/components/keyboard.ts`. A modal with an overlay takes the focus and gives it back.
+- Every overlay gets its ref from `createOverlayRef` in `shared/src/components/overlay.ts`. It keeps the page dark when one step of a tour replaces another.
 
 ### Public API is a contract
 
