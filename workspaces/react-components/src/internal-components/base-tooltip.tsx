@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReferenceType } from "@floating-ui/react-dom";
 import {
   arrow,

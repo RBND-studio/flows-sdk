@@ -1,5 +1,3 @@
-"use client";
-
 import { getPathname } from "@flows/shared";
 import {
   createContext,
