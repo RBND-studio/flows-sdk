@@ -54,7 +54,6 @@
 
 .flows_basicsV2_card_close {
   position: absolute;
-  /* In the middle of the first line of the title, which is 4px higher than the button */
-  top: calc(var(--flows-basicsV2-card-padding) + 2px);
+  top: var(--flows-basicsV2-size-xl);
   right: var(--flows-basicsV2-size-xl);
 }

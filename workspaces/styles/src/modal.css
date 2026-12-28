@@ -111,8 +111,7 @@
 
 .flows_basicsV2_modal_close {
   position: absolute;
-  /* In the middle of the first line of the title, which is 4px higher than the button */
-  top: calc(var(--flows-basicsV2-size-xxl) + 2px);
+  top: var(--flows-basicsV2-size-xl);
   right: var(--flows-basicsV2-size-xl);
 }
 
