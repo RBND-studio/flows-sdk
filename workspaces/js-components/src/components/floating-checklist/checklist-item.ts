@@ -11,7 +11,7 @@ type Props = ChecklistItemType & {
   index: number;
   expanded: boolean;
   toggleExpanded: (index: number) => void;
-  onNonManualButtonClick: () => void;
+  onButtonClick: () => void;
 };
 
 const getIsManualTrigger = (completed: StateMemory): boolean => {
@@ -25,18 +25,10 @@ export const ChecklistItem = (props: Props): TemplateResult => {
     props.toggleExpanded(props.index);
   };
 
-  const handleButtonClick = (): void => {
-    if (!getIsManualTrigger(props.completed)) {
-      props.onNonManualButtonClick();
-    }
-  };
-
   const handlePrimaryButtonClick = (): void => {
-    // Complete the item if it's manual trigger only
-    if (getIsManualTrigger(props.completed)) {
-      props.completed.setValue(true);
-    }
-    handleButtonClick();
+    // Completes the item and keeps the checklist open, so the user sees the progress
+    if (getIsManualTrigger(props.completed)) props.completed.setValue(true);
+    else props.onButtonClick();
   };
 
   return html`
@@ -92,7 +84,7 @@ export const ChecklistItem = (props: Props): TemplateResult => {
                           action: props.secondaryButton,
                           variant: "secondary",
                           size: "small",
-                          onClick: handleButtonClick,
+                          onClick: props.onButtonClick,
                         })
                       : null
                   }

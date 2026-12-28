@@ -7,6 +7,7 @@ import type {
 } from "@flows/shared";
 import type { Page } from "@playwright/test";
 import { randomUUID } from "crypto";
+import { expect } from "./fixtures";
 
 export const mockBlocksEndpoint = async (
   page: Page,
@@ -28,6 +29,30 @@ export const gotoAndWaitForBlocks = async (page: Page, url: string): Promise<voi
   const blocksResponse = page.waitForResponse("**/v2/sdk/blocks");
   await page.goto(url);
   await blocksResponse;
+};
+
+/** A slow machine can start an animation long after the click that causes it. */
+export const waitForAnimations = async (page: Page): Promise<void> => {
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const countRunning = (): number =>
+          document
+            .getAnimations()
+            .filter(
+              ({ playState, effect }) =>
+                playState !== "finished" && effect?.getTiming().iterations !== Infinity,
+            ).length;
+        const running = countRunning();
+        if (running) return running;
+        // WebKit can count an animation as finished before a frame applies its last styles
+        await new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        });
+        return countRunning();
+      }),
+    )
+    .toBe(0);
 };
 
 /** A modal without content. `block` overrides any field. */

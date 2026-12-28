@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReferenceType } from "@floating-ui/react-dom";
 import {
   arrow,
@@ -13,7 +11,10 @@ import {
 } from "@floating-ui/react-dom";
 import type { TooltipScrollPosition } from "@flows/shared";
 import {
+  createOverlayRef,
+  isOverlayReplaced,
   log,
+  positionOverlay,
   tooltipScrollPositionToScrollLogicalPosition,
   tooltipScrollToTarget,
   type Action,
@@ -23,6 +24,7 @@ import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { useFirstRender } from "../hooks/use-first-render";
+import { useIsomorphicLayoutEffect } from "../hooks/use-isomorphic-layout-effect";
 import { useQuerySelector } from "../hooks/use-query-selector";
 import { Close16 } from "../icons/close16";
 import { ActionButton } from "./action-button";
@@ -57,7 +59,15 @@ export const BaseTooltip: FC<Props> = (props) => {
   const firstRender = useFirstRender();
   const topArrowRef = useRef<HTMLDivElement>(null);
   const bottomArrowRef = useRef<HTMLDivElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const [trackOverlay] = useState(createOverlayRef);
+  const setOverlay = useCallback(
+    (overlay: HTMLDivElement | null): void => {
+      overlayRef.current = overlay;
+      trackOverlay(overlay);
+    },
+    [trackOverlay],
+  );
 
   const reference = useQuerySelector(props.targetElement);
   const { refs, middlewareData, placement, x, y } = useFloating({
@@ -109,7 +119,14 @@ export const BaseTooltip: FC<Props> = (props) => {
   }, [reference]);
 
   const [isTargetInView, setIsTargetInView] = useState(false);
+  // Keeps the page dark between two steps while it scrolls to the target
+  const [keepOverlay, setKeepOverlay] = useState(false);
   const blockScrollPosition = tooltipScrollPositionToScrollLogicalPosition(props.scrollPosition);
+  useIsomorphicLayoutEffect(() => {
+    if (!reference || !blockScrollPosition) return;
+    // oxlint-disable-next-line react/set-state-in-effect
+    setKeepOverlay(Boolean(overlayRef.current) || isOverlayReplaced());
+  }, [reference, blockScrollPosition]);
   useEffect(() => {
     if (!reference || !blockScrollPosition) return;
 
@@ -117,10 +134,21 @@ export const BaseTooltip: FC<Props> = (props) => {
       reference,
       blockScrollPosition,
       onTargetInView: () => setIsTargetInView(true),
+      onTimeout: () => setKeepOverlay(false),
     });
 
     return cleanup;
   }, [reference, blockScrollPosition]);
+
+  const isWaiting = Boolean(blockScrollPosition) && !isTargetInView;
+  useIsomorphicLayoutEffect(() => {
+    const overlay = overlayRef.current;
+    if (!reference || !overlay || !isWaiting) return;
+
+    return floatingAutoUpdate(reference, overlay, () => positionOverlay(overlay, reference), {
+      animationFrame: true,
+    });
+  }, [reference, isWaiting, keepOverlay, props.overlay]);
 
   useEffect(() => {
     if (!props.targetElement) {
@@ -132,7 +160,7 @@ export const BaseTooltip: FC<Props> = (props) => {
   // Avoid rendering on client render to prevent hydration issues
   if (firstRender) return null;
   // Avoid rendering the tooltip when scrollPosition is defined and the target element is not in view
-  if (blockScrollPosition && !isTargetInView) return null;
+  if (isWaiting && !(props.overlay && keepOverlay)) return null;
 
   if (refs.floating.current) {
     // oxlint-disable-next-line react/immutability
@@ -165,60 +193,62 @@ export const BaseTooltip: FC<Props> = (props) => {
 
   return (
     <div className="flows_basicsV2_tooltip_root">
-      {props.overlay ? <div className="flows_basicsV2_tooltip_overlay" ref={overlayRef} /> : null}
-      <div
-        className="flows_basicsV2_tooltip_tooltip"
-        ref={refs.setFloating}
-        data-open={enterAnimationEnded ? "true" : "false"}
-        data-placement={placement}
-        data-overlay={props.overlay ? "true" : "false"}
-        onAnimationEnd={handleAnimationEnd}
-      >
-        <Text className="flows_basicsV2_tooltip_title" variant="title">
-          {props.title}
-        </Text>
-        <Text
-          variant="body"
-          className="flows_basicsV2_tooltip_body"
-          dangerouslySetInnerHTML={{
-            __html: sanitizeHtml(props.body),
-          }}
-        />
-
-        {(props.dots ?? buttons.length) ? (
-          <div className="flows_basicsV2_tooltip_footer">
-            {props.dots}
-            {buttons.length ? (
-              <div className="flows_basicsV2_tooltip_buttons_wrapper">
-                <div className="flows_basicsV2_tooltip_buttons">{buttons}</div>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {props.onClose ? (
-          <IconButton
-            aria-label="Close"
-            className="flows_basicsV2_tooltip_close"
-            onClick={props.onClose}
-          >
-            <Close16 />
-          </IconButton>
-        ) : null}
-
-        {props.showBranding ? (
-          <Branding className="flows_basicsV2_tooltip_branding" component="basicsV2-tooltip" />
-        ) : null}
-
+      {props.overlay ? <div className="flows_basicsV2_tooltip_overlay" ref={setOverlay} /> : null}
+      {isWaiting ? null : (
         <div
-          className={clsx("flows_basicsV2_tooltip_arrow", "flows_basicsV2_tooltip_arrow-bottom")}
-          ref={bottomArrowRef}
-        />
-        <div
-          className={clsx("flows_basicsV2_tooltip_arrow", "flows_basicsV2_tooltip_arrow-top")}
-          ref={topArrowRef}
-        />
-      </div>
+          className="flows_basicsV2_tooltip_tooltip"
+          ref={refs.setFloating}
+          data-open={enterAnimationEnded ? "true" : "false"}
+          data-placement={placement}
+          data-overlay={props.overlay ? "true" : "false"}
+          onAnimationEnd={handleAnimationEnd}
+        >
+          <Text className="flows_basicsV2_tooltip_title" variant="title">
+            {props.title}
+          </Text>
+          <Text
+            variant="body"
+            className="flows_basicsV2_tooltip_body"
+            dangerouslySetInnerHTML={{
+              __html: sanitizeHtml(props.body),
+            }}
+          />
+
+          {(props.dots ?? buttons.length) ? (
+            <div className="flows_basicsV2_tooltip_footer">
+              {props.dots}
+              {buttons.length ? (
+                <div className="flows_basicsV2_tooltip_buttons_wrapper">
+                  <div className="flows_basicsV2_tooltip_buttons">{buttons}</div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {props.onClose ? (
+            <IconButton
+              aria-label="Close"
+              className="flows_basicsV2_tooltip_close"
+              onClick={props.onClose}
+            >
+              <Close16 />
+            </IconButton>
+          ) : null}
+
+          {props.showBranding ? (
+            <Branding className="flows_basicsV2_tooltip_branding" component="basicsV2-tooltip" />
+          ) : null}
+
+          <div
+            className={clsx("flows_basicsV2_tooltip_arrow", "flows_basicsV2_tooltip_arrow-bottom")}
+            ref={bottomArrowRef}
+          />
+          <div
+            className={clsx("flows_basicsV2_tooltip_arrow", "flows_basicsV2_tooltip_arrow-top")}
+            ref={topArrowRef}
+          />
+        </div>
+      )}
     </div>
   );
 };
@@ -238,14 +268,7 @@ const autoUpdate = ({
     ref,
     floating,
     () => {
-      if (overlayRef.current) {
-        const targetPosition = ref.getBoundingClientRect();
-        overlayRef.current.style.top = `${targetPosition.top}px`;
-        overlayRef.current.style.left = `${targetPosition.left}px`;
-        overlayRef.current.style.width = `${targetPosition.width}px`;
-        overlayRef.current.style.height = `${targetPosition.height}px`;
-      }
-
+      if (overlayRef.current) positionOverlay(overlayRef.current, ref);
       update();
     },
     { animationFrame: true },

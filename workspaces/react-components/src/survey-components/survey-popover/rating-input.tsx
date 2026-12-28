@@ -1,4 +1,9 @@
-import { SURVEY_EMOJIS, type RatingDisplayType, type RatingQuestion } from "@flows/shared";
+import {
+  moveRadioFocus,
+  SURVEY_EMOJIS,
+  type RatingDisplayType,
+  type RatingQuestion,
+} from "@flows/shared";
 import { Text } from "../../internal-components/text";
 import type { FC } from "react";
 import { useMemo, useState } from "react";
@@ -32,9 +37,13 @@ export const RatingInput = ({ question, onAnswer, legendId, descriptionId }: Pro
 
   return (
     <>
+      {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus - the options take the focus */}
       <div
         className="flows_basicsV2_survey_popover_rating_list"
         role="radiogroup"
+        onKeyDown={(event) => {
+          moveRadioFocus(event.currentTarget, event.nativeEvent);
+        }}
         aria-labelledby={legendId}
         aria-describedby={descriptionId}
       >

@@ -1,5 +1,5 @@
 import { addFloatingBlocksChangeListener, getCurrentFloatingBlocks } from "@flows/js";
-import { LitElement } from "lit";
+import { LitElement, type PropertyValues } from "lit";
 import { state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { getBlockRenderKey, type ActiveBlock } from "@flows/shared";
@@ -8,6 +8,7 @@ import { type Components, type TourComponents } from "./types";
 import { components, surveyComponents, tourComponents } from "./components-store";
 import { FlowsSlot } from "./slot";
 import { Block } from "./block";
+import { keepFocus } from "./lib/keep-focus";
 
 class FlowsFloatingBlocks extends LitElement {
   @state()
@@ -31,6 +32,12 @@ class FlowsFloatingBlocks extends LitElement {
 
   createRenderRoot(): this {
     return this;
+  }
+
+  update(changedProperties: PropertyValues): void {
+    const restoreFocus = keepFocus(this);
+    super.update(changedProperties);
+    restoreFocus();
   }
 
   render(): unknown {

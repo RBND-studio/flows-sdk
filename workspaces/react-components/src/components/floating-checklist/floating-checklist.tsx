@@ -102,7 +102,7 @@ const FloatingChecklist: FC<FloatingChecklistProps> = (props) => {
   }, [checklistClosing, checklistOpen, handleClose, handleOpen]);
 
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const handleNonManualButtonClick = useCallback(() => {
+  const handleItemButtonClick = useCallback(() => {
     if (props.hideOnClick) {
       handleClose();
       // Restore focus to the button after closing
@@ -181,7 +181,7 @@ const FloatingChecklist: FC<FloatingChecklistProps> = (props) => {
                   index={index}
                   expanded={expandedItemIndex === index}
                   toggleExpanded={toggleExpanded}
-                  onNonManualButtonClick={handleNonManualButtonClick}
+                  onButtonClick={handleItemButtonClick}
                 />
               ))}
               {props.skipButton ? (

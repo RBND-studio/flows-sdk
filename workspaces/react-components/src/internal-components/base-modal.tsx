@@ -1,12 +1,14 @@
 import {
   type Action,
+  createDialogFocus,
+  createOverlayRef,
   getModalPosition,
   getModalSize,
   type ModalPosition,
   type ModalSize,
 } from "@flows/shared";
 import { clsx } from "clsx";
-import { type FC, type ReactNode } from "react";
+import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { Close16 } from "../icons/close16";
 import { ActionButton } from "./action-button";
@@ -15,6 +17,8 @@ import { Text } from "./text";
 import { Branding } from "./branding";
 
 interface Props {
+  /** The component stays between the modal steps of a tour. */
+  stepId?: string;
   title: string;
   body: string;
   overlay: boolean;
@@ -32,6 +36,17 @@ interface Props {
 export const BaseModal: FC<Props> = (props) => {
   const position = getModalPosition(props.position);
   const size = getModalSize(props.size);
+  // Block data can have a string here
+  const onClose = typeof props.onClose === "function" ? props.onClose : undefined;
+
+  const [overlayRef] = useState(createOverlayRef);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const [dialogFocus] = useState(createDialogFocus);
+  useEffect(() => {
+    // Without an overlay, the user can keep working with the page
+    if (props.overlay && modalRef.current) dialogFocus.take(modalRef.current);
+  }, [dialogFocus, props.overlay, props.stepId]);
+  useEffect(() => dialogFocus.restore, [dialogFocus]);
 
   const buttons = [];
   if (props.secondaryButton)
@@ -44,16 +59,28 @@ export const BaseModal: FC<Props> = (props) => {
   return (
     <>
       {props.overlay ? (
-        <div className="flows_basicsV2_modal_overlay" onClick={props.onClose} aria-hidden="true" />
+        <div
+          className="flows_basicsV2_modal_overlay"
+          onClick={onClose}
+          aria-hidden="true"
+          ref={overlayRef}
+        />
       ) : null}
 
       <div className="flows_basicsV2_modal_wrapper">
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions - Only remembers where the focus comes from */}
         <div
           className={clsx(
             "flows_basicsV2_modal_modal",
             `flows_basicsV2_modal_${position}`,
             `flows_basicsV2_modal_width_${size}`,
           )}
+          ref={modalRef}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role - <dialog> comes with its own styles and behavior
+          role="dialog"
+          aria-label={props.title || undefined}
+          tabIndex={-1}
+          onFocus={dialogFocus.handleFocusIn}
         >
           <Text className="flows_basicsV2_modal_title" variant="title">
             {props.title}
@@ -69,12 +96,8 @@ export const BaseModal: FC<Props> = (props) => {
           {props.dots ? <div className="flows_basicsV2_modal_dots">{props.dots}</div> : null}
 
           {buttons.length ? <div className="flows_basicsV2_modal_footer">{buttons}</div> : null}
-          {props.onClose ? (
-            <IconButton
-              aria-label="Close"
-              className="flows_basicsV2_modal_close"
-              onClick={props.onClose}
-            >
+          {onClose ? (
+            <IconButton aria-label="Close" className="flows_basicsV2_modal_close" onClick={onClose}>
               <Close16 />
             </IconButton>
           ) : null}

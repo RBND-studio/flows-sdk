@@ -2,6 +2,7 @@
   position: fixed;
   inset: 0;
   background-color: var(--flows-basicsV2-modal-overlayBackground);
+  /* With "auto" in the customer's CSS, a click on the overlay closes a dismissible modal */
   pointer-events: none;
   animation: flows-basicsV2-fadeIn 100ms ease-out;
   z-index: var(--flows-basicsV2-zIndex);
@@ -11,6 +12,8 @@
   position: fixed;
   inset: 0;
   display: grid;
+  /* Long words can't make the modal wider than the screen */
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--flows-basicsV2-modal-padding);
   overflow: auto;
   pointer-events: none;
@@ -29,6 +32,9 @@
   box-sizing: border-box;
   animation: flows-basicsV2-scaleIn 150ms ease-out;
 }
+.flows_basicsV2_modal_modal:focus {
+  outline: none;
+}
 
 .flows_basicsV2_modal_width_small {
   width: 100%;
@@ -41,12 +47,15 @@
 }
 
 .flows_basicsV2_modal_width_auto {
-  min-width: var(--flows-basicsV2-modal-minWidth);
+  min-width: min(var(--flows-basicsV2-modal-minWidth), 100%);
   max-width: var(--flows-basicsV2-modal-maxWidth);
 }
 
 .flows_basicsV2_modal_title {
   text-align: center;
+  /* Space for the close button, on both sides to keep the title in the center */
+  margin-right: 24px;
+  margin-left: 24px;
   margin-bottom: var(--flows-basicsV2-size-xs);
 }
 

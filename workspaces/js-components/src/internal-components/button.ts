@@ -62,7 +62,7 @@ export const Button = ({
 
   return html`
     <${tag}
-      type=${tag === buttonLiteral ? "button" : undefined}
+      type=${ifDefined(tag === buttonLiteral ? "button" : undefined)}
       class=${className}
       @click=${handleClick}
       target=${ifDefined(target)}

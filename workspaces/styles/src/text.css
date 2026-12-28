@@ -21,6 +21,54 @@
   contain: paint;
   /* Keeps focus rings and glyph overhangs at the edges visible */
   overflow-clip-margin: 4px;
+  overflow-wrap: break-word;
+}
+
+/* Rich text. Resets like the one of Tailwind remove the default styles of these elements. */
+.flows_basicsV2_text a:where([href]) {
+  /* No default in vars.css, it would ignore the text color of a theme that is set below :root */
+  color: var(--flows-basicsV2-fg-link, var(--flows-basicsV2-fg-default));
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 120ms ease-in-out;
+}
+.flows_basicsV2_text a:where([href]):hover {
+  text-decoration-color: currentColor;
+}
+
+.flows_basicsV2_text :where(h1, h2, h3, h4, h5, h6) {
+  font-weight: var(--flows-basicsV2-title-font-weight);
+}
+
+.flows_basicsV2_text :where(ul, ol) {
+  margin-top: var(--flows-basicsV2-size-s);
+  margin-bottom: var(--flows-basicsV2-size-s);
+  padding-left: var(--flows-basicsV2-size-xl);
+}
+.flows_basicsV2_text :where(ul) {
+  list-style: disc;
+}
+.flows_basicsV2_text :where(ol) {
+  list-style: decimal;
+}
+
+/* In centered text, the list is in the center and its items stay next to their bullets */
+:is(.flows_basicsV2_modal_body, .flows_basicsV2_survey_popover_end_screen_description)
+  :where(ul, ol) {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-right: auto;
+  margin-left: auto;
+  text-align: left;
+}
+/* Resets also turn images into blocks, which ignore the alignment of the text */
+:is(.flows_basicsV2_modal_body, .flows_basicsV2_survey_popover_end_screen_description)
+  :where(img, svg) {
+  margin-right: auto;
+  margin-left: auto;
 }
 
 .flows_basicsV2_text :is(img, svg),

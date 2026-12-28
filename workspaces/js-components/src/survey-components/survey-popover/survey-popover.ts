@@ -18,6 +18,7 @@ import { sanitizeHtml } from "../../lib/sanitize-html";
 import { html, LitElement } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { keyed } from "lit/directives/keyed.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../../icons/close-16";
 import { Button } from "../../internal-components/button";
@@ -258,7 +259,10 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
               ),
               variant: "body",
             })}
-            ${currentQuestion.type === "freeform"
+            ${keyed(
+              // New inputs for every question, a reused one keeps the text of the previous answer
+              currentQuestion.id,
+              html`${currentQuestion.type === "freeform"
               ? FreeformInput({
                   descriptionId,
                   legendId,
@@ -319,7 +323,8 @@ class SurveyPopover extends LitElement implements SurveyPopoverProps {
                   onClick: this.handleNextButton.bind(this),
                   context: this.questionContext,
                 })
-              : null}
+              : null}`,
+            )}
             ${this.dismissible && currentQuestion.type !== "end-screen"
               ? IconButton({
                   "aria-label": "Close",

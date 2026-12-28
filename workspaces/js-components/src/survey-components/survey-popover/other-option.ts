@@ -59,6 +59,7 @@ export const OtherOption = ({ question, context }: Props) => {
       @pointerdown=${handlePointerDown}
       type="button"
       class="flows_basicsV2_survey_popover_other_option_button"
+      aria-label=${otherLabel}
     >
       <span
         class=${type === "radio"

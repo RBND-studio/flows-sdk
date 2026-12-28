@@ -76,6 +76,7 @@
 
 .flows_basicsV2_floating_checklist_item_title {
   width: 100%;
+  min-width: 0;
   text-align: left;
 }
 
@@ -146,10 +147,19 @@
   align-items: center;
   border: none;
   background-color: unset;
+  color: var(--flows-basicsV2-fg-default);
 
+  font-family: var(--flows-basicsV2-font-family);
+  -webkit-font-smoothing: antialiased;
   font-size: var(--flows-basicsV2-base-font-size);
   line-height: var(--flows-basicsV2-base-line-height);
   font-weight: var(--flows-basicsV2-title-font-weight);
+}
+
+.flows_basicsV2_floating_checklist_item_expand_button:focus-visible {
+  /* Inside, because the item clips everything around the button */
+  outline-offset: -2px;
+  border-radius: var(--flows-basicsV2-borderRadius-m);
 }
 
 .flows_basicsV2_floating_checklist_item_expand_button[data-expanded="false"]:hover {
@@ -177,6 +187,7 @@
 
 .flows_basicsV2_floating_checklist_item_buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--flows-basicsV2-size-s);
 }
 

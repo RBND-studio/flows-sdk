@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 
 interface Props {
   className?: string;
@@ -16,7 +17,8 @@ export const Chevron16 = (props: Props): TemplateResult => {
       xmlns="http://www.w3.org/2000/svg"
       fill="currentColor"
       aria-hidden=${props["aria-hidden"]}
-      data-open=${props["data-open"]}
+      data-open=${ifDefined(props["data-open"])}
+      data-expanded=${ifDefined(props["data-expanded"])}
       class=${props.className}
     >
       <path

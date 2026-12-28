@@ -1,4 +1,4 @@
-import type { SingleChoiceQuestion } from "@flows/shared";
+import { moveRadioFocus, type SingleChoiceQuestion } from "@flows/shared";
 import { html } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { IQuestionContext } from "./question-context";
@@ -30,6 +30,9 @@ export const SingleChoiceInput = ({
   return html`<div
     class="flows_basicsV2_survey_popover_option_list"
     role="radiogroup"
+    @keydown=${(event: KeyboardEvent) => {
+      moveRadioFocus(event.currentTarget as HTMLElement, event);
+    }}
     aria-labelledby=${legendId}
     aria-describedby=${descriptionId}
   >

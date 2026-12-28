@@ -9,14 +9,22 @@ export const tooltipScrollPositionToScrollLogicalPosition = (
   if (scrollPosition === "nearest") return "nearest";
 };
 
+/**
+ * Chromium scrolls for up to 1.5 seconds, and a busy page needs longer. A target without a box, like
+ * in a closed menu, never gets into view.
+ */
+const SCROLL_TIMEOUT = 3000;
+
 export const tooltipScrollToTarget = ({
   blockScrollPosition,
   reference,
   onTargetInView,
+  onTimeout,
 }: {
   reference: Element;
   blockScrollPosition: ScrollLogicalPosition;
   onTargetInView: () => void;
+  onTimeout: () => void;
 }): (() => void) => {
   const scrollTargetClassName = "flows_basicsV2_tooltip_scroll_target";
   reference.classList.add(scrollTargetClassName);
@@ -25,7 +33,10 @@ export const tooltipScrollToTarget = ({
     block: blockScrollPosition,
   });
 
+  const timeout = setTimeout(onTimeout, SCROLL_TIMEOUT);
+
   const cleanup = () => {
+    clearTimeout(timeout);
     observer.disconnect();
     reference.classList.remove(scrollTargetClassName);
   };

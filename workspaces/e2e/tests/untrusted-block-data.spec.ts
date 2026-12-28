@@ -1,5 +1,6 @@
 import type { Block, TourTriggerExpression } from "@flows/shared";
 import type { Page } from "@playwright/test";
+import { CHECKLIST, CHECKLIST_WIDGET, getState, openState } from "./component-states";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import {
@@ -57,7 +58,7 @@ const expectHealthyPage = async (page: Page, errors: string[]): Promise<void> =>
   expect(errors).toEqual([]);
 };
 
-const run = (packageName: string) => {
+const run = (packageName: "js" | "react") => {
   test(`${packageName} - invalid page targeting regex doesn't break the page`, async ({ page }) => {
     const errors = collectPageErrors(page);
     await mockBlocksEndpoint(page, [
@@ -297,6 +298,23 @@ const run = (packageName: string) => {
     await page.goto(`/${packageName}.html`);
     await expect(page.locator(".flows_basicsV2_modal_modal")).toHaveCount(2);
     await expectHealthyPage(page, errors);
+  });
+
+  test(`${packageName} - block data can't run as code when the checklist closes`, async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    const state = getState("checklist, items");
+    const code = "document.title = 'executed'";
+    const blocks = state.blocks.map((block) => ({
+      ...block,
+      data: { ...block.data, handleClose: code, finishClosing: code },
+    }));
+    await openState(page, packageName, { ...state, blocks });
+    await page.locator(CHECKLIST_WIDGET).click();
+    await expect(page.locator(CHECKLIST)).toHaveCount(0);
+    await expect(page).not.toHaveTitle("executed");
+    expect(errors).toEqual([]);
   });
 
   // A custom component can reuse the type name of a built-in one and send data of any shape

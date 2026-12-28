@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { getBlock, getSurvey, mockBlocksEndpoint } from "./utils";
+import { getBlock, getSurvey, mockBlocksEndpoint, waitForAnimations } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -294,7 +294,10 @@ const runAllowlist = (packageName: string) => {
     expect(errors).toEqual([]);
   });
 
-  test(`${packageName} - crafted HTML doesn't break the none allowlist`, async ({ page }) => {
+  test(`${packageName} - crafted HTML doesn't break the none allowlist`, async ({
+    page,
+    browserName,
+  }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const bodies = [
@@ -302,17 +305,19 @@ const runAllowlist = (packageName: string) => {
       '<p>Safe text</p><img name="body"><img name="body">',
       // Replaces `childNodes` of the form with a list that holds the parent of the form
       '<p>Safe text</p><fieldset name="childNodes" form="f"><fieldset name="childNodes" form="f"></fieldset><form id="f">Form</form></fieldset>',
-      // Chrome doesn't limit the depth of this nesting
-      `<p>Safe text</p>${"<a><div>".repeat(10_000)}`,
+      // Chrome doesn't limit the depth of this nesting. Without a limit in the SDK, more levels would
+      // overflow the stack, but Chrome needs seconds to parse that many.
+      `<p>Safe text</p>${"<a><div>".repeat(1200)}Deep text`,
     ];
     await mockBlocksEndpoint(
       page,
       bodies.map((body) => getModal({ body })),
     );
     await page.goto(`/${packageName}.html?htmlAllowlist=none`);
-    await expect(page.locator(".flows_basicsV2_modal_modal").getByText("Safe text")).toHaveCount(
-      bodies.length,
-    );
+    const modals = page.locator(".flows_basicsV2_modal_modal");
+    await expect(modals.getByText("Safe text")).toHaveCount(bodies.length);
+    // Other browsers put it at level 512, above the limit of the SDK
+    await expect(modals.getByText("Deep text")).toHaveCount(browserName === "chromium" ? 0 : 1);
     expect(errors).toEqual([]);
   });
 
@@ -771,7 +776,7 @@ const HTML_COMPONENTS: HtmlComponent[] = [
       },
     ],
   },
-  // Last, because a click outside the hint closes it in React
+  // Last, because a click outside the hint closes it
   {
     name: "hint",
     getBlock: (html) =>
@@ -793,23 +798,6 @@ const clickAll = async (page: Page, selector: string, count: number): Promise<vo
   await buttons.evaluateAll((elements) => {
     for (const element of elements) (element as HTMLElement).click();
   });
-};
-
-// A slow machine can start an animation long after the click that causes it
-const waitForAnimations = async (page: Page): Promise<void> => {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter(
-              ({ playState, effect }) =>
-                playState !== "finished" && effect?.getTiming().iterations !== Infinity,
-            ).length,
-      ),
-    )
-    .toBe(0);
 };
 
 for (const packageName of ["js-components", "react-components"]) {

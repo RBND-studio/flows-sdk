@@ -6,12 +6,14 @@ import {
   type ModalPosition,
   type ModalSize,
 } from "@flows/shared";
-import { LitElement } from "lit";
+import { html, LitElement, type TemplateResult } from "lit";
 import { property } from "lit/decorators.js";
-import { BaseModal } from "../internal-components/base-modal";
+import { defineBaseModal } from "../internal-components/base-modal";
 import { Dots } from "../internal-components/dots";
 
 export type ModalProps = TourComponentProps<TourModalProps>;
+
+defineBaseModal();
 
 class Modal extends LitElement implements ModalProps {
   @property({ type: String })
@@ -56,7 +58,7 @@ class Modal extends LitElement implements ModalProps {
     return this;
   }
 
-  render(): unknown {
+  render(): TemplateResult {
     const dots = !this.hideProgress
       ? Dots({
           count: this.__flows.tourVisibleStepCount ?? 0,
@@ -64,18 +66,19 @@ class Modal extends LitElement implements ModalProps {
         })
       : undefined;
 
-    return BaseModal({
-      title: this.title,
-      body: this.body,
-      primaryButton: this.primaryButton,
-      secondaryButton: this.secondaryButton,
-      overlay: !this.hideOverlay,
-      position: this.position,
-      size: this.size,
-      onClose: this.dismissible ? this.cancel : undefined,
-      dots,
-      showBranding: this.__flows.freeOrg,
-    });
+    return html`<flows-base-modal
+      .stepId=${this.__flows.id}
+      .title=${this.title}
+      .body=${this.body}
+      .overlay=${!this.hideOverlay}
+      .position=${this.position}
+      .size=${this.size}
+      .onClose=${this.dismissible ? this.cancel : undefined}
+      .primaryButton=${this.primaryButton}
+      .secondaryButton=${this.secondaryButton}
+      .dots=${dots}
+      .showBranding=${this.__flows.freeOrg}
+    ></flows-base-modal>`;
   }
 }
 

@@ -1,4 +1,8 @@
-import { type StateMemory, type ChecklistItem as ChecklistItemType } from "@flows/shared";
+import {
+  type StateMemory,
+  type ChecklistItem as ChecklistItemType,
+  trackContentHeight,
+} from "@flows/shared";
 import { type FC, type ReactNode, useCallback, useEffect, useRef } from "react";
 import { sanitizeHtml } from "../../lib/sanitize-html";
 import { Text } from "../../internal-components/text";
@@ -10,7 +14,7 @@ type Props = ChecklistItemType & {
   index: number;
   expanded: boolean;
   toggleExpanded: (index: number) => void;
-  onNonManualButtonClick: () => void;
+  onButtonClick: () => void;
 };
 
 const getIsManualTrigger = (completed: StateMemory): boolean => {
@@ -20,7 +24,7 @@ const getIsManualTrigger = (completed: StateMemory): boolean => {
 };
 
 export const ChecklistItem: FC<Props> = (props) => {
-  const { onNonManualButtonClick, toggleExpanded } = props;
+  const { onButtonClick, toggleExpanded } = props;
 
   const handleToggleExpanded = useCallback(() => {
     toggleExpanded(props.index);
@@ -28,27 +32,14 @@ export const ChecklistItem: FC<Props> = (props) => {
 
   const expandRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (expandRef.current) {
-      expandRef.current.style.setProperty(
-        "--flows-content-height",
-        `${expandRef.current.scrollHeight}px`,
-      );
-    }
+    if (expandRef.current) return trackContentHeight([expandRef.current]);
   }, []);
 
-  const handleButtonClick = useCallback(() => {
-    if (!getIsManualTrigger(props.completed)) {
-      onNonManualButtonClick();
-    }
-  }, [onNonManualButtonClick, props.completed]);
-
   const handlePrimaryButtonClick = useCallback(() => {
-    // Complete the item if it's manual trigger only
-    if (getIsManualTrigger(props.completed)) {
-      props.completed.setValue(true);
-    }
-    handleButtonClick();
-  }, [handleButtonClick, props.completed]);
+    // Completes the item and keeps the checklist open, so the user sees the progress
+    if (getIsManualTrigger(props.completed)) props.completed.setValue(true);
+    else onButtonClick();
+  }, [onButtonClick, props.completed]);
 
   return (
     <div
@@ -101,7 +92,7 @@ export const ChecklistItem: FC<Props> = (props) => {
               {props.secondaryButton ? (
                 <ActionButton
                   action={props.secondaryButton}
-                  onClick={onNonManualButtonClick}
+                  onClick={onButtonClick}
                   variant="secondary"
                   size="small"
                 />

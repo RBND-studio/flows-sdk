@@ -1,7 +1,7 @@
 import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { type Action, log, type TooltipPlacement } from "@flows/shared";
 import { html, LitElement, type PropertyValues, type TemplateResult } from "lit";
-import { property, query, queryAll, state } from "lit/decorators.js";
+import { property, query, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { Close16 } from "../icons/close-16";
@@ -50,30 +50,41 @@ class BaseHint extends LitElement {
   private accessor _tooltipClosing = false;
 
   private _closeTimeout: number | null = null;
-  handleClick(): void {
-    if (!this._open || this._tooltipClosing) {
-      this._open = true;
-      this._tooltipClosing = false;
-      window.clearTimeout(this._closeTimeout ?? undefined);
-      this._closeTimeout = null;
-    } else {
-      this._tooltipClosing = true;
-      this._closeTimeout = window.setTimeout(() => {
-        this._open = false;
-        this._tooltipClosing = false;
-        this._closeTimeout = null;
-      }, CLOSE_TIMEOUT);
-    }
+  handleClose(): void {
+    if (!this._open || this._tooltipClosing) return;
+    this._tooltipClosing = true;
+    this._closeTimeout = window.setTimeout(() => {
+      this.finishClosing();
+    }, CLOSE_TIMEOUT);
   }
+  finishClosing(): void {
+    if (this._closeTimeout === null) return;
+    window.clearTimeout(this._closeTimeout);
+    this._closeTimeout = null;
+    this._open = false;
+    this._tooltipClosing = false;
+  }
+  handleOpen(): void {
+    this._open = true;
+    this._tooltipClosing = false;
+    window.clearTimeout(this._closeTimeout ?? undefined);
+    this._closeTimeout = null;
+  }
+  handleClick(): void {
+    if (this._open && !this._tooltipClosing) this.handleClose();
+    else this.handleOpen();
+  }
+  handleWindowClick = (event: MouseEvent): void => {
+    const target = event.target as Node;
+    if (!this.tooltip || !target.isConnected) return;
+    if (!this.tooltip.contains(target) && !this.target.contains(target)) this.handleClose();
+  };
 
   @query(".flows_basicsV2_hint_hotspot")
   target: HTMLElement;
 
   @query(".flows_basicsV2_tooltip_tooltip")
   tooltip?: HTMLElement;
-
-  @queryAll(".flows_basicsV2_tooltip_arrow")
-  arrows: [HTMLElement, HTMLElement];
 
   @state()
   private _reference: Element | null = null;
@@ -82,66 +93,74 @@ class BaseHint extends LitElement {
   tooltipAutoUpdateCleanup: (() => void) | null = null;
   observerCleanup: (() => void) | null = null;
 
-  connectedCallback(): void {
-    super.connectedCallback();
-
+  observeTarget(): void {
+    this.observerCleanup?.();
     this.observerCleanup = observeQuerySelector(this.targetElement, (el) => {
-      const isEqual = this._reference === el;
-      if (isEqual) return;
-
-      const oldReference = this._reference;
-      oldReference?.removeAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE);
-
+      if (this._reference === el) return;
+      this._reference?.removeAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE);
       this._reference = el;
       this._reference?.setAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE, "true");
     });
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+
+    // Marks the target again when the element is moved in the page
+    this._reference = null;
+    this.observeTarget();
+    window.addEventListener("click", this.handleWindowClick);
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
     this._reference?.removeAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE);
 
+    window.removeEventListener("click", this.handleWindowClick);
+    this.finishClosing();
     this.targetAutoUpdateCleanup?.();
     this.tooltipAutoUpdateCleanup?.();
     this.observerCleanup?.();
+  }
+
+  willUpdate(changedProperties: PropertyValues): void {
+    if (this.hasUpdated && changedProperties.has("targetElement")) this.observeTarget();
   }
 
   firstUpdated(_changedProperties: PropertyValues): void {
     if (!this.targetElement) {
       log.error("Cannot render Hint without target element");
     }
+  }
 
-    const reference = this._reference;
-    if (!reference) return;
+  updated(_changedProperties: PropertyValues): void {
+    this.targetAutoUpdateCleanup?.();
+    this.targetAutoUpdateCleanup = null;
+    this.tooltipAutoUpdateCleanup?.();
+    this.tooltipAutoUpdateCleanup = null;
+
+    const { _reference: reference, target, tooltip } = this;
+    if (!this.isConnected || !reference) return;
 
     this.targetAutoUpdateCleanup = autoUpdate(
       reference,
-      this.target,
+      target,
       () =>
         void updateTargetButton({
           reference,
-          el: this.target,
+          el: target,
+          placement: this.placement,
           offsetX: this.offsetX,
           offsetY: this.offsetY,
         }),
       { animationFrame: true },
     );
-  }
 
-  updated(_changedProperties: PropertyValues): void {
-    const reference = this.target;
-    const tooltip = this.tooltip;
     if (!tooltip) return;
-
     this.tooltipAutoUpdateCleanup = autoUpdate(
-      reference,
+      target,
       tooltip,
-      () =>
-        void updateTooltip({
-          reference,
-          el: tooltip,
-          placement: this.placement,
-        }),
+      () => void updateTooltip({ reference: target, el: tooltip }),
       { animationFrame: true },
     );
   }
@@ -190,8 +209,8 @@ class BaseHint extends LitElement {
                         ${this.dots}
                         ${
                           buttons.length
-                            ? html`<div className="flows_basicsV2_tooltip_buttons_wrapper">
-                                <div className="flows_basicsV2_tooltip_buttons">${buttons}</div>
+                            ? html`<div class="flows_basicsV2_tooltip_buttons_wrapper">
+                                <div class="flows_basicsV2_tooltip_buttons">${buttons}</div>
                               </div>`
                             : null
                         }
@@ -252,14 +271,12 @@ export const updateTargetButton = ({
 export const updateTooltip = ({
   el,
   reference,
-  placement,
 }: {
   reference: Element;
   el: HTMLElement;
-  placement?: TooltipPlacement;
 }): Promise<void> => {
   return computePosition(reference, el, {
-    placement,
+    placement: "bottom",
     middleware: [
       flip({ fallbackPlacements: ["top", "bottom", "left", "right"] }),
       shift({ crossAxis: true, padding: BOUNDARY_PADDING }),
