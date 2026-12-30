@@ -10,6 +10,7 @@ import type {
   Workflow,
 } from "@flows/react";
 import {
+  Block,
   FlowsProvider,
   FlowsSlot,
   getSafeUrl,
@@ -55,6 +56,11 @@ const organizationId = new URLSearchParams(window.location.search).get("organiza
 const enableLinkComponent =
   new URLSearchParams(window.location.search).get("customNavigation") === "true";
 const slotLimit = new URLSearchParams(window.location.search).get("slotLimit");
+const customSlot = new URLSearchParams(window.location.search).get("customSlot") === "true";
+const debugParam = new URLSearchParams(window.location.search).get("debug");
+const debug = debugParam === null ? undefined : debugParam === "true";
+const customDebugShortcut =
+  new URLSearchParams(window.location.search).get("customDebugShortcut") === "true";
 const signatureValue = new URLSearchParams(window.location.search).get("signature") ?? undefined;
 const htmlAllowlistParam = new URLSearchParams(window.location.search).get("htmlAllowlist");
 const htmlAllowlist: HtmlAllowlist | undefined = htmlAllowlistParam?.startsWith("{")
@@ -148,6 +154,17 @@ const SpreadProps: FC<ComponentProps<Record<string, unknown>>> = ({
   ...props
 }) => <div className="spread-props" {...(props as HTMLAttributes<HTMLDivElement>)} />;
 
+const CustomSlot: FC<{ id: string }> = ({ id }) => {
+  const blocks = useCurrentSlotBlocks(id);
+  return (
+    <div className="custom-slot">
+      {blocks.map((block) => (
+        <Block key={block.id} block={block} />
+      ))}
+    </div>
+  );
+};
+
 const Home: FC = () => {
   const floatingBlocks = useCurrentFloatingBlocks();
   const slotBlocks = useCurrentSlotBlocks("my-slot");
@@ -162,11 +179,15 @@ const Home: FC = () => {
       <h1>heading 1</h1>
       <h2 className="age-10">Subtitle</h2>
 
-      <FlowsSlot
-        id="my-slot"
-        limit={slotLimit ? Number(slotLimit) : undefined}
-        placeholder={<p>Slot placeholder</p>}
-      />
+      {customSlot ? (
+        <CustomSlot id="my-slot" />
+      ) : (
+        <FlowsSlot
+          id="my-slot"
+          limit={slotLimit ? Number(slotLimit) : undefined}
+          placeholder={<p>Slot placeholder</p>}
+        />
+      )}
 
       {!noCurrentBlocks && <p className="current-blocks">{JSON.stringify(floatingBlocks)}</p>}
       {!noCurrentBlocks && <p className="current-slot-blocks">{JSON.stringify(slotBlocks)}</p>}
@@ -237,6 +258,8 @@ const App: FC = () => {
         LinkComponent={enableLinkComponent ? LinkComponent : undefined}
         htmlAllowlist={htmlAllowlist}
         allowedLinkDomains={allowedLinkDomains}
+        debug={debug}
+        onDebugShortcut={customDebugShortcut ? (event) => event.key === "F2" : undefined}
       >
         <Routes>
           <Route index element={<Home />} />

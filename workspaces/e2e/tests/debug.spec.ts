@@ -1,5 +1,6 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { mockBlocksEndpoint } from "./utils";
+import { getBlock, mockBlocksEndpoint } from "./utils";
 import { randomUUID } from "node:crypto";
 
 test.beforeEach(async ({ page }) => {
@@ -10,6 +11,47 @@ test.beforeEach(async ({ page }) => {
 });
 
 const organizationId = randomUUID();
+
+const CUSTOMER_ORIGIN = "https://app.example.com";
+
+/** Serves the test app from `CUSTOMER_ORIGIN`, as if a customer had deployed it there. */
+const serveFromCustomerOrigin = async (page: Page): Promise<void> => {
+  await page.route(`${CUSTOMER_ORIGIN}/**`, async (route) => {
+    const { pathname, search } = new URL(route.request().url());
+    // Not `route.fetch`: in Firefox it sends the original host, which `vite preview` refuses
+    await route.fulfill({ response: await page.request.get(pathname + search) });
+  });
+};
+
+/** Opens the page and waits for a block, so the SDK has decided whether to show the panel. */
+const gotoAndWaitForCard = async (page: Page, url: string): Promise<void> => {
+  await mockBlocksEndpoint(page, [
+    getBlock({
+      componentType: "Card",
+      data: { text: "Loaded" },
+      slottable: true,
+      slotId: "my-slot",
+    }),
+  ]);
+  await page.goto(url);
+  await expect(page.getByText("Loaded", { exact: true })).toBeVisible();
+};
+
+/** The SDK picks the keys by the user agent, which doesn't have to match the system of the test. */
+const pressDefaultShortcut = async (page: Page): Promise<void> => {
+  const isMac = await page.evaluate(() => navigator.userAgent.includes("Mac"));
+  await page.keyboard.press(`${isMac ? "Meta" : "Control"}+Alt+Shift+F`);
+};
+
+/**
+ * The panel loads in a separate chunk, so a check that it's hidden can pass before it appears. The
+ * shortcut switches the panel, so it opens only if the panel was off.
+ */
+const expectPanelToBeOff = async (page: Page): Promise<void> => {
+  await expect(page.locator(".flows-debug")).toBeHidden();
+  await pressDefaultShortcut(page);
+  await expect(page.locator(".flows-debug-popover")).toBeVisible();
+};
 
 const run = (packageName: string) => {
   test(`${packageName} - should show debug panel`, async ({ page }) => {
@@ -107,6 +149,94 @@ const run = (packageName: string) => {
       `https://app.flows.sh/org/${organizationId}`,
     );
   });
+
+  test(`${packageName} - should be off by default outside localhost`, async ({ page }) => {
+    await serveFromCustomerOrigin(page);
+    await gotoAndWaitForCard(page, `${CUSTOMER_ORIGIN}/${packageName}.html`);
+    await expectPanelToBeOff(page);
+  });
+
+  test(`${packageName} - should show the panel outside localhost with debug enabled`, async ({
+    page,
+  }) => {
+    await serveFromCustomerOrigin(page);
+    await gotoAndWaitForCard(page, `${CUSTOMER_ORIGIN}/${packageName}.html?debug=true`);
+    await expect(page.locator(".flows-debug-menu")).toBeVisible();
+    await expect(page.locator(".flows-debug-popover")).toBeHidden();
+  });
+
+  test(`${packageName} - should be off on localhost with debug disabled`, async ({ page }) => {
+    await gotoAndWaitForCard(page, `/${packageName}.html?debug=false`);
+    await expectPanelToBeOff(page);
+  });
+
+  test(`${packageName} - should open and close the panel with the default shortcut`, async ({
+    page,
+  }) => {
+    await gotoAndWaitForCard(page, `/${packageName}.html`);
+    await expect(page.locator(".flows-debug-menu")).toBeVisible();
+
+    await pressDefaultShortcut(page);
+    await expect(page.locator(".flows-debug")).toBeHidden();
+
+    await pressDefaultShortcut(page);
+    await expect(page.locator(".flows-debug-popover")).toBeVisible();
+  });
+
+  test(`${packageName} - should remember in the tab that the shortcut closed the panel`, async ({
+    page,
+  }) => {
+    await gotoAndWaitForCard(page, `/${packageName}.html`);
+    await expect(page.locator(".flows-debug-menu")).toBeVisible();
+    await pressDefaultShortcut(page);
+    await expect(page.locator(".flows-debug")).toBeHidden();
+
+    await gotoAndWaitForCard(page, `/${packageName}.html`);
+    await expectPanelToBeOff(page);
+  });
+
+  test(`${packageName} - should replace the default shortcut with a custom one`, async ({
+    page,
+  }) => {
+    await gotoAndWaitForCard(page, `/${packageName}.html?debug=false&customDebugShortcut=true`);
+
+    // If the default shortcut still opened the panel, the custom one would close it
+    await pressDefaultShortcut(page);
+    await page.keyboard.press("F2");
+    await expect(page.locator(".flows-debug-popover")).toBeVisible();
+
+    await page.keyboard.press("F2");
+    await expect(page.locator(".flows-debug")).toBeHidden();
+  });
+
+  for (const { presses, panels } of [
+    { presses: 2, panels: 0 },
+    { presses: 3, panels: 1 },
+  ])
+    test(`${packageName} - should show ${panels} panels after ${presses} shortcuts while it is loading`, async ({
+      page,
+    }) => {
+      let panelUrl = "";
+      let loadPanel = (): void => {};
+      const canLoad = new Promise<void>((resolve) => {
+        loadPanel = resolve;
+      });
+      await page.route(/\/debug-panel[^/]*\.js$/, async (route) => {
+        panelUrl = route.request().url();
+        await canLoad;
+        await route.continue();
+      });
+      await gotoAndWaitForCard(page, `/${packageName}.html?debug=false&customDebugShortcut=true`);
+
+      const panelRequest = page.waitForRequest(/\/debug-panel[^/]*\.js$/);
+      await page.keyboard.press("F2");
+      await panelRequest;
+      for (let press = 1; press < presses; press++) await page.keyboard.press("F2");
+      loadPanel();
+      // Resolves after the import in the SDK, because the browser loads a module only once
+      await page.evaluate(`import(${JSON.stringify(panelUrl)}).then(() => {})`);
+      await expect(page.locator(".flows-debug")).toHaveCount(panels);
+    });
 };
 
 run("js");

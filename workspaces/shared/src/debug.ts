@@ -1,4 +1,6 @@
-export const localhostRegex = /^https?:\/\/localhost/;
+import { getStorageItem } from "./storage";
+
+export const localhostRegex = /^https?:\/\/localhost(?::\d+)?$/;
 export const uuidV4Regex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const booleanToString = (value: unknown): "true" | "false" =>
   Boolean(value).toString() as "true" | "false";
@@ -14,7 +16,7 @@ export const debugPanelPositionOptions: { value: DebugPanelPosition; label: stri
   { value: "bottom-right", label: "Bottom Right" },
 ];
 export const getDefaultDebugPanelPosition = (): DebugPanelPosition => {
-  const lsValue = localStorage.getItem(debugPanelPositionLocalStorageKey);
+  const lsValue = getStorageItem("localStorage", debugPanelPositionLocalStorageKey);
   if (debugPanelPositionOptions.some((option) => option.value === lsValue)) {
     return lsValue as DebugPanelPosition;
   }
@@ -51,7 +53,7 @@ export const t = {
 
 export const getDefaultDebugEnabled = (forced?: boolean): boolean => {
   if (typeof forced !== "undefined") return forced;
-  const sessionValue = sessionStorage.getItem(debugEnabledSessionStorageKey);
+  const sessionValue = getStorageItem("sessionStorage", debugEnabledSessionStorageKey);
   if (sessionValue) {
     return sessionValue === "true";
   }
@@ -72,5 +74,8 @@ export const isMacLike = (): boolean => {
 };
 export const isDebugShortcut = (e: KeyboardEvent): boolean => {
   const cmdOrCtrl = isMacLike() ? e.metaKey : e.ctrlKey;
-  return cmdOrCtrl && e.shiftKey && e.altKey && e.key.toLowerCase() === "f";
+  if (!cmdOrCtrl || !e.shiftKey || !e.altKey) return false;
+  // On most Mac layouts Option changes the key to a special character, like Ï for F
+  const isLetter = /^[a-z]$/i.test(e.key);
+  return isLetter ? e.key.toLowerCase() === "f" : e.code === "KeyF";
 };

@@ -1,7 +1,9 @@
 import {
   type ComponentProps,
   type FloatingChecklistProps as LibraryFloatingChecklistProps,
+  getStorageItem,
   omitReactReservedProps,
+  setStorageItem,
 } from "@flows/shared";
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sanitizeHtml } from "../../lib/sanitize-html";
@@ -38,7 +40,7 @@ const FloatingChecklist: FC<FloatingChecklistProps> = (props) => {
     // oxlint-disable-next-line react/set-state-in-effect
     setFirstRender(false);
 
-    const storedValue = window.sessionStorage.getItem(sessionStorageOpenKey);
+    const storedValue = getStorageItem("sessionStorage", sessionStorageOpenKey);
     if (storedValue !== null) {
       setChecklistOpen(storedValue === "true");
     } else {
@@ -48,7 +50,7 @@ const FloatingChecklist: FC<FloatingChecklistProps> = (props) => {
   // Store open state in session storage
   useEffect(() => {
     if (firstRender) return;
-    window.sessionStorage.setItem(sessionStorageOpenKey, String(checklistOpen));
+    setStorageItem("sessionStorage", sessionStorageOpenKey, String(checklistOpen));
   }, [checklistOpen, firstRender, sessionStorageOpenKey]);
 
   const prevItems = usePrevious(props.items);

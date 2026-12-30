@@ -18,6 +18,7 @@ export * from "./log";
 export * from "./matchers";
 export * from "./pathname";
 export * from "./sanitize-html";
+export * from "./storage";
 export * from "./survey";
 export * from "./template";
 export * from "./tour";

@@ -4,6 +4,7 @@ import {
   getDefaultDebugEnabled,
   isDebugShortcut,
   log,
+  setStorageItem,
 } from "@flows/shared";
 import { ErrorBoundary } from "../error-boundary";
 import { type DebugPanelProps } from "./debug-panel";
@@ -39,7 +40,7 @@ const DebugInner: FC<Props> = ({ enabled: forceEnabled, onDebugKeydown, ...props
       if (shortcutMatcher(e)) {
         setDebugState((prev) => {
           const newValue = !prev.enabled;
-          sessionStorage.setItem(debugEnabledSessionStorageKey, String(newValue));
+          setStorageItem("sessionStorage", debugEnabledSessionStorageKey, String(newValue));
 
           // Info log for user feedback
           if (newValue) log.info(`Debug mode enabled`);
