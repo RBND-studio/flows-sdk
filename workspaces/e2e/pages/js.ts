@@ -52,6 +52,10 @@ const noCurrentBlocks =
 const language = new URLSearchParams(window.location.search).get("language") as LanguageOption;
 const organizationId = new URLSearchParams(window.location.search).get("organizationId");
 const slotLimit = new URLSearchParams(window.location.search).get("slotLimit");
+const debugParam = new URLSearchParams(window.location.search).get("debug");
+const debug = debugParam === null ? undefined : debugParam === "true";
+const customDebugShortcut =
+  new URLSearchParams(window.location.search).get("customDebugShortcut") === "true";
 const enableOnNavigate =
   new URLSearchParams(window.location.search).get("customNavigation") === "true";
 const signature = new URLSearchParams(window.location.search).get("signature") ?? undefined;
@@ -199,6 +203,8 @@ init({
   onNavigate: enableOnNavigate ? onNavigate : undefined,
   htmlAllowlist,
   allowedLinkDomains,
+  debug,
+  onDebugShortcut: customDebugShortcut ? (event) => event.key === "F2" : undefined,
 });
 
 const components = {

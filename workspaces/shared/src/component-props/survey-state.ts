@@ -1,4 +1,5 @@
 import { debounce } from "es-toolkit";
+import { getStorageItem, removeStorageItem, setStorageItem } from "../storage";
 
 export type QuestionState = {
   textResponse?: string;
@@ -64,7 +65,8 @@ export class SurveyState {
       questionIndex: this.questionIndex,
       questions: this.questions,
     };
-    sessionStorage.setItem(
+    setStorageItem(
+      "sessionStorage",
       SurveyState.getSessionStorageKey(this.blockStateId),
       JSON.stringify(data),
     );
@@ -90,7 +92,10 @@ export class SurveyState {
       return existingState;
     }
 
-    const persistedState = sessionStorage.getItem(SurveyState.getSessionStorageKey(blockStateId));
+    const persistedState = getStorageItem(
+      "sessionStorage",
+      SurveyState.getSessionStorageKey(blockStateId),
+    );
     try {
       if (!persistedState) throw new Error();
       const parsedState = JSON.parse(persistedState) as PersistedSurveyState;
@@ -108,6 +113,6 @@ export class SurveyState {
   deleteInstance(): void {
     this.debouncedSaveToSessionStorage.cancel();
     SurveyState.instancesByBlockStateId.delete(this.blockStateId);
-    sessionStorage.removeItem(SurveyState.getSessionStorageKey(this.blockStateId));
+    removeStorageItem("sessionStorage", SurveyState.getSessionStorageKey(this.blockStateId));
   }
 }

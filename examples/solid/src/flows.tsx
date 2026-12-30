@@ -37,7 +37,7 @@ export const Flows = () => {
         title: "",
         body: "",
         close: () => {},
-        __flows: { id: "", workflowId: "" },
+        __flows: { id: "", workflowId: "", freeOrg: false },
       },
       SolidBanner,
     );
@@ -50,7 +50,7 @@ export const Flows = () => {
         previous: () => {},
         continue: () => {},
         cancel: () => {},
-        __flows: { id: "", workflowId: "" },
+        __flows: { id: "", workflowId: "", freeOrg: false },
       },
       SolidTourBanner,
     );

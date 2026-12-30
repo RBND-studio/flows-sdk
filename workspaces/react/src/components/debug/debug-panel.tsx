@@ -7,6 +7,7 @@ import {
   debugPanelPositionLocalStorageKey,
   getDefaultDebugPanelPosition,
   type PanelPage,
+  setStorageItem,
   t,
   type UserProperties,
   uuidV4Regex,
@@ -72,7 +73,7 @@ const DebugPanel: FC<DebugPanelProps> = ({
   const [position, setPosition] = useState<DebugPanelPosition>(getDefaultDebugPanelPosition());
   const handleChangePosition = useCallback((value: DebugPanelPosition): void => {
     setPosition(value);
-    localStorage.setItem(debugPanelPositionLocalStorageKey, value);
+    setStorageItem("localStorage", debugPanelPositionLocalStorageKey, value);
   }, []);
 
   const pathname = usePathname();

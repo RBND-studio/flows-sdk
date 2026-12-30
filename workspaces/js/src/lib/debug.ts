@@ -3,6 +3,7 @@ import {
   getDefaultDebugEnabled,
   isDebugShortcut,
   log,
+  setStorageItem,
 } from "@flows/shared";
 import { effect, signal } from "@preact/signals-core";
 import { type DebugPanel } from "../debug/debug-panel";
@@ -22,6 +23,9 @@ const openDebugPanel = async (): Promise<void> => {
 
   try {
     const { DebugPanel } = await import("../debug/debug-panel");
+    // While the module was loading, the panel can be turned off or another call can add it
+    if (!debugPanelOpen.value.enabled || document.querySelector(tagName)) return;
+
     if (!customElements.get(tagName)) {
       customElements.define(tagName, DebugPanel);
     }
@@ -58,7 +62,7 @@ export const createKeydownDebugListener =
     const shortcutMatcher = onDebugKeydown ?? isDebugShortcut;
     if (shortcutMatcher(e)) {
       const newValue = !debugPanelOpen.value.enabled;
-      sessionStorage.setItem(debugEnabledSessionStorageKey, String(newValue));
+      setStorageItem("sessionStorage", debugEnabledSessionStorageKey, String(newValue));
 
       // Info log for user feedback
       if (newValue) log.info(`Debug mode enabled`);

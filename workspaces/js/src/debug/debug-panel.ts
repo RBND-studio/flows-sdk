@@ -8,6 +8,7 @@ import {
   debugPanelPositionLocalStorageKey,
   getDefaultDebugPanelPosition,
   type PanelPage,
+  setStorageItem,
   t,
   uuidV4Regex,
 } from "@flows/shared";
@@ -47,7 +48,7 @@ export class DebugPanel extends SignalWatcher(LitElement) {
 
   private _handlePositionChange(value: DebugPanelPosition): void {
     this._position = value;
-    localStorage.setItem(debugPanelPositionLocalStorageKey, value);
+    setStorageItem("localStorage", debugPanelPositionLocalStorageKey, value);
   }
 
   private _handlePageChange(page?: PanelPage): void {

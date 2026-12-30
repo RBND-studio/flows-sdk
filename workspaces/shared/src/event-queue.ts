@@ -1,6 +1,7 @@
 import type { ApiContext } from "./api";
 import { getApi, type EventRequest } from "./api";
 import { log } from "./log";
+import { getStorageItem, setStorageItem } from "./storage";
 import type { CustomFetch } from "./types";
 
 const LOCAL_STORAGE_KEY = "flows-events-queue";
@@ -19,12 +20,15 @@ export const enqueueEvent = ({
   customFetch,
   ...serializableData
 }: EnqueueEventProps): Promise<void> => {
+  // On a server the queue in memory would be shared by all users
+  if (typeof window === "undefined") return Promise.resolve();
+
   const eventWithId: EventQueueItem = {
     id: crypto.randomUUID(),
     ...serializableData,
   };
 
-  addToLocalStorageQueue(eventWithId);
+  addToQueue(eventWithId);
 
   return sendEvents(customFetch);
 };
@@ -48,13 +52,13 @@ export const sendEvents = async (customFetch?: CustomFetch): Promise<void> => {
   isSending = true;
 
   try {
-    const queue = getLocalStorageQueue();
+    const queue = getQueue();
 
     for (const item of queue) {
       await getApi({ ...item.apiContext, customFetch })
         .sendEvent(item.event)
         .then(() => {
-          removeFromLocalStorageQueue(item.id);
+          removeFromQueue(item.id);
         })
         .catch((err) => {
           log.error("Failed to send event, will retry later", err);
@@ -67,7 +71,7 @@ export const sendEvents = async (customFetch?: CustomFetch): Promise<void> => {
       hasPendingRun = false;
       void sendEvents(customFetch);
     } else {
-      if (getLocalStorageQueue().length > 0) {
+      if (getQueue().length > 0) {
         if (retryInterval === undefined) {
           retryInterval = setInterval(() => {
             void sendEvents(customFetch);
@@ -81,33 +85,30 @@ export const sendEvents = async (customFetch?: CustomFetch): Promise<void> => {
   }
 };
 
-const removeFromLocalStorageQueue = (id: string): void => {
-  setLocalStorageQueue((previousValue) => previousValue.filter((item) => item.id !== id));
+// Events that can't be stored, because the browser blocks the storage or it's full. They are sent
+// like the others, but don't survive a page load.
+let memoryQueue: EventQueueItem[] = [];
+
+const getQueue = (): EventQueueItem[] => [...getStoredQueue(), ...memoryQueue];
+
+const addToQueue = (data: EventQueueItem): void => {
+  if (!storeQueue([...getStoredQueue(), data])) memoryQueue.push(data);
 };
 
-const addToLocalStorageQueue = (data: EventQueueItem): void => {
-  setLocalStorageQueue((previousValue) => [...previousValue, data]);
+const removeFromQueue = (id: string): void => {
+  memoryQueue = memoryQueue.filter((item) => item.id !== id);
+  storeQueue(getStoredQueue().filter((item) => item.id !== id));
 };
 
-const setLocalStorageQueue = (changeFn: (data: EventQueueItem[]) => EventQueueItem[]): void => {
+const storeQueue = (queue: EventQueueItem[]): boolean =>
+  setStorageItem("localStorage", LOCAL_STORAGE_KEY, JSON.stringify(queue));
+
+const getStoredQueue = (): EventQueueItem[] => {
+  const storedValue = getStorageItem("localStorage", LOCAL_STORAGE_KEY);
+  if (!storedValue) return [];
   try {
-    const previousValue = getLocalStorageQueue();
-    const newValue = changeFn(previousValue);
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newValue));
-  } catch (err) {
-    log.error("Failed to set event queue in local storage", err);
-  }
-};
-
-const getLocalStorageQueue = (): EventQueueItem[] => {
-  try {
-    const stringResult = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!stringResult) return [];
-    const result = JSON.parse(stringResult) as EventQueueItem[];
-    if (Array.isArray(result)) {
-      return result;
-    }
-    return [];
+    const result = JSON.parse(storedValue) as EventQueueItem[];
+    return Array.isArray(result) ? result : [];
   } catch (err) {
     log.error("Failed to get event queue from local storage", err);
     return [];

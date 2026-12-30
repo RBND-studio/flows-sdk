@@ -5,6 +5,8 @@ import {
   type ComponentProps,
   type FlowsProperties,
   type FloatingChecklistProps as LibraryFloatingChecklistProps,
+  getStorageItem,
+  setStorageItem,
   trackContentHeight,
 } from "@flows/shared";
 import { sanitizeHtml } from "../../lib/sanitize-html";
@@ -147,7 +149,7 @@ class FloatingChecklist extends LitElement implements FloatingChecklistProps {
     }
 
     // Set initial open state from session storage or defaultOpen prop
-    const storedValue = window.sessionStorage.getItem(this.sessionStorageOpenKey);
+    const storedValue = getStorageItem("sessionStorage", this.sessionStorageOpenKey);
     if (storedValue !== null) {
       this._checklistOpen = storedValue === "true";
     } else {
@@ -163,7 +165,7 @@ class FloatingChecklist extends LitElement implements FloatingChecklistProps {
 
     // Store open state in session storage
     if (changedProperties.has("_checklistOpen")) {
-      window.sessionStorage.setItem(this.sessionStorageOpenKey, String(this._checklistOpen));
+      setStorageItem("sessionStorage", this.sessionStorageOpenKey, String(this._checklistOpen));
     }
 
     if (changedProperties.has("items")) {

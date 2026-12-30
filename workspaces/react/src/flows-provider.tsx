@@ -109,14 +109,14 @@ export interface FlowsProviderProps {
    */
   debug?: boolean;
   /**
-   * Custom keyboard shortcut handler for opening the debug panel.
+   * Custom keyboard shortcut handler for opening and closing the debug panel.
    *
    * By default, the debug panel opens with `Cmd + Option + Shift + F` on Mac or `Ctrl + Alt + Shift + F` on Windows/Linux.
    *
    * Use this function to customize the shortcut or disable it entirely.
    *
    * @param event - The `keydown` keyboard event to evaluate
-   * @returns `true` to open the debug panel, `false` to ignore the shortcut
+   * @returns `true` to open or close the debug panel, `false` to ignore the event
    *
    * @example
    * ```ts
