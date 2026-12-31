@@ -46,7 +46,7 @@
     "@flows/js": "workspace:*",
     "@flows/shared": "workspace:*",
     "@flows/styles": "workspace:*",
-    "@tsdown/css": "^0.23.12",
+    "@tsdown/css": "^0.23.13",
     "@types/node": "^26.6.12",
     "tsdown": "^0.23.12",
     "typescript": "^7.1.2",
