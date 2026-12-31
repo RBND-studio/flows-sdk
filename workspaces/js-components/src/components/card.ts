@@ -6,6 +6,7 @@ import {
 } from "@flows/shared";
 import { LitElement } from "lit";
 import { property } from "lit/decorators.js";
+import { addCloseOnEscape } from "../lib/close-on-escape";
 import { BaseCard } from "../internal-components/base-card";
 
 export type CardProps = ComponentProps<LibraryCardProps>;
@@ -36,6 +37,16 @@ class Card extends LitElement implements CardProps {
   close: () => void;
 
   __flows: FlowsProperties;
+
+  constructor() {
+    super();
+    addCloseOnEscape(this, {
+      getElement: () => this,
+      hasOverlay: () => false,
+      isInline: true,
+      getClose: () => (this.dismissible ? this.close : undefined),
+    });
+  }
 
   createRenderRoot(): this {
     return this;

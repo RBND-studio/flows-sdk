@@ -8,6 +8,7 @@ export * from "./components/checklist";
 export * from "./components/keyboard";
 export * from "./components/modal";
 export * from "./components/overlay";
+export * from "./components/press-hold";
 export * from "./components/tooltip";
 export * from "./debug";
 export * from "./element-props";

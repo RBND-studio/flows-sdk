@@ -11,7 +11,9 @@ import type { TooltipScrollPosition } from "@flows/shared";
 import {
   type Action,
   createOverlayRef,
+  createPressHold,
   isOverlayReplaced,
+  isOverlayShown,
   log,
   positionOverlay,
   type TooltipPlacement,
@@ -26,6 +28,7 @@ import { property, query, queryAll, state } from "lit/decorators.js";
 import { ref } from "lit/directives/ref.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { Close16 } from "../icons/close-16";
+import { addCloseOnEscape } from "../lib/close-on-escape";
 import { observeQuerySelector } from "../lib/query-selector";
 import { ActionButton } from "./action-button";
 import { IconButton } from "./icon-button";
@@ -64,6 +67,9 @@ class BaseTooltip extends LitElement {
     return tooltipScrollPositionToScrollLogicalPosition(this.scrollPosition);
   }
 
+  @query(".flows_basicsV2_tooltip_root")
+  root: HTMLElement | null;
+
   @query(".flows_basicsV2_tooltip_tooltip")
   tooltip: HTMLElement | null;
 
@@ -89,6 +95,25 @@ class BaseTooltip extends LitElement {
   scrollToTargetCleanup: (() => void) | null = null;
   private _isScrollInterrupted = false;
 
+  pressHold = createPressHold(
+    () => this.tooltip,
+    () => {
+      this.resumeUpdate?.();
+      this.requestUpdate();
+    },
+  );
+  pressHoldCleanup: (() => void) | null = null;
+  resumeUpdate: (() => void) | null = null;
+
+  constructor() {
+    super();
+    addCloseOnEscape(this, {
+      getElement: () => this.root,
+      hasOverlay: () => isOverlayShown(this.overlayElement),
+      getClose: () => this.onClose,
+    });
+  }
+
   observeTarget(): void {
     this.observerCleanup?.();
     this.observerCleanup = observeQuerySelector(this.targetElement, (el) => {
@@ -97,6 +122,15 @@ class BaseTooltip extends LitElement {
       this._reference = el;
       this._reference?.setAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE, "true");
     });
+  }
+
+  /** Updates wait until the end of a press on the tooltip. */
+  async scheduleUpdate(): Promise<void> {
+    if (this.pressHold.isActive())
+      await new Promise<void>((resolve) => {
+        this.resumeUpdate = resolve;
+      });
+    await super.scheduleUpdate();
   }
 
   willUpdate(changedProperties: PropertyValues): void {
@@ -145,6 +179,7 @@ class BaseTooltip extends LitElement {
       reference,
       floating,
       () => {
+        if (this.pressHold.isActive()) return;
         if (overlay) positionOverlay(overlay, reference);
         if (tooltip)
           void updateTooltip({
@@ -172,6 +207,8 @@ class BaseTooltip extends LitElement {
     // An element that is moved in the page keeps its target and doesn't scroll to it again
     this._reference?.setAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE, "true");
     this.observeTarget();
+    this.pressHoldCleanup = this.pressHold.connect();
+    this.resumeUpdate?.();
     this.requestUpdate();
   }
   disconnectedCallback(): void {
@@ -183,6 +220,8 @@ class BaseTooltip extends LitElement {
     this.autoUpdateCleanup?.();
     this.observerCleanup?.();
     this.scrollToTargetCleanup?.();
+    // An update that waits stays there, otherwise a removed tooltip would start its next step
+    this.pressHoldCleanup?.();
   }
 
   firstUpdated(_changedProperties: PropertyValues): void {
@@ -209,7 +248,12 @@ class BaseTooltip extends LitElement {
       <div class="flows_basicsV2_tooltip_root">
         ${
           this.overlay
-            ? html`<div class="flows_basicsV2_tooltip_overlay" ${ref(this.overlayRef)}></div>`
+            ? html`<div class="flows_basicsV2_tooltip_overlay" ${ref(this.overlayRef)}>
+                <div class="flows_basicsV2_tooltip_overlay_blocker"></div>
+                <div class="flows_basicsV2_tooltip_overlay_blocker"></div>
+                <div class="flows_basicsV2_tooltip_overlay_blocker"></div>
+                <div class="flows_basicsV2_tooltip_overlay_blocker"></div>
+              </div>`
             : null
         }
         ${isWaiting ? null : this.renderTooltip()}

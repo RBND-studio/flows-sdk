@@ -185,6 +185,60 @@ const run = (packageName: string) => {
     await expect(page.getByText("Hello", { exact: true })).toBeHidden();
     await expect(page.getByText("World", { exact: true })).toBeVisible();
   });
+  test(`${packageName} - should wait for a click on an element that the click removes`, async ({
+    page,
+  }) => {
+    await mockBlocksEndpoint(page, [
+      getTour({
+        tourBlocks: [
+          getModalStep({ title: "Hello", wait: { interaction: "click", element: "#item" } }),
+          getModalStep({ title: "World" }),
+        ],
+      }),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    await page.evaluate(() => {
+      const item = document.createElement("button");
+      item.id = "item";
+      item.textContent = "Menu item";
+      item.addEventListener("click", (event) => {
+        item.remove();
+        event.stopPropagation();
+      });
+      document.body.prepend(item);
+    });
+    await page.locator("#item").click();
+    await expect(page.locator("#item")).toHaveCount(0);
+    await expect(page.getByText("World", { exact: true })).toBeVisible();
+  });
+  test(`${packageName} - one click should finish only one step`, async ({ page }) => {
+    const wait = { interaction: "click", element: "h1" } as const;
+    // Contains the button that continues too
+    const waitForModal = { interaction: "click", element: "body" } as const;
+    await mockBlocksEndpoint(page, [
+      getTour({
+        tourBlocks: [
+          getModalStep({ title: "Step 1", wait }),
+          getModalStep({ title: "Step 2", wait }),
+          getModalStep({ title: "Step 3", wait: waitForModal }),
+          getModalStep({ title: "Step 4", wait: waitForModal }),
+          getModalStep({ title: "Step 5" }),
+        ],
+      }),
+    ]);
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Step 1", { exact: true })).toBeVisible();
+    for (const [step, click] of [
+      ["Step 2", () => page.locator("h1").click()],
+      ["Step 3", () => page.locator("h1").click()],
+      ["Step 4", () => page.getByText("Continue", { exact: true }).click()],
+      ["Step 5", () => page.getByText("Continue", { exact: true }).click()],
+    ] as const) {
+      await click();
+      await expect(page.getByText(step, { exact: true })).toBeVisible();
+    }
+  });
   test(`${packageName} - should not trigger modal wait on incorrect page`, async ({ page }) => {
     await mockBlocksEndpoint(page, [
       getTour({

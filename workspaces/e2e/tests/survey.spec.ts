@@ -29,12 +29,10 @@ const run = (packageName: string) => {
     page,
     block,
     questions,
-    urlMatcher = (url) => url === `http://localhost:3000/${packageName}.html`,
   }: {
     page: Page;
     block: Block;
     questions: ApiSurveyQuestionAnswer[];
-    urlMatcher?: (url: string) => boolean;
   }) =>
     page.waitForRequest((req) => {
       const body = req.postDataJSON();
@@ -45,7 +43,7 @@ const run = (packageName: string) => {
         body.organizationId === "orgId" &&
         body.surveyId === block.survey?.id &&
         body.blockStateId === block.blockStateId &&
-        urlMatcher(body.url) &&
+        body.url === `http://localhost:3000/${packageName}.html` &&
         isDeepStrictEqual(body.questions, questions)
       );
     });
@@ -433,8 +431,6 @@ const run = (packageName: string) => {
         page,
         block,
         questions: [{ questionId: "question-1", clickedLink: true }],
-        urlMatcher: (url) =>
-          url === `http://localhost:3000/${packageName}.html?customNavigation=true`,
       });
       await page.getByRole("link", { name: "Go to another page" }).click();
       await submitReq;
@@ -504,8 +500,6 @@ const run = (packageName: string) => {
         page,
         block,
         questions: [{ questionId: "question-1", textResponse: "Answer" }],
-        urlMatcher: (url) =>
-          url.startsWith(`http://localhost:3000/${packageName}.html?customNavigation=true`),
       });
       await page.locator(".flows_basicsV2_survey_popover_submit").click();
       await submitReq;
@@ -516,6 +510,31 @@ const run = (packageName: string) => {
       await expect(page).toHaveURL(`/${packageName}.html?customNavigation=true#/another-page`);
     });
   });
+
+  for (const suffix of ["?tab=1", "#billing", "?tab=1#billing", "#/settings?tab=1"]) {
+    test(`${packageName} - sends the page address without ${suffix}`, async ({ page }) => {
+      await mockBlocksEndpoint(page, [
+        getSurveyPopover({
+          questions: [
+            {
+              id: "question-1",
+              type: "freeform",
+              title: "Question 1",
+              description: "Description 1",
+              optional: false,
+            },
+          ],
+        }),
+      ]);
+      await page.goto(`/${packageName}.html${suffix}`);
+      await page.locator(".flows_basicsV2_survey_popover_freeform_textarea").fill("Answer");
+      const submitReq = page.waitForRequest("https://api.flows-cloud.com/v2/sdk/survey");
+      await page.locator(".flows_basicsV2_survey_popover_submit").click();
+      const body = (await submitReq).postDataJSON();
+      expect(body.url).toBe(`http://localhost:3000/${packageName}.html`);
+      await expect(page).toHaveURL(`/${packageName}.html${suffix}`);
+    });
+  }
 
   test(`${packageName} - survey persists page`, async ({ page }) => {
     const block = getSurveyPopover({

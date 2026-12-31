@@ -1,4 +1,5 @@
 import type { Block, TourTrigger, TourTriggerExpression, TourTriggerType } from "@flows/shared";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { randomUUID } from "crypto";
 import {
@@ -23,8 +24,8 @@ const getTwoStepTour = (tour: {
 }): Block =>
   getTour({
     tourBlocks: [
-      getTourStep({ data: { title: "Hello", body: "", dismissible: true } }),
-      getTourStep({ data: { title: "World", body: "", dismissible: false } }),
+      getTourStep({ data: { title: "Hello", body: "", dismissible: true, hideOverlay: true } }),
+      getTourStep({ data: { title: "World", body: "", dismissible: false, hideOverlay: true } }),
     ],
     ...tour,
   });
@@ -50,7 +51,28 @@ const getTriggeredSurvey = (tour_trigger: TourTriggerExpression[]): Block =>
     { tour_trigger: { $and: tour_trigger } },
   );
 
+const DIALOG = ".flows_basicsV2_modal_modal";
+const SURVEY = ".flows_basicsV2_survey_popover";
+
+/** Adds a menu item that leaves the page when it's clicked, and optionally opens another page. */
+const addMenuItem = (page: Page, href?: string): Promise<void> =>
+  page.evaluate((newHref) => {
+    const item = document.createElement("button");
+    item.id = "item";
+    item.textContent = "Menu item";
+    item.addEventListener("click", () => {
+      item.remove();
+      if (newHref) history.pushState(null, "", newHref);
+    });
+    document.body.prepend(item);
+  }, href);
+
 const run = (packageName: string) => {
+  const CLICK_ON_THIS_PAGE: TourTriggerExpression[] = [
+    { type: "click", value: "#item" },
+    { type: "navigation", operator: "eq", values: [`/${packageName}.html`] },
+  ];
+
   test.describe("tour", () => {
     test(`${packageName} - should start tour`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
@@ -95,6 +117,85 @@ const run = (packageName: string) => {
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await page.locator("h1").click();
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    });
+    test(`${packageName} - click that removes the element`, async ({ page }) => {
+      await mockBlocksEndpoint(page, [
+        getTwoStepTour({ tour_trigger: [{ type: "click", value: "#item" }] }),
+      ]);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
+      await addMenuItem(page);
+      await page.locator("#item").click();
+      await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    });
+    test(`${packageName} - click that opens another page`, async ({ page }) => {
+      await mockBlocksEndpoint(page, [getTwoStepTour({ tour_trigger: CLICK_ON_THIS_PAGE })]);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
+      await addMenuItem(page, "/another-page");
+      await page.locator("#item").click();
+      await expect(page).toHaveURL("/another-page");
+      await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    });
+    test(`${packageName} - click should start a tour only once`, async ({ page }) => {
+      await mockBlocksEndpoint(
+        page,
+        [getTwoStepTour({ tour_trigger: [{ type: "click", value: "h1" }] })],
+        { tour_concurrency: true },
+      );
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
+      // Without a break between the clicks, so the SDK can't render in between
+      await page.locator("h1").evaluate((heading: HTMLElement) => {
+        heading.click();
+        heading.click();
+      });
+      await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+      await page.locator("h1").click();
+      await expect(page.locator(DIALOG)).toHaveCount(1);
+    });
+    test(`${packageName} - click that starts a tour shouldn't finish its first step`, async ({
+      page,
+    }) => {
+      const getStep = (title: string) =>
+        getTourStep({
+          data: { title, body: "", hideOverlay: true },
+          tourWait: { interaction: "click", element: "h1" },
+        });
+      await mockBlocksEndpoint(page, [
+        getTour({
+          tour_trigger: [{ type: "click", value: "h1" }],
+          tourBlocks: [getStep("Step 1"), getStep("Step 2"), getStep("Step 3")],
+        }),
+      ]);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
+      for (const step of ["Step 1", "Step 2", "Step 3"]) {
+        await page.locator("h1").click();
+        await expect(page.getByText(step, { exact: true })).toBeVisible();
+      }
+    });
+    test(`${packageName} - click should finish a step and start another tour`, async ({ page }) => {
+      const getStep = (title: string) =>
+        getTourStep({
+          data: { title, body: "", hideOverlay: true },
+          tourWait: { interaction: "click", element: "h1" },
+        });
+      await mockBlocksEndpoint(
+        page,
+        [
+          getTour({ tourBlocks: [getStep("First tour, step 1"), getStep("First tour, step 2")] }),
+          getTour({ tourBlocks: [getStep("Short tour")] }),
+          getTour({
+            tour_trigger: [{ type: "click", value: "h1" }],
+            tourBlocks: [getStep("New tour")],
+          }),
+        ],
+        { tour_concurrency: true },
+      );
+      await page.goto(`/${packageName}.html`);
+      await expect(page.getByText("First tour, step 1", { exact: true })).toBeVisible();
+      await expect(page.getByText("Short tour", { exact: true })).toBeVisible();
+      await page.locator("h1").click();
+      await expect(page.getByText("New tour", { exact: true })).toBeVisible();
+      await expect(page.getByText("First tour, step 2", { exact: true })).toBeVisible();
+      await expect(page.getByText("Short tour", { exact: true })).toHaveCount(0);
     });
     test(`${packageName} - dom element`, async ({ page }) => {
       await mockBlocksEndpoint(page, [
@@ -298,6 +399,36 @@ const run = (packageName: string) => {
       await expect(page.getByText("Hello", { exact: true })).toBeHidden();
       await page.locator("h1").click();
       await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    });
+
+    test(`${packageName} - click that removes the element`, async ({ page }) => {
+      await mockBlocksEndpoint(page, [getTriggeredSurvey([{ type: "click", value: "#item" }])]);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
+      await addMenuItem(page);
+      await page.locator("#item").click();
+      await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    });
+
+    test(`${packageName} - click that opens another page`, async ({ page }) => {
+      await mockBlocksEndpoint(page, [getTriggeredSurvey(CLICK_ON_THIS_PAGE)]);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
+      await addMenuItem(page, "/another-page");
+      await page.locator("#item").click();
+      await expect(page).toHaveURL("/another-page");
+      await expect(page.getByText("Hello", { exact: true })).toBeVisible();
+    });
+
+    test(`${packageName} - click should start a survey only once`, async ({ page }) => {
+      await mockBlocksEndpoint(page, [getTriggeredSurvey([{ type: "click", value: "h1" }])]);
+      await gotoAndWaitForBlocks(page, `/${packageName}.html`);
+      // Without a break between the clicks, so the SDK can't render in between
+      await page.locator("h1").evaluate((heading: HTMLElement) => {
+        heading.click();
+        heading.click();
+      });
+      await expect(page.locator(SURVEY).first()).toBeVisible();
+      await page.locator("h1").click();
+      await expect(page.locator(SURVEY)).toHaveCount(1);
     });
 
     test(`${packageName} - dom element`, async ({ page }) => {

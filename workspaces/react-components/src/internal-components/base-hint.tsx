@@ -5,7 +5,7 @@ import {
   shift,
   useFloating,
 } from "@floating-ui/react-dom";
-import { type Action, log, type TooltipPlacement } from "@flows/shared";
+import { type Action, listenToAllClicks, log, type TooltipPlacement } from "@flows/shared";
 import { type FC, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { useFirstRender } from "../hooks/use-first-render";
@@ -96,11 +96,7 @@ export const BaseHint: FC<Props> = (props) => {
       const isOutside = !tooltipEl.contains(target) && !dotEl?.contains(target);
       if (isOutside) handleClose();
     };
-    window.addEventListener("click", handleWindowClick);
-
-    return () => {
-      window.removeEventListener("click", handleWindowClick);
-    };
+    return listenToAllClicks(handleWindowClick);
     // oxlint-disable-next-line react/refs
   }, [handleClose, dotRef, tooltipRef]);
 

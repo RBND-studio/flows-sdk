@@ -1,3 +1,5 @@
+import { isOnTop } from "./overlay";
+
 export interface DialogFocus {
   /** Remembers where the focus was when the user moves it into a dialog that didn't take it. */
   handleFocusIn: (event: { currentTarget: unknown; relatedTarget: unknown }) => void;
@@ -58,4 +60,85 @@ export const moveRadioFocus = (group: HTMLElement, event: KeyboardEvent): void =
   if (index === -1) return;
   event.preventDefault();
   radios[(index + step + radios.length) % radios.length]?.focus();
+};
+
+export interface ClosableComponent {
+  /** The outermost element, `null` while the component shows nothing. */
+  getElement: () => Element | null;
+  hasOverlay: () => boolean;
+  /** Part of the page, so every overlay is above it. */
+  isInline?: boolean;
+  /** Not a function when the user can't close the component. Block data can have a string here. */
+  getClose: () => unknown;
+}
+
+const closableComponents = new Set<ClosableComponent>();
+
+const isAbove = (
+  [component, element]: [ClosableComponent, Element],
+  [otherComponent, otherElement]: [ClosableComponent, Element],
+): boolean => {
+  if (component.isInline !== otherComponent.isInline) return !component.isInline;
+  return isOnTop(element, otherElement);
+};
+
+/** The browser closes these with Escape. They are above everything else on the page. */
+const TOP_LAYER_SELECTORS = [
+  "dialog:modal",
+  '[popover]:not([popover="manual"]):popover-open',
+] as const;
+const isBelowTopLayer = (element: Element): boolean =>
+  TOP_LAYER_SELECTORS.some((selector) => {
+    try {
+      return Array.from(document.querySelectorAll(selector)).some(
+        (layer) => !layer.contains(element),
+      );
+    } catch {
+      // Older browsers don't know these selectors
+      return false;
+    }
+  });
+
+/** Escape does nothing in these components, it would lose the answers of a survey. */
+const FOCUS_IN_OTHER_COMPONENT = [
+  ".flows_basicsV2_survey_popover",
+  ".flows_basicsV2_hint_tooltip",
+  ".flows_basicsV2_floating_checklist",
+]
+  .map((selector) => `${selector}:focus-within`)
+  .join();
+
+const handleEscape = (event: KeyboardEvent): void => {
+  // Escape also cancels the input of an IME
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat) return;
+
+  let top: [ClosableComponent, Element] | undefined;
+  closableComponents.forEach((component) => {
+    const element = component.getElement();
+    if (!element || !(component.hasOverlay() || element.matches(":focus-within"))) return;
+    if (!top || isAbove([component, element], top)) top = [component, element];
+  });
+  if (!top) return;
+
+  const [component, element] = top;
+  const focusedComponent = document.querySelector(FOCUS_IN_OTHER_COMPONENT);
+  if (focusedComponent && isOnTop(focusedComponent, element)) return;
+  const close = component.getClose();
+  if (typeof close !== "function" || isBelowTopLayer(element)) return;
+  event.preventDefault();
+  close();
+};
+
+/**
+ * Closes the component with Escape while it has an overlay or the focus. When several components are
+ * open, only the top one reacts. `window` in the bubble phase comes after the listeners of the page,
+ * which can call `preventDefault` to keep the key for themselves.
+ */
+export const closeOnEscape = (component: ClosableComponent): (() => void) => {
+  if (!closableComponents.size) window.addEventListener("keydown", handleEscape);
+  closableComponents.add(component);
+  return () => {
+    closableComponents.delete(component);
+    if (!closableComponents.size) window.removeEventListener("keydown", handleEscape);
+  };
 };

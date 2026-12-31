@@ -156,7 +156,7 @@ const run = (packageName: string) => {
       tourSessionEndAction: "cancel",
       tourBlocks: [
         getTourStep({ data: { title: "Step 1" } }),
-        getTourStep({ data: { title: "Step 2" } }),
+        getTourStep({ data: { title: "Step 2", hideOverlay: true } }),
       ],
     });
     await mockBlocksEndpoint(page, [
@@ -265,7 +265,7 @@ const run = (packageName: string) => {
     await mockBlocksEndpoint(
       page,
       [
-        getTour({ tourBlocks: [getTourStep({ data: { title: "Hello" } })] }),
+        getTour({ tourBlocks: [getTourStep({ data: { title: "Hello", hideOverlay: true } })] }),
         getTour({
           tour_trigger: [{ type: "click", value: "h1" }],
           tourBlocks: [getTourStep({ data: { title: "World" } })],

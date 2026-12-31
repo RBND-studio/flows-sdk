@@ -1,6 +1,7 @@
 import { type Action } from "@flows/shared";
-import { type FC, type ReactNode } from "react";
+import { type FC, type ReactNode, useRef } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
+import { useCloseOnEscape } from "../hooks/use-close-on-escape";
 import { Close16 } from "../icons/close16";
 import { ActionButton } from "./action-button";
 import { IconButton } from "./icon-button";
@@ -23,6 +24,14 @@ interface Props {
 }
 
 export const BaseCard: FC<Props> = (props) => {
+  const cardRef = useRef<HTMLDivElement>(null);
+  useCloseOnEscape({
+    getElement: () => cardRef.current,
+    hasOverlay: () => false,
+    isInline: true,
+    getClose: () => props.onClose,
+  });
+
   const buttons = [];
   if (props.primaryButton)
     buttons.push(<ActionButton key="primary" action={props.primaryButton} variant="primary" />);
@@ -40,7 +49,7 @@ export const BaseCard: FC<Props> = (props) => {
   })();
 
   return (
-    <div className="flows_basicsV2_card" style={{ maxWidth: cardWidth }}>
+    <div className="flows_basicsV2_card" style={{ maxWidth: cardWidth }} ref={cardRef}>
       <Text variant="title" className="flows_basicsV2_card_title">
         {props.title}
       </Text>

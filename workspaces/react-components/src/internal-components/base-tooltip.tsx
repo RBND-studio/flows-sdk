@@ -1,4 +1,3 @@
-import type { ReferenceType } from "@floating-ui/react-dom";
 import {
   arrow,
   flip,
@@ -13,18 +12,21 @@ import type { TooltipScrollPosition } from "@flows/shared";
 import {
   createOverlayRef,
   isOverlayReplaced,
+  isOverlayShown,
   log,
   positionOverlay,
   tooltipScrollPositionToScrollLogicalPosition,
   tooltipScrollToTarget,
   type Action,
+  updateBlockingOverlay,
 } from "@flows/shared";
 import { clsx } from "clsx";
-import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
+import { useCloseOnEscape } from "../hooks/use-close-on-escape";
 import { useFirstRender } from "../hooks/use-first-render";
 import { useIsomorphicLayoutEffect } from "../hooks/use-isomorphic-layout-effect";
+import { useHeldValue, usePressHold } from "../hooks/use-press-hold";
 import { useQuerySelector } from "../hooks/use-query-selector";
 import { Close16 } from "../icons/close16";
 import { ActionButton } from "./action-button";
@@ -55,7 +57,10 @@ interface Props {
   showBranding: boolean;
 }
 
-export const BaseTooltip: FC<Props> = (props) => {
+export const BaseTooltip: FC<Props> = (latestProps) => {
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const pressHold = usePressHold(tooltipRef);
+  const props = useHeldValue(pressHold, latestProps);
   const firstRender = useFirstRender();
   const topArrowRef = useRef<HTMLDivElement>(null);
   const bottomArrowRef = useRef<HTMLDivElement>(null);
@@ -68,13 +73,31 @@ export const BaseTooltip: FC<Props> = (props) => {
     },
     [trackOverlay],
   );
+  // A live update moves the element without calling its ref
+  useIsomorphicLayoutEffect(updateBlockingOverlay);
 
-  const reference = useQuerySelector(props.targetElement);
-  const { refs, middlewareData, placement, x, y } = useFloating({
+  const rootRef = useRef<HTMLDivElement>(null);
+  useCloseOnEscape({
+    getElement: () => rootRef.current,
+    hasOverlay: () => isOverlayShown(overlayRef.current),
+    getClose: () => props.onClose,
+  });
+
+  const reference = useHeldValue(pressHold, useQuerySelector(props.targetElement));
+  const { refs, middlewareData, placement, x, y, update } = useFloating({
     placement: props.placement,
     elements: { reference },
-    whileElementsMounted: (ref, floating, update) =>
-      autoUpdate({ ref, floating, update, overlayRef }),
+    whileElementsMounted: (ref, floating, updatePosition) =>
+      floatingAutoUpdate(
+        ref,
+        floating,
+        () => {
+          if (pressHold.isActive()) return;
+          if (overlayRef.current) positionOverlay(overlayRef.current, ref);
+          updatePosition();
+        },
+        { animationFrame: true },
+      ),
     middleware: [
       flip({ fallbackPlacements: ["top", "bottom", "left", "right"] }),
       shift({ crossAxis: true, padding: BOUNDARY_PADDING }),
@@ -83,6 +106,16 @@ export const BaseTooltip: FC<Props> = (props) => {
       offset(OFFSET_DISTANCE),
     ],
   });
+  const { setFloating } = refs;
+  const setTooltip = useCallback(
+    (tooltip: HTMLDivElement | null): void => {
+      tooltipRef.current = tooltip;
+      setFloating(tooltip);
+    },
+    [setFloating],
+  );
+  // The target can move during a press
+  useIsomorphicLayoutEffect(update, [update, pressHold.releaseCount]);
 
   const [enterAnimationEnded, setEnterAnimationEnded] = useState(false);
   useEffect(() => {
@@ -143,12 +176,17 @@ export const BaseTooltip: FC<Props> = (props) => {
   const isWaiting = Boolean(blockScrollPosition) && !isTargetInView;
   useIsomorphicLayoutEffect(() => {
     const overlay = overlayRef.current;
-    if (!reference || !overlay || !isWaiting) return;
+    if (!reference || !overlay) return;
+    // With a tooltip, floating-ui positions both, but not an overlay that shows up later
+    if (!isWaiting) {
+      positionOverlay(overlay, reference);
+      return;
+    }
 
     return floatingAutoUpdate(reference, overlay, () => positionOverlay(overlay, reference), {
       animationFrame: true,
     });
-  }, [reference, isWaiting, keepOverlay, props.overlay]);
+  }, [reference, isWaiting, keepOverlay, props.overlay, pressHold.releaseCount]);
 
   useEffect(() => {
     if (!props.targetElement) {
@@ -192,12 +230,19 @@ export const BaseTooltip: FC<Props> = (props) => {
     buttons.push(<ActionButton key="primary" action={props.primaryButton} variant="primary" />);
 
   return (
-    <div className="flows_basicsV2_tooltip_root">
-      {props.overlay ? <div className="flows_basicsV2_tooltip_overlay" ref={setOverlay} /> : null}
+    <div className="flows_basicsV2_tooltip_root" ref={rootRef}>
+      {props.overlay ? (
+        <div className="flows_basicsV2_tooltip_overlay" ref={setOverlay}>
+          <div className="flows_basicsV2_tooltip_overlay_blocker" />
+          <div className="flows_basicsV2_tooltip_overlay_blocker" />
+          <div className="flows_basicsV2_tooltip_overlay_blocker" />
+          <div className="flows_basicsV2_tooltip_overlay_blocker" />
+        </div>
+      ) : null}
       {isWaiting ? null : (
         <div
           className="flows_basicsV2_tooltip_tooltip"
-          ref={refs.setFloating}
+          ref={setTooltip}
           data-open={enterAnimationEnded ? "true" : "false"}
           data-placement={placement}
           data-overlay={props.overlay ? "true" : "false"}
@@ -252,24 +297,3 @@ export const BaseTooltip: FC<Props> = (props) => {
     </div>
   );
 };
-
-const autoUpdate = ({
-  floating,
-  ref,
-  update,
-  overlayRef,
-}: {
-  ref: ReferenceType;
-  floating: HTMLElement;
-  update: () => void;
-  overlayRef: RefObject<HTMLDivElement | null>;
-}): (() => void) =>
-  floatingAutoUpdate(
-    ref,
-    floating,
-    () => {
-      if (overlayRef.current) positionOverlay(overlayRef.current, ref);
-      update();
-    },
-    { animationFrame: true },
-  );

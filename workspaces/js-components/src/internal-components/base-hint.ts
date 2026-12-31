@@ -1,5 +1,5 @@
 import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
-import { type Action, log, type TooltipPlacement } from "@flows/shared";
+import { type Action, listenToAllClicks, log, type TooltipPlacement } from "@flows/shared";
 import { html, LitElement, type PropertyValues, type TemplateResult } from "lit";
 import { property, query, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
@@ -92,6 +92,7 @@ class BaseHint extends LitElement {
   targetAutoUpdateCleanup: (() => void) | null = null;
   tooltipAutoUpdateCleanup: (() => void) | null = null;
   observerCleanup: (() => void) | null = null;
+  clickCleanup: (() => void) | null = null;
 
   observeTarget(): void {
     this.observerCleanup?.();
@@ -109,14 +110,14 @@ class BaseHint extends LitElement {
     // Marks the target again when the element is moved in the page
     this._reference = null;
     this.observeTarget();
-    window.addEventListener("click", this.handleWindowClick);
+    this.clickCleanup = listenToAllClicks(this.handleWindowClick);
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
     this._reference?.removeAttribute(TARGET_ELEMENT_DATA_ATTRIBUTE);
 
-    window.removeEventListener("click", this.handleWindowClick);
+    this.clickCleanup?.();
     this.finishClosing();
     this.targetAutoUpdateCleanup?.();
     this.tooltipAutoUpdateCleanup?.();

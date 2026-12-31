@@ -72,27 +72,20 @@ const run = (packageName: "js" | "react") => {
       await openState(page, packageName, getState("modal, two buttons"));
       await expect(page.getByRole("dialog", { name: "Title" })).toBeFocused();
     });
-    test(`${packageName} - should let clicks through the overlay`, async ({ page }) => {
+    test(`${packageName} - shouldn't close with a click on the overlay`, async ({ page }) => {
       await openState(page, packageName, getState("modal, two buttons"));
       await expect(page.locator(".flows_basicsV2_modal_overlay")).toBeVisible();
       await page.evaluate(() => {
         document.querySelector("h1")!.addEventListener("click", () => {
           document.title = "clicked";
         });
+        document.title = "not clicked";
       });
-      await page.locator("h1").click({ position: { x: 5, y: 5 } });
-      await expect(page).toHaveTitle("clicked");
-      await expect(page.locator(MODAL)).toBeVisible();
-    });
-    test(`${packageName} - should close with a click on an overlay that takes clicks`, async ({
-      page,
-    }) => {
-      await openState(page, packageName, getState("modal, two buttons"));
-      await page.locator(".flows_basicsV2_modal_overlay").evaluate((overlay: HTMLElement) => {
-        overlay.style.pointerEvents = "auto";
-      });
+      const { x, y } = (await page.locator("h1").boundingBox())!;
+      await page.mouse.click(x + 5, y + 5);
       await clickOutside(page);
-      await expect(page.locator(MODAL)).toHaveCount(0);
+      await expect(page).toHaveTitle("not clicked");
+      await expect(page.locator(MODAL)).toBeVisible();
     });
     test(`${packageName} - shouldn't take the focus without an overlay`, async ({ page }) => {
       await openState(page, packageName, getState("modal, positions"));

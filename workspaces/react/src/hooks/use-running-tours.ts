@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "../contexts/pathname-context";
 import { type RunningTour } from "../flows-context";
 import { api } from "../lib/api";
+import { listenToTriggerClicks } from "../lib/click-trigger";
 
 type IRunningTour = {
   blockStateId: string;
@@ -243,16 +244,13 @@ export const useRunningTours = ({
   }, [startToursIfNeeded, userProperties]);
 
   // Handle trigger by click
-  useEffect(() => {
-    const handleClick = (event: MouseEvent): void => {
-      startToursIfNeeded({ pathname: getPathname(), event, userProperties });
-    };
-
-    document.addEventListener("click", handleClick);
-    return () => {
-      document.removeEventListener("click", handleClick);
-    };
-  }, [startToursIfNeeded, userProperties]);
+  useEffect(
+    () =>
+      listenToTriggerClicks((event) => {
+        startToursIfNeeded({ pathname: getPathname(), event, userProperties });
+      }),
+    [startToursIfNeeded, userProperties],
+  );
 
   const runningToursWithActiveBlock = useMemo(() => {
     if (!blocks) return [];

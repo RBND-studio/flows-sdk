@@ -65,9 +65,10 @@ export const TourController: FC = () => {
       });
     };
 
-    addEventListener("click", handleClick);
+    // The capture phase comes before the listeners of the page, which can remove the clicked element
+    document.addEventListener("click", handleClick, true);
     return () => {
-      removeEventListener("click", handleClick);
+      document.removeEventListener("click", handleClick, true);
     };
     // Watch pathname to check on each pathname change
   }, [pathname, relevantTours, userProperties]);

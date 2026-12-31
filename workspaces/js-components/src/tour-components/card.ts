@@ -7,6 +7,7 @@ import {
 import { property } from "lit/decorators.js";
 import { LitElement } from "lit";
 import { Dots } from "../internal-components/dots";
+import { addCloseOnEscape } from "../lib/close-on-escape";
 import { BaseCard } from "../internal-components/base-card";
 
 export type CardProps = TourComponentProps<TourCardProps>;
@@ -43,6 +44,16 @@ class Card extends LitElement implements CardProps {
   cancel: () => void;
 
   __flows: FlowsProperties;
+
+  constructor() {
+    super();
+    addCloseOnEscape(this, {
+      getElement: () => this,
+      hasOverlay: () => false,
+      isInline: true,
+      getClose: () => (this.dismissible ? this.cancel : undefined),
+    });
+  }
 
   createRenderRoot(): this {
     return this;
