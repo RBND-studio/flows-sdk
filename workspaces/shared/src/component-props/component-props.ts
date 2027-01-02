@@ -110,10 +110,12 @@ const createUncheckedProps = (props: CreateComponentProps): ComponentProps<objec
       const propValue = createActionBase({ propMeta, userProperties: props.userProperties });
 
       const exitNode = propMeta.value.exitNode;
+      // A block trigger isn't an exit node, it starts another block
+      const isExit = typeof exitNode === "string" && block.exitNodes.includes(exitNode);
+      propValue.isExit = isExit;
       if (exitNode) {
         propValue.callAction = () => {
-          // Don't remove block for block triggers
-          if (block.exitNodes.includes(exitNode)) removeBlock(block.id);
+          if (isExit) removeBlock(block.id);
           return exitNodeCb({ key: exitNode, blockId: block.id });
         };
       }

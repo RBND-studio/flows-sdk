@@ -6,6 +6,7 @@ import {
   saveSessionStorageRunningSurveys,
 } from "@flows/shared";
 import { usePathname } from "../contexts/pathname-context";
+import { listenToTriggerClicks } from "../lib/click-trigger";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { debounce } from "es-toolkit";
 
@@ -87,16 +88,13 @@ export const useRunningSurveys = ({ blocks, userProperties }: Props): string[] =
   }, [startSurveysIfNeeded, userProperties]);
 
   // Handle trigger by click
-  useEffect(() => {
-    const handleClick = (event: MouseEvent): void => {
-      startSurveysIfNeeded({ pathname: getPathname(), event, userProperties });
-    };
-
-    document.addEventListener("click", handleClick);
-    return () => {
-      document.removeEventListener("click", handleClick);
-    };
-  }, [startSurveysIfNeeded, userProperties]);
+  useEffect(
+    () =>
+      listenToTriggerClicks((event) => {
+        startSurveysIfNeeded({ pathname: getPathname(), event, userProperties });
+      }),
+    [startSurveysIfNeeded, userProperties],
+  );
 
   return runningSurveyBlockStateIds;
 };

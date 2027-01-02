@@ -28,8 +28,9 @@ const getCardBlock = (): Block =>
     data: { title: "Healthy card", body: "Card body" },
   });
 
+/** Without an overlay, because the tests click the page. */
 const getComponentBlock = ({ data, ...block }: Partial<Block> & { componentType: string }): Block =>
-  getBlock({ data: { title: "Title", body: "Body", ...data }, ...block });
+  getBlock({ data: { title: "Title", body: "Body", hideOverlay: true, ...data }, ...block });
 
 const getSurveyBlock = (tour_trigger: TourTriggerExpression[]): Block =>
   getSurvey(
@@ -289,7 +290,9 @@ const run = (packageName: "js" | "react") => {
     page,
   }) => {
     const errors = collectPageErrors(page);
-    const tourStep = getTourStep({ data: { title: "Tour step", body: "", __flows: null } });
+    const tourStep = getTourStep({
+      data: { title: "Tour step", body: "", hideOverlay: true, __flows: null },
+    });
     await mockBlocksEndpoint(page, [
       getComponentBlock({ componentType: "BasicsV2Modal", data: { __flows: null } }),
       getTour({ tourBlocks: [tourStep] }),

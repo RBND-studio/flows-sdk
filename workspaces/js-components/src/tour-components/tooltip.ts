@@ -76,6 +76,7 @@ class Tooltip extends LitElement implements TooltipProps {
       .placement=${this.placement}
       .scrollPosition=${this.scrollPosition}
       .overlay=${!this.hideOverlay}
+      .isStepWaiting=${this.__flows.isTourStepWaiting}
       .onClose=${this.dismissible ? this.cancel : undefined}
       .primaryButton=${this.primaryButton}
       .secondaryButton=${this.secondaryButton}

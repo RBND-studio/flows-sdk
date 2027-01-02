@@ -1,5 +1,6 @@
 import { mapValues } from "es-toolkit";
 import { template } from "../template";
+import { canTourWaitEnd } from "../tour-wait/tour-wait";
 import type { TourComponentProps, TourStep, UserProperties } from "../types";
 import { checkActionUrls, createActionBase, setBlockProperty } from "./component-props-shared";
 
@@ -47,12 +48,17 @@ export const createTourComponentProps = ({
     if (propMeta.type === "action") {
       const propValue = createActionBase({ propMeta, userProperties });
 
-      if (propMeta.value.exitNode) {
+      const { exitNode } = propMeta.value;
+      propValue.isExit =
+        exitNode === "continue" ||
+        exitNode === "cancel" ||
+        (exitNode === "previous" && !isFirstStep);
+      if (exitNode) {
         // eslint-disable-next-line @typescript-eslint/require-await -- needed for the callAction to return Promise
         propValue.callAction = async () => {
-          if (propMeta.value.exitNode === "continue") handleContinue();
-          if (propMeta.value.exitNode === "previous") handlePrevious();
-          if (propMeta.value.exitNode === "cancel") handleCancel();
+          if (exitNode === "continue") handleContinue();
+          if (exitNode === "previous") handlePrevious();
+          if (exitNode === "cancel") handleCancel();
         };
       }
 
@@ -70,6 +76,7 @@ export const createTourComponentProps = ({
     componentLibraryName: tourStep.componentLibraryName,
     tourVisibleStepCount: visibleTourSteps.length,
     tourVisibleStepIndex,
+    isTourStepWaiting: canTourWaitEnd(tourStep.tourWait, userProperties),
     freeOrg,
   };
   const componentProps = {

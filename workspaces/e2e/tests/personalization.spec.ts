@@ -320,6 +320,7 @@ const run = (packageName: string) => {
           tourBlocks: [
             getModalStep({
               title: "Step 1",
+              data: { title: "Step 1", hideOverlay: true },
               linkLabel: "Continue",
               tourWait: {
                 interaction: "click",

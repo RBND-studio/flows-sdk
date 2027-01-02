@@ -1,13 +1,16 @@
 import {
   type Action,
+  canLeave,
   createDialogFocus,
   createOverlayRef,
   getModalPosition,
   getModalSize,
   type ModalPosition,
   type ModalSize,
+  updateBlockingOverlay,
 } from "@flows/shared";
 import { clsx } from "clsx";
+import { addCloseOnEscape } from "../lib/close-on-escape";
 import { sanitizeHtml } from "../lib/sanitize-html";
 import { html, LitElement, type PropertyValues, type TemplateResult } from "lit";
 import { property, query } from "lit/decorators.js";
@@ -55,8 +58,22 @@ class BaseModal extends LitElement {
     return typeof this.onClose === "function" ? this.onClose : undefined;
   }
 
+  get canLeave(): boolean {
+    return canLeave({ close: this.close, buttons: [this.primaryButton, this.secondaryButton] });
+  }
+
   overlayRef = createOverlayRef();
   dialogFocus = createDialogFocus();
+
+  constructor() {
+    super();
+    addCloseOnEscape(this, {
+      getElement: () => this.modal,
+      hasOverlay: () => this.overlay,
+      canLeave: () => this.canLeave,
+      getClose: () => this.close,
+    });
+  }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -68,6 +85,7 @@ class BaseModal extends LitElement {
   }
 
   updated(changedProperties: PropertyValues): void {
+    updateBlockingOverlay();
     // Without an overlay, the user can keep working with the page
     if (!this.overlay || !this.modal) return;
     if (changedProperties.has("overlay") || changedProperties.has("stepId"))
@@ -82,20 +100,20 @@ class BaseModal extends LitElement {
     const position = getModalPosition(this.position);
     const size = getModalSize(this.size);
 
-    const overlay = this.overlay
-      ? html`<div
-          class="flows_basicsV2_modal_overlay"
-          @click=${this.close}
-          aria-hidden="true"
-          ${ref(this.overlayRef)}
-        ></div>`
-      : null;
-
     const buttons = [];
     if (this.secondaryButton)
       buttons.push(ActionButton({ action: this.secondaryButton, variant: "secondary" }));
     if (this.primaryButton)
       buttons.push(ActionButton({ action: this.primaryButton, variant: "primary" }));
+
+    const overlay = this.overlay
+      ? html`<div
+          class="flows_basicsV2_modal_overlay"
+          data-blocking=${this.canLeave}
+          aria-hidden="true"
+          ${ref(this.overlayRef)}
+        ></div>`
+      : null;
 
     return html`
       ${overlay}

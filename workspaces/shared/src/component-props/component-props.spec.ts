@@ -64,6 +64,52 @@ describe("createComponentProps __flows", () => {
   });
 });
 
+describe("isExit of an action", () => {
+  const getIsExit = (props: object): unknown =>
+    (props as { primaryButton: { isExit?: boolean } }).primaryButton.isExit;
+
+  it.each([
+    ["an exit node", "close", true],
+    ["a block trigger", "other", false],
+    ["only a URL", undefined, false],
+    ["an empty exit node", "", false],
+  ])("should be right for %s in a block", (_, exitNode, expected) => {
+    const props = createProps({
+      exitNodes: ["close"],
+      propertyMeta: [{ key: "primaryButton", type: "action", value: { label: "Open", exitNode } }],
+    });
+    expect(getIsExit(props)).toBe(expected);
+  });
+  it.each([
+    ["continue", 0, true],
+    ["cancel", 0, true],
+    ["previous", 0, false],
+    ["previous", 1, true],
+    ["other", 1, false],
+    [undefined, 1, false],
+  ])("should be right for %s in tour step %i", (exitNode, currentIndex, expected) => {
+    const tourStep: TourStep = {
+      id: "step-id",
+      workflowId: "workflow-id",
+      type: "tour-component",
+      data: {},
+      slottable: false,
+      propertyMeta: [{ key: "primaryButton", type: "action", value: { label: "Open", exitNode } }],
+    };
+    const props = createTourComponentProps({
+      tourSteps: [tourStep, tourStep],
+      tourStep,
+      currentIndex,
+      freeOrg: false,
+      userProperties: {},
+      handleCancel: () => undefined,
+      handleContinue: () => undefined,
+      handlePrevious: () => undefined,
+    });
+    expect(getIsExit(props)).toBe(expected);
+  });
+});
+
 describe("createComponentProps property keys", () => {
   it.each([
     "items.4294967294",

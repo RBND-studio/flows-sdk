@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { TourWait, UserProperties } from "../types";
-import { processTourWait } from "./tour-wait";
+import { canTourWaitEnd, processTourWait } from "./tour-wait";
 
 const tourWait: TourWait = {
   interaction: "navigation",
@@ -51,4 +51,25 @@ it("should process templates in tourWait", () => {
     },
     ms: 100,
   });
+});
+
+it.each<[boolean, TourWait | null | undefined]>([
+  [true, { interaction: "navigation" }],
+  [true, { interaction: "delay", ms: 0 }],
+  [false, { interaction: "delay", ms: null }],
+  [true, { interaction: "click", element: "#{{name}}" }],
+  [false, { interaction: "click" }],
+  [false, { interaction: "click", element: "" }],
+  [false, { interaction: "click", element: "{{missing}}" }],
+  [false, { interaction: "click", element: "<invalid>" }],
+  [true, { interaction: "dom-element", element: "" }],
+  [true, { interaction: "not-dom-element", element: "#menu" }],
+  [false, { interaction: "dom-element", element: null }],
+  [false, { interaction: "not-dom-element", element: "<invalid>" }],
+  [false, { interaction: null, element: "#menu" }],
+  [false, { interaction: "unknown" as TourWait["interaction"], element: "#menu" }],
+  [false, null],
+  [false, undefined],
+])("canTourWaitEnd should return %s for %j", (expected, wait) => {
+  expect(canTourWaitEnd(wait, userProperties)).toBe(expected);
 });

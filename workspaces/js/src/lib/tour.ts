@@ -1,12 +1,15 @@
 import type { BlockTriggerContext, UserProperties } from "@flows/shared";
 import {
+  cancelClickWait,
   elementContains,
   elementExists,
   elementNotExists,
+  finishClickWait,
   getHighestPriorityRunningTour,
   getPathname,
   getPreviousTourStepIndex,
   hasActiveTourSession,
+  isFinishingTour,
   pathnameMatch,
   processTourWait,
   setRunningToursToSessionStorage,
@@ -136,6 +139,8 @@ const sendTourInterruptedEvent = (blockStateId: string): void => {
   const block = tourBlocks.peek().find((b) => b.blockStateId === blockStateId);
   // If tour doesn't have a tourSessionEndAction, we don't need to send the event
   if (!block?.tourSessionEndAction) return;
+  const tour = runningTours.peek().find((t) => t.blockStateId === blockStateId);
+  if (isFinishingTour(block, tour?.currentBlockIndex)) return;
   // oxlint-disable-next-line typescript/no-deprecated - we're intentionally using send event without event queue
   void api.sendEventImmediately({
     name: "tour-session-hint",
@@ -195,6 +200,7 @@ export const updateTourState = (
 };
 
 export const previousTourStep = (tourBlock: Block, currentIndex: number): void => {
+  cancelClickWait(tourBlock.id);
   const isFirstStep = currentIndex === 0;
 
   if (isFirstStep) return;
@@ -213,6 +219,7 @@ export const previousTourStep = (tourBlock: Block, currentIndex: number): void =
 };
 
 export const nextTourStep = (tourBlock: Block, currentIndex: number): void => {
+  cancelClickWait(tourBlock.id);
   const isLastStep = currentIndex === (tourBlock.tourBlocks?.length ?? 1) - 1;
 
   if (isLastStep) {
@@ -235,11 +242,12 @@ export const nextTourStep = (tourBlock: Block, currentIndex: number): void => {
 };
 
 export const cancelTour = (tourBlockId: string): void => {
+  cancelClickWait(tourBlockId);
   removeBlock(tourBlockId);
   void api.sendEvent({ name: "transition", blockId: tourBlockId, propertyKey: "cancel" });
 };
 
-const handleTourClickWaits = (eventTarget: Element): void => {
+const handleTourClickWaits = (event: MouseEvent, eventTarget: Element): void => {
   const blocksByStateId = new Map(tourBlocks.peek().map((block) => [block.blockStateId, block]));
 
   runningTours.value.forEach((tour) => {
@@ -258,7 +266,9 @@ const handleTourClickWaits = (eventTarget: Element): void => {
       });
       const clickMatch = elementContains({ eventTarget, value: tourWait.element });
       if (clickMatch && pageMatch) {
-        nextTourStep(tourBlock, tour.currentBlockIndex);
+        finishClickWait(tourBlock.id, event, () => {
+          nextTourStep(tourBlock, tour.currentBlockIndex);
+        });
       }
     }
   });
@@ -269,7 +279,7 @@ export const handleTourDocumentClick = (event: MouseEvent): void => {
   // Handle running tours click waits
   // The order here is important, otherwise the tour could be started and proceeded with wait by the same click event
   if (eventTarget instanceof Element) {
-    handleTourClickWaits(eventTarget);
+    handleTourClickWaits(event, eventTarget);
   }
 
   // Handle trigger by click

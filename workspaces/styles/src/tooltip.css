@@ -8,6 +8,8 @@
   left: 0;
   position: absolute;
   z-index: var(--flows-basicsV2-zIndex);
+  /* Some libraries turn it off for the whole page while a menu or dialog is open */
+  pointer-events: auto;
 }
 
 .flows_basicsV2_tooltip_overlay {
@@ -23,6 +25,34 @@
   margin: calc(var(--flows-basicsV2-tooltip-overlayPadding) * -1);
   box-shadow: var(--flows-basicsV2-tooltip-overlayBackground) 0px 0px 0px 9999px;
   border-radius: var(--flows-basicsV2-tooltip-overlayBorderRadius);
+}
+
+/*
+ * Four elements that block clicks on the page above, below, left and right of the light area, unless
+ * another overlay is on top. One element with a "clip-path" would block scrolling there in Safari.
+ */
+.flows_basicsV2_tooltip_overlay_blocker {
+  position: fixed;
+  pointer-events: var(--flows-overlay-pointerEvents, auto);
+}
+.flows_basicsV2_tooltip_overlay_blocker:nth-child(1) {
+  inset: 0 0 auto;
+  height: clamp(0px, var(--flows-overlay-top), 100%);
+}
+.flows_basicsV2_tooltip_overlay_blocker:nth-child(2) {
+  inset: max(0px, var(--flows-overlay-bottom)) 0 0;
+}
+.flows_basicsV2_tooltip_overlay_blocker:nth-child(n + 3) {
+  top: var(--flows-overlay-top);
+  height: calc(var(--flows-overlay-bottom) - var(--flows-overlay-top));
+}
+.flows_basicsV2_tooltip_overlay_blocker:nth-child(3) {
+  left: 0;
+  width: clamp(0px, var(--flows-overlay-left), 100%);
+}
+.flows_basicsV2_tooltip_overlay_blocker:nth-child(4) {
+  left: max(0px, var(--flows-overlay-right));
+  right: 0;
 }
 
 .flows_basicsV2_tooltip_tooltip {

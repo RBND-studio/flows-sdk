@@ -1,5 +1,6 @@
 import { enqueueEvent } from "./event-queue";
 import { log } from "./log";
+import { getPageAddress } from "./pathname";
 import type { CustomFetch } from "./types";
 import { type Block } from "./types";
 import type { ApiSurveyAnswer } from "./types/api-survey";
@@ -272,7 +273,7 @@ export const createBoundApi = (
         organizationId: ctx.organizationId,
         userId: ctx.userId,
         signature: ctx.signature,
-        url: window.location.href,
+        url: getPageAddress(),
       });
     },
     sendActivate: (blockId: string): Promise<void> => {

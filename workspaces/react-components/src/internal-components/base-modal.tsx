@@ -1,15 +1,19 @@
 import {
   type Action,
+  canLeave,
   createDialogFocus,
   createOverlayRef,
   getModalPosition,
   getModalSize,
   type ModalPosition,
   type ModalSize,
+  updateBlockingOverlay,
 } from "@flows/shared";
 import { clsx } from "clsx";
 import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
 import { sanitizeHtml } from "../lib/sanitize-html";
+import { useCloseOnEscape } from "../hooks/use-close-on-escape";
+import { useIsomorphicLayoutEffect } from "../hooks/use-isomorphic-layout-effect";
 import { Close16 } from "../icons/close16";
 import { ActionButton } from "./action-button";
 import { IconButton } from "./icon-button";
@@ -40,6 +44,8 @@ export const BaseModal: FC<Props> = (props) => {
   const onClose = typeof props.onClose === "function" ? props.onClose : undefined;
 
   const [overlayRef] = useState(createOverlayRef);
+  // A live update moves or changes the element without calling its ref
+  useIsomorphicLayoutEffect(updateBlockingOverlay);
   const modalRef = useRef<HTMLDivElement>(null);
   const [dialogFocus] = useState(createDialogFocus);
   useEffect(() => {
@@ -47,6 +53,16 @@ export const BaseModal: FC<Props> = (props) => {
     if (props.overlay && modalRef.current) dialogFocus.take(modalRef.current);
   }, [dialogFocus, props.overlay, props.stepId]);
   useEffect(() => dialogFocus.restore, [dialogFocus]);
+  const isBlocking = canLeave({
+    close: onClose,
+    buttons: [props.primaryButton, props.secondaryButton],
+  });
+  useCloseOnEscape({
+    getElement: () => modalRef.current,
+    hasOverlay: () => props.overlay,
+    canLeave: () => isBlocking,
+    getClose: () => onClose,
+  });
 
   const buttons = [];
   if (props.secondaryButton)
@@ -61,7 +77,7 @@ export const BaseModal: FC<Props> = (props) => {
       {props.overlay ? (
         <div
           className="flows_basicsV2_modal_overlay"
-          onClick={onClose}
+          data-blocking={isBlocking}
           aria-hidden="true"
           ref={overlayRef}
         />

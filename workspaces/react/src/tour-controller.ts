@@ -3,6 +3,7 @@ import {
   elementContains,
   elementExists,
   elementNotExists,
+  finishClickWait,
   getPathname,
   pathnameMatch,
   processTourWait,
@@ -60,14 +61,15 @@ export const TourController: FC = () => {
 
           const clickMatch = elementContains({ eventTarget, value: tourWait.element });
 
-          if (clickMatch && pageMatch) tour.continue();
+          if (clickMatch && pageMatch) finishClickWait(tour.block.id, event, tour.continue);
         }
       });
     };
 
-    addEventListener("click", handleClick);
+    // The capture phase comes before the listeners of the page, which can remove the clicked element
+    document.addEventListener("click", handleClick, true);
     return () => {
-      removeEventListener("click", handleClick);
+      document.removeEventListener("click", handleClick, true);
     };
     // Watch pathname to check on each pathname change
   }, [pathname, relevantTours, userProperties]);

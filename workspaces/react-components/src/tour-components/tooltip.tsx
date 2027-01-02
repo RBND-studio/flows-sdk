@@ -21,6 +21,7 @@ const Tooltip: FC<TooltipProps> = (props) => {
       placement={props.placement}
       scrollPosition={props.scrollPosition}
       overlay={!props.hideOverlay}
+      isStepWaiting={props.__flows.isTourStepWaiting}
       onClose={props.dismissible ? props.cancel : undefined}
       primaryButton={props.primaryButton}
       secondaryButton={props.secondaryButton}
