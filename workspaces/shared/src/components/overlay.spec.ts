@@ -160,17 +160,15 @@ describe("presses on an overlay", () => {
     positionOverlay(overlays[1]!, getTarget(1));
     expect(getBlocking()).toEqual(["none", "auto"]);
   });
-  it("skips an overlay that must not block the page", () => {
+  it("blocks nothing while the user can't leave the top component", () => {
     const overlays = [showOverlay(), showOverlay()];
     const getBlocking = () =>
       overlays.map((overlay) => overlay.style.getPropertyValue("--flows-overlay-pointerEvents"));
     overlays[1]!.dataset.blocking = "false";
     updateBlockingOverlay();
-    expect(getBlocking()).toEqual(["auto", "none"]);
-    overlays[0]!.dataset.blocking = "false";
-    updateBlockingOverlay();
     expect(getBlocking()).toEqual(["none", "none"]);
     overlays[1]!.dataset.blocking = "true";
+    overlays[0]!.dataset.blocking = "false";
     updateBlockingOverlay();
     expect(getBlocking()).toEqual(["none", "auto"]);
   });

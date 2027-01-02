@@ -31,6 +31,10 @@ export interface FlowsProperties {
    */
   tourVisibleStepIndex?: number;
   /**
+   * Whether the current tour step has a wait that can end it, for example a click on an element or a delay.
+   */
+  isTourStepWaiting?: boolean;
+  /**
    * Indicates whether the organization is a free organization.
    */
   freeOrg: boolean;
@@ -133,6 +137,11 @@ export interface Action {
    * Currently supports only transition to a specified exit node.
    */
   callAction?: () => Promise<void>;
+  /**
+   * Whether the action exits the block or tour step.
+   * `false` when it only opens the URL or triggers another block.
+   */
+  isExit?: boolean;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { clamp } from "es-toolkit";
+import { addOverlayScroll, removeOverlayScroll, startSwipe } from "./overlay-scroll";
 
 let replacedOverlays = 0;
 
@@ -30,6 +31,7 @@ const PRESS_EVENTS = [
 const blockPress = (event: Event): void => {
   if (!event.composedPath().some((element) => overlays.has(element as HTMLElement))) return;
   event.stopImmediatePropagation();
+  if (event.type === "touchstart") startSwipe(event as TouchEvent);
   // Keeps the focus where it is
   if (event.type === "mousedown") event.preventDefault();
   if (event.type === "click")
@@ -46,17 +48,18 @@ export const isOnTop = (element: Element, other: Element): boolean =>
   Boolean(other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 /**
- * Only the top overlay blocks the page, because the ones below it cover its target. An overlay with
- * `data-blocking="false"` never does: it belongs to a modal that the user can't leave.
+ * Only the top overlay blocks the page, because the ones below it cover its target. With
+ * `data-blocking="false"` it belongs to a component that the user can't leave. Then no overlay blocks,
+ * the component can cover the buttons of the ones below.
  */
 export const updateBlockingOverlay = (): void => {
   let top: HTMLElement | undefined;
   overlays.forEach((overlay) => {
-    if (!isOverlayShown(overlay) || overlay.dataset.blocking === "false") return;
-    if (!top || isOnTop(overlay, top)) top = overlay;
+    if (isOverlayShown(overlay) && (!top || isOnTop(overlay, top))) top = overlay;
   });
   overlays.forEach((overlay) => {
-    overlay.style.setProperty("--flows-overlay-pointerEvents", overlay === top ? "auto" : "none");
+    const isBlocking = overlay === top && overlay.dataset.blocking !== "false";
+    overlay.style.setProperty("--flows-overlay-pointerEvents", isBlocking ? "auto" : "none");
   });
 };
 
@@ -66,11 +69,13 @@ const addOverlay = (overlay: HTMLElement): void => {
       window.addEventListener(type, blockPress, true);
     });
   overlays.add(overlay);
+  addOverlayScroll(overlay);
   // Lit calls the ref before it puts the element into the page
   queueMicrotask(updateBlockingOverlay);
 };
 const removeOverlay = (overlay: HTMLElement): void => {
   overlays.delete(overlay);
+  removeOverlayScroll(overlay);
   updateBlockingOverlay();
   if (!overlays.size)
     PRESS_EVENTS.forEach((type) => {

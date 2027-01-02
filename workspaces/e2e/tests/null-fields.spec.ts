@@ -153,6 +153,7 @@ const run = (packageName: string) => {
               componentLibraryName: null,
               tourVisibleStepCount: 1,
               tourVisibleStepIndex: 0,
+              isTourStepWaiting: false,
               freeOrg: false,
             },
             text: "Tour step",

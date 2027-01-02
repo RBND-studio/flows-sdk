@@ -4,6 +4,8 @@ export * from "./blocks";
 export * from "./closed-blocks";
 export * from "./component-props";
 export * from "./components-support";
+export * from "./click-wait";
+export * from "./components/can-leave";
 export * from "./components/checklist";
 export * from "./components/keyboard";
 export * from "./components/modal";

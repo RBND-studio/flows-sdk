@@ -1,5 +1,6 @@
 import {
   type Action,
+  canLeave,
   createDialogFocus,
   createOverlayRef,
   getModalPosition,
@@ -57,6 +58,10 @@ class BaseModal extends LitElement {
     return typeof this.onClose === "function" ? this.onClose : undefined;
   }
 
+  get canLeave(): boolean {
+    return canLeave({ close: this.close, buttons: [this.primaryButton, this.secondaryButton] });
+  }
+
   overlayRef = createOverlayRef();
   dialogFocus = createDialogFocus();
 
@@ -65,6 +70,7 @@ class BaseModal extends LitElement {
     addCloseOnEscape(this, {
       getElement: () => this.modal,
       hasOverlay: () => this.overlay,
+      canLeave: () => this.canLeave,
       getClose: () => this.close,
     });
   }
@@ -100,12 +106,10 @@ class BaseModal extends LitElement {
     if (this.primaryButton)
       buttons.push(ActionButton({ action: this.primaryButton, variant: "primary" }));
 
-    // Without a way to leave the modal, a blocked page would be unusable
-    const isBlocking = Boolean(this.close) || buttons.length > 0;
     const overlay = this.overlay
       ? html`<div
           class="flows_basicsV2_modal_overlay"
-          data-blocking=${isBlocking}
+          data-blocking=${this.canLeave}
           aria-hidden="true"
           ${ref(this.overlayRef)}
         ></div>`

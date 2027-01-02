@@ -10,6 +10,7 @@ import {
 import type { TooltipScrollPosition } from "@flows/shared";
 import {
   type Action,
+  canLeave,
   createOverlayRef,
   createPressHold,
   isOverlayReplaced,
@@ -19,6 +20,7 @@ import {
   type TooltipPlacement,
   tooltipScrollPositionToScrollLogicalPosition,
   tooltipScrollToTarget,
+  updateBlockingOverlay,
 } from "@flows/shared";
 import { clsx } from "clsx";
 import { sanitizeHtml } from "../lib/sanitize-html";
@@ -50,6 +52,8 @@ class BaseTooltip extends LitElement {
   scrollPosition?: TooltipScrollPosition;
   @property({ type: Boolean })
   overlay?: boolean;
+  @property({ type: Boolean })
+  isStepWaiting?: boolean;
 
   @property({ attribute: false })
   dots?: unknown;
@@ -65,6 +69,14 @@ class BaseTooltip extends LitElement {
 
   get blockScrollPosition(): ScrollLogicalPosition | undefined {
     return tooltipScrollPositionToScrollLogicalPosition(this.scrollPosition);
+  }
+
+  get canLeave(): boolean {
+    return canLeave({
+      close: this.onClose,
+      buttons: [this.primaryButton, this.secondaryButton],
+      isStepWaiting: this.isStepWaiting,
+    });
   }
 
   @query(".flows_basicsV2_tooltip_root")
@@ -110,6 +122,7 @@ class BaseTooltip extends LitElement {
     addCloseOnEscape(this, {
       getElement: () => this.root,
       hasOverlay: () => isOverlayShown(this.overlayElement),
+      canLeave: () => this.canLeave,
       getClose: () => this.onClose,
     });
   }
@@ -152,6 +165,7 @@ class BaseTooltip extends LitElement {
   }
 
   updated(changedProperties: PropertyValues): void {
+    updateBlockingOverlay();
     if (this.startsScrolling(changedProperties) && this._reference && this.blockScrollPosition) {
       this._isScrollInterrupted = false;
       this.scrollToTargetCleanup?.();
@@ -248,7 +262,11 @@ class BaseTooltip extends LitElement {
       <div class="flows_basicsV2_tooltip_root">
         ${
           this.overlay
-            ? html`<div class="flows_basicsV2_tooltip_overlay" ${ref(this.overlayRef)}>
+            ? html`<div
+                class="flows_basicsV2_tooltip_overlay"
+                data-blocking=${this.canLeave}
+                ${ref(this.overlayRef)}
+              >
                 <div class="flows_basicsV2_tooltip_overlay_blocker"></div>
                 <div class="flows_basicsV2_tooltip_overlay_blocker"></div>
                 <div class="flows_basicsV2_tooltip_overlay_blocker"></div>

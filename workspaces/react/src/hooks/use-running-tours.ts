@@ -1,10 +1,12 @@
 import type { BlockTriggerContext, UserProperties } from "@flows/shared";
 import {
+  cancelClickWait,
   getHighestPriorityRunningTour,
   getPathname,
   getPreviousTourStepIndex,
   getRunningToursFromSessionStorage,
   hasActiveTourSession,
+  isFinishingTour,
   setRunningToursToSessionStorage,
   shouldTourOverrideOnlyRunning,
   sortToursByPriority,
@@ -164,6 +166,8 @@ export const useRunningTours = ({
     const block = blocksRef.current?.find((b) => b.blockStateId === blockStateId);
     // If tour doesn't have a tourSessionEndAction, we don't need to send the event
     if (!block?.tourSessionEndAction) return;
+    const tour = runningToursRef.current.find((t) => t.blockStateId === blockStateId);
+    if (isFinishingTour(block, tour?.currentBlockIndex)) return;
     // oxlint-disable-next-line typescript/no-deprecated - we're intentionally using send event without event queue
     void api.sendEventImmediately({
       name: "tour-session-hint",
@@ -275,6 +279,7 @@ export const useRunningTours = ({
           void api.sendEvent({ name: "tour-update", blockId, properties: { currentTourIndex } });
         };
         const handleContinue = (): void => {
+          cancelClickWait(blockId);
           if (isLastStep) {
             removeBlock(blockId);
             void api.sendEvent({ name: "transition", propertyKey: "complete", blockId });
@@ -289,6 +294,7 @@ export const useRunningTours = ({
           }
         };
         const handlePrevious = (): void => {
+          cancelClickWait(blockId);
           if (currentBlockIndex === 0) return;
           const newIndex = getPreviousTourStepIndex(block, currentBlockIndex);
           sendTourUpdate(newIndex);
@@ -299,6 +305,7 @@ export const useRunningTours = ({
           }, 0);
         };
         const handleCancel = (): void => {
+          cancelClickWait(blockId);
           removeBlock(blockId);
           void api.sendEvent({ name: "transition", blockId, propertyKey: "cancel" });
         };

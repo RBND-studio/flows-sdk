@@ -1,4 +1,4 @@
-import type { Block, BlockUpdatesPayload, TourStep } from "@flows/shared";
+import type { Block, BlockUpdatesPayload, PropertyMeta, TourStep } from "@flows/shared";
 import type { Page, WebSocketRoute } from "@playwright/test";
 import { HINT, HOTSPOT, MODAL, TOOLTIP } from "../component-states";
 import { expect, test } from "../fixtures";
@@ -16,6 +16,7 @@ declare global {
   interface Window {
     /** Presses that the listeners of the page get. */
     pagePresses: string[];
+    getScroll: () => { main: number; sidebar: number; page: number };
     /** Frames in which the page looks blocked but isn't, or the other way around. */
     wrongFrames: string[];
   }
@@ -34,14 +35,19 @@ const OUTSIDE = { x: 100, y: 500 };
 const TARGET = { top: 200, left: 600, width: 200, height: 100 };
 
 type Data = Block["data"];
-const getTooltip = (data: Data = {}): Block =>
+const getTooltip = (data: Data = {}, block: Partial<Block> = {}): Block =>
   getBlock({
     componentType: "BasicsV2Tooltip",
     exitNodes: ["close"],
-    data: { title: "Title", body: "", targetElement: "#target", ...data },
+    data: { title: "Title", body: "", targetElement: "#target", dismissible: true, ...data },
+    ...block,
   });
-const getModal = (data: Data = {}): Block =>
-  getBlock({ exitNodes: ["close"], data: { title: "Title", body: "", ...data } });
+const getModal = (data: Data = {}, block: Partial<Block> = {}): Block =>
+  getBlock({
+    exitNodes: ["close"],
+    data: { title: "Title", body: "", dismissible: true, ...data },
+    ...block,
+  });
 const getTooltipStep = (data: TourStep["data"], step: Partial<TourStep> = {}): TourStep =>
   getTourStep({
     componentType: "BasicsV2Tooltip",
@@ -55,15 +61,24 @@ const COMPONENTS = [
   [
     "tour modal",
     MODAL,
-    (data: Data = {}) =>
-      getTour({ tourBlocks: [getTourStep({ data: { title: "Title", body: "", ...data } })] }),
+    (data: Data = {}, step: Partial<TourStep> = {}) =>
+      getTour({
+        tourBlocks: [getTourStep({ data: { title: "Title", body: "", ...data }, ...step })],
+      }),
   ],
   [
     "tour tooltip",
     TOOLTIP,
-    (data: Data = {}) => getTour({ tourBlocks: [getTooltipStep({ ...data })] }),
+    (data: Data = {}, step: Partial<TourStep> = {}) =>
+      getTour({ tourBlocks: [getTooltipStep({ ...data }, step)] }),
   ],
 ] as const;
+
+const button = (value: { url?: string; exitNode?: string }): PropertyMeta => ({
+  type: "action",
+  key: "primaryButton",
+  value: { label: "Button", ...value },
+});
 
 /** Adds a target element with a text field and a draggable handle to a page that can scroll. */
 const openPage = async (page: Page, packageName: string, blocks: Block[]): Promise<void> => {
@@ -120,6 +135,36 @@ const isBlocked = (page: Page, x: number, y: number): Promise<boolean> =>
     [x, y, OVERLAY] as const,
   );
 const isPageBlocked = (page: Page): Promise<boolean> => isBlocked(page, OUTSIDE.x, OUTSIDE.y);
+
+/** Turns the page into an app with a sidebar and a main area that scroll, and returns their position. */
+const addScrollAreas = async (page: Page, isShadow: boolean) => {
+  await page.evaluate((inShadow) => {
+    document.querySelector("#space")!.remove();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = inShadow ? host.attachShadow({ mode: "open" }) : host;
+    for (const [id, left, width] of [
+      ["sidebar", 0, 300],
+      ["main", 300, 980],
+    ] as const) {
+      const scroller = document.createElement("div");
+      scroller.id = id;
+      scroller.style.position = "fixed";
+      scroller.style.inset = `0 auto 0 ${left}px`;
+      scroller.style.width = `${width}px`;
+      scroller.style.overflow = "auto";
+      const content = document.createElement("div");
+      content.style.height = "3000px";
+      scroller.append(content);
+      root.append(scroller);
+    }
+    window.getScroll = () => {
+      const get = (id: string) => Math.round(root.querySelector(`#${id}`)!.scrollTop);
+      return { main: get("main"), sidebar: get("sidebar"), page: window.scrollY };
+    };
+  }, isShadow);
+  return () => page.evaluate(() => window.getScroll());
+};
 
 const MENU_CLOSINGS = {
   "goes away when a press starts": {
@@ -206,18 +251,51 @@ const PRESS = { delay: 100 };
 
 const run = (packageName: string) => {
   for (const [name, selector, getComponent] of COMPONENTS) {
+    const isTour = name.startsWith("tour");
     for (const dismissible of [true, false]) {
       test(`${packageName} - ${name} should block the page, dismissible: ${dismissible}`, async ({
         page,
       }) => {
-        const primaryButton = { label: "Button" };
-        await openPage(page, packageName, [getComponent({ dismissible, primaryButton })]);
+        const propertyMeta = [button({ exitNode: isTour ? "continue" : "close" })];
+        await openPage(page, packageName, [getComponent({ dismissible }, { propertyMeta })]);
         await expect(page.locator(selector)).toBeVisible();
         await page.locator("#field").focus();
         await page.mouse.click(OUTSIDE.x, OUTSIDE.y);
         expect(await getPresses(page)).toEqual([]);
         await expect(page.locator(selector)).toBeVisible();
         await expect(page.locator("#field")).toBeFocused();
+      });
+    }
+
+    for (const [exit, dismissible, propertyMeta, isBlocking] of [
+      ["only a close button", true, [], true],
+      ["nothing to click", false, [], false],
+      ["only a link", false, [button({ url: "https://example.com" })], false],
+      isTour
+        ? [
+            "only a button to go back from the first step",
+            false,
+            [button({ exitNode: "previous" })],
+            false,
+          ]
+        : [
+            "only a button that starts another block",
+            false,
+            [button({ exitNode: "other" })],
+            false,
+          ],
+    ] satisfies [string, boolean, PropertyMeta[], boolean][]) {
+      test(`${packageName} - ${name} with ${exit} ${isBlocking ? "should" : "shouldn't"} block the page`, async ({
+        page,
+      }) => {
+        await openPage(page, packageName, [getComponent({ dismissible }, { propertyMeta })]);
+        await expect(page.locator(selector)).toBeVisible();
+        await expect(page.locator(OVERLAY)).toBeVisible();
+        await waitForAnimations(page);
+        await page.mouse.click(OUTSIDE.x, OUTSIDE.y);
+        if (isBlocking) expect(await getPresses(page)).toEqual([]);
+        else expect(await getPresses(page)).toContain("click");
+        await expect(page.locator(selector)).toBeVisible();
       });
     }
 
@@ -232,75 +310,75 @@ const run = (packageName: string) => {
     });
   }
 
-  for (const [name, getBlocks] of [
-    ["modal", (data) => [getModal(data)]],
-    [
-      "tour modal",
-      (data) => [
-        getTour({
-          tourBlocks: [
-            getTourStep({ data: { title: "Title", body: "", ...data }, propertyMeta: [] }),
-          ],
-        }),
-      ],
-    ],
-  ] satisfies [string, (data: Data) => Block[]][]) {
-    test(`${packageName} - ${name} without a way to leave it shouldn't block the page`, async ({
+  for (const [wait, isBlocking] of [
+    [{ interaction: "click", element: "#target" }, true],
+    [{ interaction: "dom-element", element: "#missing" }, true],
+    [{ interaction: "delay", ms: 60_000 }, true],
+    [{ interaction: null }, false],
+    [{ interaction: "click", element: "" }, false],
+    [{ interaction: "click", element: "<invalid>" }, false],
+    [{ interaction: "delay", ms: null }, false],
+  ] as const) {
+    test(`${packageName} - tooltip of a step with the wait ${JSON.stringify(wait)} ${isBlocking ? "should" : "shouldn't"} block the page`, async ({
       page,
     }) => {
-      await openPage(page, packageName, getBlocks({}));
-      await expect(page.locator(MODAL)).toBeVisible();
-      await expect(page.locator(OVERLAY)).toBeVisible();
+      const step = { propertyMeta: [], tourWait: wait };
+      await openPage(page, packageName, [getTour({ tourBlocks: [getTooltipStep({}, step)] })]);
+      await expect(page.locator(TOOLTIP)).toBeVisible();
       await waitForAnimations(page);
-      await page.mouse.click(OUTSIDE.x, OUTSIDE.y);
-      expect(await getPresses(page)).toContain("click");
-      await page.locator("#field").click();
-      await expect(page.locator("#field")).toBeFocused();
-      await page.mouse.wheel(0, 100);
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-      await expect(page.locator(MODAL)).toBeVisible();
+      expect(await isPageBlocked(page)).toBe(isBlocking);
     });
-
-    for (const [exit, data] of Object.entries({
-      "close button": { dismissible: true },
-      "primary button": { primaryButton: { label: "Button" } },
-      "secondary button": { secondaryButton: { label: "Button" } },
-    })) {
-      test(`${packageName} - ${name} with only a ${exit} should block the page`, async ({
-        page,
-      }) => {
-        await openPage(page, packageName, getBlocks(data));
-        await expect(page.locator(MODAL)).toBeVisible();
-        await expect.poll(() => isPageBlocked(page)).toBe(true);
-      });
-    }
   }
 
-  test(`${packageName} - modal should block the page once a live update adds a way to leave it`, async ({
+  test(`${packageName} - modal of a step that waits shouldn't block what it waits for`, async ({
     page,
   }) => {
-    const block = getModal();
-    const update = await openPageWithUpdates(page, packageName, [block]);
-    await expect(page.locator(MODAL)).toBeVisible();
-    await waitForAnimations(page);
-    expect(await isPageBlocked(page)).toBe(false);
-    update({ ...block, data: { ...block.data, dismissible: true } });
-    await expect.poll(() => isPageBlocked(page)).toBe(true);
-    update(block);
-    await expect.poll(() => isPageBlocked(page)).toBe(false);
+    const tourWait = { interaction: "click", element: "#target" } as const;
+    await openPage(page, packageName, [
+      getTour({
+        tourBlocks: [
+          getTourStep({ data: { title: "Step 1", body: "" }, propertyMeta: [], tourWait }),
+          getTourStep({ data: { title: "Step 2", body: "" } }),
+        ],
+      }),
+    ]);
+    await expect(page.getByText("Step 1", { exact: true })).toBeVisible();
+    await page.mouse.click(TARGET.left + 190, TARGET.top + 90);
+    await expect(page.getByText("Step 2", { exact: true })).toBeVisible();
   });
 
-  test(`${packageName} - modal without a way to leave it should let the overlay below block the page`, async ({
-    page,
-  }) => {
-    await openPage(page, packageName, [getTooltip({ dismissible: true }), getModal()]);
-    await expect(page.locator(MODAL)).toBeVisible();
-    await expect(page.locator(TOOLTIP)).toBeVisible();
-    await expect.poll(() => isPageBlocked(page)).toBe(true);
-    await page.getByRole("button", { name: "Close" }).click();
-    await expect(page.locator(TOOLTIP)).toHaveCount(0);
-    await expect.poll(() => isPageBlocked(page)).toBe(false);
-  });
+  for (const [name, selector, getComponent] of COMPONENTS.slice(0, 2)) {
+    test(`${packageName} - ${name} should block the page once a live update adds a way to leave it`, async ({
+      page,
+    }) => {
+      const block = getComponent({ dismissible: false });
+      const update = await openPageWithUpdates(page, packageName, [block]);
+      await expect(page.locator(selector)).toBeVisible();
+      await waitForAnimations(page);
+      expect(await isPageBlocked(page)).toBe(false);
+      update({ ...block, data: { ...block.data, dismissible: true } });
+      await expect.poll(() => isPageBlocked(page)).toBe(true);
+      update(block);
+      await expect.poll(() => isPageBlocked(page)).toBe(false);
+    });
+
+    test(`${packageName} - nothing should block the page below a ${name} without a way to leave it`, async ({
+      page,
+    }) => {
+      await openPage(page, packageName, [
+        getModal({ title: "First" }),
+        getComponent({ dismissible: false }),
+      ]);
+      await expect(page.getByText("First", { exact: true })).toBeAttached();
+      await expect(page.getByText("Title", { exact: true })).toBeVisible();
+      await waitForAnimations(page);
+      expect(await isPageBlocked(page)).toBe(false);
+      await page.keyboard.press("Escape");
+      await expect(page.getByText("First", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("Title", { exact: true })).toBeVisible();
+      expect(await isPageBlocked(page)).toBe(false);
+    });
+  }
 
   test.describe("touch", () => {
     test.use({ hasTouch: true });
@@ -314,6 +392,67 @@ const run = (packageName: string) => {
       await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
       await expect(page.getByText("Step 3", { exact: true })).toBeVisible();
       await expect(page.locator("#menu")).toHaveCount(0);
+    });
+
+    test(`${packageName} - should let a finger scroll an element of the page`, async ({ page }) => {
+      await openPage(page, packageName, [getTooltip()]);
+      await expect(page.locator(TOOLTIP)).toBeVisible();
+      const getScroll = await addScrollAreas(page, false);
+      const swipe = (x: number, from: number, to: number, fingers = 1) =>
+        page.evaluate(
+          ([pointX, start, end, count]) => {
+            const target = document.elementFromPoint(pointX, start)!;
+            const send = (type: string, y: number) => {
+              const touches = Array.from({ length: count }, (_, identifier) => ({
+                identifier,
+                target,
+                clientX: pointX + identifier * 50,
+                clientY: y,
+              }));
+              const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
+              Object.assign(event, { touches, changedTouches: touches });
+              target.dispatchEvent(event);
+              return event.defaultPrevented;
+            };
+            send("touchstart", start);
+            const isHandled = [0.25, 0.5, 0.75, 1].map((part) =>
+              send("touchmove", start + (end - start) * part),
+            );
+            send("touchend", end);
+            return isHandled;
+          },
+          [x, from, to, fingers] as const,
+        );
+      expect(await swipe(600, 600, 200)).toEqual([true, true, true, true]);
+      expect(await getScroll()).toEqual({ main: 400, sidebar: 0, page: 0 });
+      // At the end of the element, the swipe goes on with the page, which can't move here
+      expect(await swipe(1000, 100, 900)).toEqual([true, true, true, true]);
+      expect(await getScroll()).toEqual({ main: 0, sidebar: 0, page: 0 });
+      expect(await swipe(600, 600, 200)).toEqual([true, true, true, true]);
+      // The same with a page that can move, unless the app locks it
+      await page.evaluate(() => {
+        const main = document.querySelector("#main")!;
+        main.scrollTop = main.scrollHeight - main.clientHeight - 100;
+        document.body.style.height = "3000px";
+        document.documentElement.style.overflow = "hidden";
+      });
+      await swipe(600, 600, 200);
+      expect((await getScroll()).page).toBe(0);
+      await page.evaluate(() => {
+        document.documentElement.style.overflow = "";
+        document.querySelector("#main")!.scrollBy(0, -100);
+      });
+      await swipe(600, 600, 200);
+      expect((await getScroll()).page).toBe(300);
+      await page.evaluate(() => {
+        window.scrollTo(0, 0);
+        document.querySelector("#main")!.scrollTop = 400;
+      });
+      // Pinching zooms the page
+      expect(await swipe(600, 600, 200, 2)).toEqual([false, false, false, false]);
+      // Nothing to scroll in this direction
+      expect(await swipe(100, 200, 600)).toEqual([false, false, false, false]);
+      expect(await getScroll()).toEqual({ main: 400, sidebar: 0, page: 0 });
     });
 
     test(`${packageName} - should block a tap on the page`, async ({ page }) => {
@@ -480,14 +619,14 @@ const run = (packageName: string) => {
     await openPage(page, packageName, [
       getModal(),
       getTooltip({ targetElement: "h1" }),
-      getTooltip({ dismissible: true }),
+      getTooltip(),
     ]);
     await expect(page.locator(TOOLTIP)).toHaveCount(2);
     const isTargetBlocked = (): Promise<boolean> =>
       isBlocked(page, TARGET.left + 150, TARGET.top + 80);
     await expect.poll(isTargetBlocked).toBe(false);
     expect(await isPageBlocked(page)).toBe(true);
-    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Close" }).last().click();
     await expect(page.locator(TOOLTIP)).toHaveCount(1);
     await expect.poll(isTargetBlocked).toBe(true);
     expect(await isPageBlocked(page)).toBe(true);
@@ -526,7 +665,7 @@ const run = (packageName: string) => {
   test(`${packageName} - tooltip should take clicks while the page turns them off`, async ({
     page,
   }) => {
-    await openPage(page, packageName, [getTooltip({ dismissible: true })]);
+    await openPage(page, packageName, [getTooltip()]);
     await expect(page.locator(TOOLTIP)).toBeVisible();
     await page.evaluate(() => {
       document.body.style.pointerEvents = "none";
@@ -540,6 +679,92 @@ const run = (packageName: string) => {
     await openPage(page, packageName, [getTooltip()]);
     await expect(page.locator(TOOLTIP)).toBeVisible();
     await page.mouse.move(OUTSIDE.x, OUTSIDE.y);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+
+  for (const [name, selector, getComponent] of COMPONENTS.slice(0, 2)) {
+    for (const isShadow of [false, true]) {
+      test(`${packageName} - ${name} should let the user scroll an element of the page, in a shadow root: ${isShadow}`, async ({
+        page,
+      }) => {
+        await openPage(page, packageName, [getComponent()]);
+        await expect(page.locator(selector)).toBeVisible();
+        const getScroll = await addScrollAreas(page, isShadow);
+        await page.mouse.move(600, 600);
+        await page.mouse.wheel(0, 400);
+        await expect.poll(getScroll).toEqual({ main: 400, sidebar: 0, page: 0 });
+        await page.mouse.move(100, 500);
+        await page.mouse.wheel(0, 300);
+        await expect.poll(getScroll).toEqual({ main: 400, sidebar: 300, page: 0 });
+        await page.mouse.wheel(0, -100);
+        await expect.poll(getScroll).toEqual({ main: 400, sidebar: 200, page: 0 });
+        await expect(page.locator(selector)).toBeVisible();
+      });
+    }
+  }
+
+  test(`${packageName} - should let the user scroll to a target in an element of the page`, async ({
+    page,
+  }) => {
+    const step: Partial<TourStep> = {
+      propertyMeta: [],
+      tourWait: { interaction: "click", element: "#target" },
+    };
+    await openPage(page, packageName, [
+      getTour({ tourBlocks: [getTooltipStep({}, step), getTooltipStep({ title: "Step 2" })] }),
+    ]);
+    await addScrollAreas(page, false);
+    await page.locator("#target").evaluate((target) => {
+      target.style.top = "2000px";
+      document.querySelector("#main")!.append(target);
+    });
+    await expect(page.locator(TOOLTIP)).toBeAttached();
+    await page.mouse.move(600, 300);
+    for (let wheel = 0; wheel < 4; wheel++) await page.mouse.wheel(0, 400);
+    await expect(page.locator("#target")).toBeInViewport();
+    await page.locator("#target").click({ position: { x: 190, y: 90 } });
+    await expect(page.getByText("Step 2", { exact: true })).toBeVisible();
+  });
+
+  test(`${packageName} - should scroll each direction where it's possible`, async ({ page }) => {
+    await openPage(page, packageName, [getTooltip()]);
+    await expect(page.locator(TOOLTIP)).toBeVisible();
+    const getScroll = await addScrollAreas(page, false);
+    await page.evaluate(() => {
+      const table = document.createElement("div");
+      table.id = "table";
+      table.style.cssText = "height: 1000px; overflow-x: auto";
+      const content = document.createElement("div");
+      content.style.cssText = "width: 3000px; height: 10px";
+      table.append(content);
+      document.querySelector("#main")!.prepend(table);
+    });
+    await page.mouse.move(600, 600);
+    await page.mouse.wheel(20, 300);
+    await expect.poll(getScroll).toEqual({ main: 300, sidebar: 0, page: 0 });
+    expect(await page.locator("#table").evaluate((table) => table.scrollLeft)).toBe(20);
+  });
+
+  test(`${packageName} - should scroll the page when its element is at the end`, async ({
+    page,
+  }) => {
+    await openPage(page, packageName, [getTooltip()]);
+    await expect(page.locator(TOOLTIP)).toBeVisible();
+    await page.evaluate(() => {
+      const list = document.createElement("div");
+      list.id = "list";
+      list.style.cssText =
+        "position: absolute; top: 400px; left: 0; width: 400px; height: 200px; overflow: auto";
+      list.append(document.createElement("p"));
+      list.querySelector("p")!.style.height = "250px";
+      document.body.append(list);
+    });
+    await page.mouse.move(OUTSIDE.x, OUTSIDE.y);
+    await page.mouse.wheel(0, 100);
+    const list = page.locator("#list");
+    await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await page.mouse.wheel(0, 100);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
@@ -625,9 +850,7 @@ const run = (packageName: string) => {
     test(`${packageName} - tooltip buttons should work with a menu that ${closing}`, async ({
       page,
     }) => {
-      await openPage(page, packageName, [
-        getTooltip({ targetElement: "#menu", dismissible: true }),
-      ]);
+      await openPage(page, packageName, [getTooltip({ targetElement: "#menu" })]);
       await addMenu(page, closing);
       await openMenu(page, "Title");
       await page.getByRole("button", { name: "Close" }).click(PRESS);
@@ -723,7 +946,7 @@ const run = (packageName: string) => {
   test(`${packageName} - tooltip should go away with the menu when no click comes`, async ({
     page,
   }) => {
-    await openPage(page, packageName, [getTooltip({ targetElement: "#menu", dismissible: true })]);
+    await openPage(page, packageName, [getTooltip({ targetElement: "#menu" })]);
     await addMenu(page);
     await openMenu(page, "Title");
     await page.getByRole("button", { name: "Close" }).hover();

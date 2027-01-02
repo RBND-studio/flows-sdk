@@ -61,6 +61,7 @@ const run = (packageName: string) => {
             title: blocks[0]?.data?.title,
             primaryButton: {
               label: "Continue",
+              isExit: true,
             },
           },
         },
@@ -76,13 +77,16 @@ const run = (packageName: string) => {
               workflowId: blocks[1]?.tourBlocks?.[0]?.workflowId,
               tourVisibleStepCount: 1,
               tourVisibleStepIndex: 0,
+              isTourStepWaiting: false,
               freeOrg: false,
             },
             primaryButton: {
               label: "Continue",
+              isExit: true,
             },
             secondaryButton: {
               label: "Previous",
+              isExit: false,
             },
           },
         },

@@ -132,6 +132,7 @@ const run = (packageName: string) => {
               workflowId: step?.workflowId,
               tourVisibleStepCount: 1,
               tourVisibleStepIndex: 0,
+              isTourStepWaiting: false,
               freeOrg: false,
             },
             text: "Tour step",

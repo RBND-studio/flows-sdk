@@ -3,6 +3,7 @@ import {
   elementContains,
   elementExists,
   elementNotExists,
+  finishClickWait,
   getPathname,
   pathnameMatch,
   processTourWait,
@@ -60,7 +61,7 @@ export const TourController: FC = () => {
 
           const clickMatch = elementContains({ eventTarget, value: tourWait.element });
 
-          if (clickMatch && pageMatch) tour.continue();
+          if (clickMatch && pageMatch) finishClickWait(tour.block.id, event, tour.continue);
         }
       });
     };

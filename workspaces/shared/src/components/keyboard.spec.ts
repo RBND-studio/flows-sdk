@@ -183,6 +183,55 @@ describe("closeOnEscape", () => {
     expect(press("Escape").defaultPrevented).toBe(false);
     expect(close).not.toHaveBeenCalled();
   });
+  it("closes the component below one that the user can't leave", () => {
+    render(PAGE);
+    const close = add("first");
+    add("second", { canLeave: () => false, getClose: () => undefined });
+    press("Escape");
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+  it("lets a window listener keep the key that the page adds later", () => {
+    render(PAGE);
+    const close = add("first");
+    const keepKey = vi.fn<(event: Event) => void>((event) => {
+      event.preventDefault();
+    });
+    window.addEventListener("keydown", keepKey);
+    press("Escape");
+    press("Escape");
+    expect(close).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", keepKey);
+    press("Escape");
+    expect(keepKey).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+  it("reacts once to the press after one that the page stopped", () => {
+    render(PAGE);
+    const close = add("first");
+    const stop = (event: Event): void => {
+      event.stopPropagation();
+    };
+    document.addEventListener("keydown", stop);
+    press("Escape");
+    document.removeEventListener("keydown", stop);
+    press("a");
+    expect(close).not.toHaveBeenCalled();
+    press("Escape");
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ["open hint above", true, "true", "page", 0],
+    ["open hint above and the focus in the component", true, "true", "inside", 1],
+    ["closing hint above", true, "false", "page", 1],
+    ["open hint below", false, "true", "page", 1],
+  ])("with an %s", (_, isAbove, isOpen, focused, count) => {
+    const hint = `<div class="flows_basicsV2_hint_tooltip" data-open="${isOpen}"></div>`;
+    render(isAbove ? PAGE + hint : hint + PAGE);
+    const close = add("first");
+    get(focused).focus();
+    press("Escape");
+    expect(close).toHaveBeenCalledTimes(count);
+  });
   it("closes a component with an overlay before a card with the focus", () => {
     render('<div id="overlay"></div><div id="card"><button id="button"></button></div>');
     const closeCard = add("card", { hasOverlay: () => false, isInline: true });

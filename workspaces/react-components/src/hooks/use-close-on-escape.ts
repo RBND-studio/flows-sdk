@@ -14,6 +14,7 @@ export const useCloseOnEscape = (component: ClosableComponent): void => {
         isInline,
         getElement: () => latest.current.getElement(),
         hasOverlay: () => latest.current.hasOverlay(),
+        canLeave: () => latest.current.canLeave?.() ?? true,
         getClose: () => latest.current.getClose(),
       }),
     [isInline],

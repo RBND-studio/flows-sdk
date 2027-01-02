@@ -172,6 +172,27 @@ const run = (packageName: "js" | "react") => {
     await exit;
   });
 
+  test(`${packageName} - Escape shouldn't close a component when the page adds a window listener later`, async ({
+    page,
+  }) => {
+    await openPage(page, packageName, [getComponent(COMPONENTS[1][2])]);
+    await expect(page.locator(TOOLTIP)).toBeVisible();
+    await page.evaluate(() => {
+      // Like a dialog of the page that closes with Escape
+      const close = (event: KeyboardEvent): void => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        window.removeEventListener("keydown", close);
+      };
+      window.addEventListener("keydown", close);
+    });
+    expect(await pressEscape(page)).toBe(true);
+    await expect(page.locator(TOOLTIP)).toBeVisible();
+    expect(await pressEscape(page)).toBe(true);
+    await expect(page.locator(TOOLTIP)).toHaveCount(0);
+  });
+
   test(`${packageName} - Escape should close only the top component`, async ({ page }) => {
     await openPage(page, packageName, [
       getComponent(CARD_COMPONENT),
@@ -196,7 +217,12 @@ const run = (packageName: "js" | "react") => {
   }) => {
     await openPage(page, packageName, [
       getComponent(COMPONENTS[1][2]),
-      getComponent(COMPONENTS[0][2], { dismissible: false }),
+      {
+        ...getComponent(COMPONENTS[0][2], { dismissible: false }),
+        propertyMeta: [
+          { type: "action", key: "primaryButton", value: { label: "Button", exitNode: "close" } },
+        ],
+      },
     ]);
     await expect(page.locator(TOOLTIP)).toBeVisible();
     await expect(page.locator(MODAL)).toBeVisible();
@@ -223,6 +249,104 @@ const run = (packageName: "js" | "react") => {
     await expect(page.locator(TOOLTIP)).toHaveCount(0);
   });
 
+  for (const type of ["dialog", "popover"] as const) {
+    test(`${packageName} - Escape should close a native ${type} in a shadow root before the tooltip below it`, async ({
+      page,
+    }) => {
+      await openPage(page, packageName, [getComponent(COMPONENTS[1][2])]);
+      await expect(page.locator(TOOLTIP)).toBeVisible();
+      await focusPage(page);
+      await page.evaluate((elementType) => {
+        const outer = document.createElement("div");
+        const inner = document.createElement("div");
+        outer.attachShadow({ mode: "open" }).append(inner);
+        document.body.append(outer);
+        const layer = document.createElement(elementType === "dialog" ? "dialog" : "div");
+        layer.textContent = "Layer";
+        inner.attachShadow({ mode: "open" }).append(layer);
+        if (layer instanceof HTMLDialogElement) layer.showModal();
+        else {
+          layer.popover = "auto";
+          layer.showPopover();
+        }
+      }, type);
+      await expect(page.getByText("Layer", { exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByText("Layer", { exact: true })).toBeHidden();
+      await expect(page.locator(TOOLTIP)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator(TOOLTIP)).toHaveCount(0);
+    });
+  }
+
+  for (const [name, selector, component] of COMPONENTS) {
+    test(`${packageName} - Escape shouldn't close a ${name} below an open hint`, async ({
+      page,
+    }) => {
+      const hint = getBlock({
+        componentType: "BasicsV2Hint",
+        data: { title: "Hint", body: "", targetElement: "h1" },
+      });
+      await openPage(page, packageName, [getComponent(component), hint]);
+      await expect(page.locator(selector).first()).toBeVisible();
+      await page.locator(HOTSPOT).click();
+      await expect(page.locator(HINT)).toHaveAttribute("data-open", "true");
+      expect(await pressEscape(page)).toBe(false);
+      await expect(page.locator(HINT)).toBeVisible();
+      await page.locator(HOTSPOT).click();
+      await expect(page.locator(HINT)).toHaveCount(0);
+      expect(await pressEscape(page)).toBe(true);
+      await expect(page.locator(selector)).toHaveCount(0);
+    });
+  }
+
+  test(`${packageName} - Escape should go to the page, a dialog and a hint before the modal below one without a way to leave it`, async ({
+    page,
+  }) => {
+    const hint = getBlock({
+      componentType: "BasicsV2Hint",
+      data: { title: "Hint", body: "", targetElement: "h1" },
+    });
+    await openPage(page, packageName, [
+      getComponent(COMPONENTS[0][2], { title: "Below" }),
+      getComponent(COMPONENTS[0][2], { title: "Stuck", dismissible: false }),
+      hint,
+    ]);
+    const below = page.getByText("Below", { exact: true });
+    const stuck = page.getByText("Stuck", { exact: true });
+    await expect(below).toBeAttached();
+    await expect(stuck).toBeVisible();
+
+    await page.locator(HOTSPOT).click();
+    await expect(page.locator(HINT)).toHaveAttribute("data-open", "true");
+    expect(await pressEscape(page)).toBe(false);
+    await page.locator(HOTSPOT).click();
+    await expect(page.locator(HINT)).toHaveCount(0);
+
+    await page.evaluate(() => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const dialog = document.createElement("dialog");
+      dialog.textContent = "Dialog";
+      host.attachShadow({ mode: "open" }).append(dialog);
+      dialog.showModal();
+    });
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("Dialog", { exact: true })).toBeHidden();
+    await expect(below).toBeAttached();
+
+    await page.evaluate(() => {
+      window.addEventListener("keydown", (event) => event.preventDefault(), { once: true });
+    });
+    expect(await pressEscape(page)).toBe(true);
+    await expect(below).toBeAttached();
+
+    expect(await pressEscape(page)).toBe(true);
+    await expect(below).toHaveCount(0);
+    await expect(stuck).toBeVisible();
+    expect(await pressEscape(page)).toBe(false);
+  });
+
   test(`${packageName} - Escape shouldn't close a survey, a hint, the checklist or a tooltip below them`, async ({
     page,
   }) => {
@@ -239,6 +363,10 @@ const run = (packageName: "js" | "react") => {
       expect(await pressEscape(page)).toBe(false);
       await expect(page.locator(selector)).toBeVisible();
     }
+    await focusPage(page);
+    expect(await pressEscape(page)).toBe(false);
+    await page.locator(HOTSPOT).click();
+    await expect(page.locator(HINT)).toHaveCount(0);
     await focusPage(page);
     expect(await pressEscape(page)).toBe(true);
   });

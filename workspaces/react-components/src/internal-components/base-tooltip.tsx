@@ -10,6 +10,7 @@ import {
 } from "@floating-ui/react-dom";
 import type { TooltipScrollPosition } from "@flows/shared";
 import {
+  canLeave,
   createOverlayRef,
   isOverlayReplaced,
   isOverlayShown,
@@ -48,6 +49,7 @@ interface Props {
   placement?: Placement;
   scrollPosition?: TooltipScrollPosition;
   overlay?: boolean;
+  isStepWaiting?: boolean;
 
   dots?: ReactNode;
   primaryButton?: Action;
@@ -73,13 +75,19 @@ export const BaseTooltip: FC<Props> = (latestProps) => {
     },
     [trackOverlay],
   );
-  // A live update moves the element without calling its ref
+  // A live update moves or changes the element without calling its ref
   useIsomorphicLayoutEffect(updateBlockingOverlay);
 
+  const isBlocking = canLeave({
+    close: props.onClose,
+    buttons: [props.primaryButton, props.secondaryButton],
+    isStepWaiting: props.isStepWaiting,
+  });
   const rootRef = useRef<HTMLDivElement>(null);
   useCloseOnEscape({
     getElement: () => rootRef.current,
     hasOverlay: () => isOverlayShown(overlayRef.current),
+    canLeave: () => isBlocking,
     getClose: () => props.onClose,
   });
 
@@ -232,7 +240,7 @@ export const BaseTooltip: FC<Props> = (latestProps) => {
   return (
     <div className="flows_basicsV2_tooltip_root" ref={rootRef}>
       {props.overlay ? (
-        <div className="flows_basicsV2_tooltip_overlay" ref={setOverlay}>
+        <div className="flows_basicsV2_tooltip_overlay" data-blocking={isBlocking} ref={setOverlay}>
           <div className="flows_basicsV2_tooltip_overlay_blocker" />
           <div className="flows_basicsV2_tooltip_overlay_blocker" />
           <div className="flows_basicsV2_tooltip_overlay_blocker" />

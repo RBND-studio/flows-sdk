@@ -1,7 +1,7 @@
 import type { TourStep } from "@flows/shared";
 import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { getTour, getTourStep, getWaitStep, mockBlocksEndpoint } from "./utils";
+import { getBlock, getTour, getTourStep, getWaitStep, mockBlocksEndpoint } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket(
@@ -238,6 +238,92 @@ const run = (packageName: string) => {
       await click();
       await expect(page.getByText(step, { exact: true })).toBeVisible();
     }
+  });
+  for (const [button, transitions, nextStep] of [
+    ["Close", ["cancel"], undefined],
+    ["Continue", ["complete"], undefined],
+    ["Previous", [], "Step 1"],
+  ] as const) {
+    test(`${packageName} - ${button} on the last step should count instead of the click that the step waits for`, async ({
+      page,
+    }) => {
+      const tour = getTour({
+        tourBlocks: [
+          getModalStep({ title: "Step 1" }),
+          getTourStep({
+            data: { title: "Step 2", body: "", dismissible: true, hideOverlay: true },
+            tourWait: { interaction: "click", element: "body" },
+          }),
+        ],
+        currentTourIndex: 1,
+      });
+      const other = getBlock({
+        exitNodes: ["close"],
+        data: {
+          title: "Other",
+          body: "",
+          dismissible: true,
+          hideOverlay: true,
+          position: "top-left",
+        },
+      });
+      await mockBlocksEndpoint(page, [tour, other]);
+      const sent: string[] = [];
+      page.on("request", (request) => {
+        if (!request.url().includes("/v2/sdk/events")) return;
+        const { name, blockId, propertyKey, properties } = request.postDataJSON();
+        if (name === "transition") sent.push(blockId === tour.id ? propertyKey : "other");
+        if (name === "tour-update") sent.push(`step ${properties.currentTourIndex + 1}`);
+      });
+      await page.goto(`/${packageName}.html`);
+      const dialog = page.locator(".flows_basicsV2_modal_modal");
+      const step = dialog.filter({ hasText: "Step 2" });
+      await step.getByRole("button", { name: button }).click();
+      await expect(step).toHaveCount(0);
+      if (nextStep) await expect(page.getByText(nextStep, { exact: true })).toBeVisible();
+      // The events are sent in order, so nothing comes after this one
+      await dialog.filter({ hasText: "Other" }).getByRole("button", { name: "Close" }).click();
+      await expect.poll(() => sent).toContain("other");
+      expect(sent).toEqual([...transitions, ...(nextStep ? ["step 1"] : []), "other"]);
+    });
+  }
+  test(`${packageName} - click that ends a tour and starts another shouldn't interrupt the first`, async ({
+    page,
+  }) => {
+    const first = getTour({
+      tourSessionEndAction: "cancel",
+      tourBlocks: [
+        getModalStep({ title: "Step 1" }),
+        getModalStep({ title: "Step 2", wait: { interaction: "click", element: "h1" } }),
+      ],
+      currentTourIndex: 1,
+    });
+    await mockBlocksEndpoint(page, [
+      first,
+      getTour({
+        tour_trigger: [{ type: "click", value: "h1" }],
+        tourBlocks: [getModalStep({ title: "Second tour" })],
+      }),
+    ]);
+    const sent: string[] = [];
+    page.on("request", (request) => {
+      if (!request.url().includes("/v2/sdk/events")) return;
+      const { name, blockId, propertyKey, properties } = request.postDataJSON();
+      if (blockId !== first.id) return;
+      if (name === "transition") sent.push(propertyKey);
+      if (name === "tour-session-hint" && properties.interrupted) sent.push("interrupted");
+    });
+    await page.goto(`/${packageName}.html`);
+    await expect(page.getByText("Step 2", { exact: true })).toBeVisible();
+    const complete = page.waitForRequest(
+      (request) =>
+        request.url().includes("/v2/sdk/events") &&
+        request.postDataJSON().propertyKey === "complete",
+    );
+    await page.locator("h1").click();
+    await complete;
+    await expect(page.getByText("Second tour", { exact: true })).toBeVisible();
+    expect(sent).toEqual(["complete"]);
   });
   test(`${packageName} - should not trigger modal wait on incorrect page`, async ({ page }) => {
     await mockBlocksEndpoint(page, [

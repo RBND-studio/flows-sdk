@@ -1,5 +1,6 @@
 import {
   type Action,
+  canLeave,
   createDialogFocus,
   createOverlayRef,
   getModalPosition,
@@ -52,9 +53,14 @@ export const BaseModal: FC<Props> = (props) => {
     if (props.overlay && modalRef.current) dialogFocus.take(modalRef.current);
   }, [dialogFocus, props.overlay, props.stepId]);
   useEffect(() => dialogFocus.restore, [dialogFocus]);
+  const isBlocking = canLeave({
+    close: onClose,
+    buttons: [props.primaryButton, props.secondaryButton],
+  });
   useCloseOnEscape({
     getElement: () => modalRef.current,
     hasOverlay: () => props.overlay,
+    canLeave: () => isBlocking,
     getClose: () => onClose,
   });
 
@@ -65,9 +71,6 @@ export const BaseModal: FC<Props> = (props) => {
     );
   if (props.primaryButton)
     buttons.push(<ActionButton key="primary" action={props.primaryButton} variant="primary" />);
-
-  // Without a way to leave the modal, a blocked page would be unusable
-  const isBlocking = Boolean(onClose) || buttons.length > 0;
 
   return (
     <>
