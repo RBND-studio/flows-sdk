@@ -86,22 +86,29 @@ export const sendEvents = async (customFetch?: CustomFetch): Promise<void> => {
 };
 
 // Events that can't be stored, because the browser blocks the storage or it's full. They are sent
-// like the others, but don't survive a page load.
+// after the stored ones, but don't survive a page load.
 let memoryQueue: EventQueueItem[] = [];
 
 const getQueue = (): EventQueueItem[] => [...getStoredQueue(), ...memoryQueue];
 
 const addToQueue = (data: EventQueueItem): void => {
-  if (!storeQueue([...getStoredQueue(), data])) memoryQueue.push(data);
+  try {
+    const newQueue = JSON.stringify([...getStoredQueue(), data]);
+    // Stored events are sent first, so an event has to wait in memory behind the ones already there
+    const isStored =
+      memoryQueue.length === 0 && setStorageItem("localStorage", LOCAL_STORAGE_KEY, newQueue);
+    if (!isStored) memoryQueue.push(data);
+  } catch (err) {
+    // Properties can hold any value from the app, and one that can't be serialized can't be sent
+    log.error("Failed to add event to the queue", err);
+  }
 };
 
 const removeFromQueue = (id: string): void => {
   memoryQueue = memoryQueue.filter((item) => item.id !== id);
-  storeQueue(getStoredQueue().filter((item) => item.id !== id));
+  const newQueue = getStoredQueue().filter((item) => item.id !== id);
+  setStorageItem("localStorage", LOCAL_STORAGE_KEY, JSON.stringify(newQueue));
 };
-
-const storeQueue = (queue: EventQueueItem[]): boolean =>
-  setStorageItem("localStorage", LOCAL_STORAGE_KEY, JSON.stringify(queue));
 
 const getStoredQueue = (): EventQueueItem[] => {
   const storedValue = getStorageItem("localStorage", LOCAL_STORAGE_KEY);
